@@ -181,8 +181,6 @@ typedef struct
     s32 size;
     s32 count;
     fs_item items[8];
-    char itemNames[8][TICNAME_MAX];
-    char itemTitles[8][TICNAME_MAX];
     fs_item item;
     fs_usage usage;
     bool hasUsage;
@@ -195,6 +193,19 @@ static void copyMessage(Answer* answer, fs_result result)
     snprintf(answer->message, sizeof answer->message, "%s", result.message ? result.message : "");
 }
 
+// A copy of an item's text: an Answer is returned by value, so its items can't
+// point inside it. The oldest copies are used again.
+static const char* keepText(const char* text)
+{
+    static char Kept[256][TICNAME_MAX];
+    static s32 next;
+
+    char* copy = Kept[next];
+    next = (next + 1) % (s32)COUNT_OF(Kept);
+    snprintf(copy, sizeof Kept[0], "%s", text);
+    return copy;
+}
+
 static bool onItem(const fs_item* item, void* data)
 {
     Answer* answer = data;
@@ -203,17 +214,8 @@ static bool onItem(const fs_item* item, void* data)
     {
         fs_item* copy = &answer->items[answer->count];
         *copy = *item;
-
-        snprintf(answer->itemNames[answer->count], TICNAME_MAX, "%s", item->name ? item->name : "");
-        copy->name = answer->itemNames[answer->count];
-
-        if(item->title)
-        {
-            snprintf(answer->itemTitles[answer->count], TICNAME_MAX, "%s", item->title);
-            copy->title = answer->itemTitles[answer->count];
-        }
-        else
-            copy->title = NULL;
+        copy->name = keepText(item->name ? item->name : "");
+        copy->title = item->title ? keepText(item->title) : NULL;
 
         answer->count++;
     }
@@ -269,7 +271,7 @@ static void onStat(const fs_item* item, fs_result result, void* data)
     {
         answer->item = *item;
         snprintf(answer->name, sizeof answer->name, "%s", item->name ? item->name : "");
-        answer->item.name = answer->name;
+        answer->item.name = keepText(answer->name);
         answer->item.title = NULL;
     }
 }
