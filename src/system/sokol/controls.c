@@ -276,6 +276,15 @@ static bool point_in(const ControlsInput* input, float x, float y, float w, floa
     return hit;
 }
 
+static bool finger_down(const ControlsInput* input)
+{
+    for(s32 p = 0; p < input->pointerCount; p++)
+        if(input->pointers[p].down)
+            return true;
+
+    return false;
+}
+
 // One button of the pad: its box comes from the layout, its art from the sheet.
 static void layout_pad(float unit, bool left)
 {
@@ -598,10 +607,17 @@ void controls_update(const ControlsInput* input)
     const float target = input->visible ? 1.0f : 0.0f;
     const float step = input->dt > 0.0f ? input->dt / APPEAR_TIME : 1.0f;
 
-    if(controls.appear < target)
-        controls.appear = MIN(controls.appear + step, target);
-    else if(controls.appear > target)
-        controls.appear = MAX(controls.appear - step, target);
+    // The keyboard waits for the finger that woke it to be up. Coming in under
+    // it, it typed every key that passed below, and moved the picture away
+    // from the button the finger was on. The gamepad does not wait: the thumb
+    // that wakes it is there to stay.
+    if(!keyboard || !finger_down(input))
+    {
+        if(controls.appear < target)
+            controls.appear = MIN(controls.appear + step, target);
+        else if(controls.appear > target)
+            controls.appear = MAX(controls.appear - step, target);
+    }
 
     state->quadCount = 0;
     state->gamepad.data = 0;

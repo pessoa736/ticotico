@@ -108,6 +108,21 @@ if(BUILD_TESTS)
     add_executable(sgamepad-map-test ${CMAKE_SOURCE_DIR}/tests/sgamepad_map.c)
     tic80_add_test(sgamepad-map-test)
 
+    # The on-screen controls are geometry over sokol_gfx, which has a backend
+    # that draws nothing: a finger is given and what it holds is read back, with
+    # no window and on a build whose platform layer is not sokol.
+    if(EXISTS ${THIRDPARTY_DIR}/sokol/sokol_gfx.h)
+        add_executable(controls-test
+            ${CMAKE_SOURCE_DIR}/tests/controls.c
+            ${CMAKE_SOURCE_DIR}/src/system/sokol/controls.c
+        )
+
+        target_include_directories(controls-test PRIVATE ${CMAKE_BINARY_DIR})
+        target_include_directories(controls-test SYSTEM PRIVATE ${THIRDPARTY_DIR}/sokol ${THIRDPARTY_DIR}/clay)
+        target_link_libraries(controls-test PRIVATE tic80core)
+        tic80_add_test(controls-test)
+    endif()
+
     # The studio's sound is a module of its own, and links with the core alone:
     # nothing the test reaches goes near the studio, and its header names only
     # the core, so no build directory is needed here either.
