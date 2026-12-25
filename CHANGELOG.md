@@ -66,7 +66,10 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 - Os players de Linux e de macOS saem do zip prontos para abrir. Até o `fork-2026.12.25-8f0a4a7`, era preciso dar a permissão com `chmod +x tic80`
 - Todo push no `master` também roda o workflow **Checks** do oficial: formatação, `clang-tidy` e os testes todos
 - O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub, que no TIC-80 ficavam sem máquina muitas vezes (nas duas primeiras Builds do Ticotico, os dois rodaram); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
-- Publicados como `ticotico-...`: [`2026.12.25-29afe3b`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-29afe3b), com a tela de git, o LuaLS e os consertos do token no Windows e do toque no celular, e [`2026.12.25-070f28c`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-070f28c), o primeiro, sem esses dois consertos. Três jogadores do `29afe3b` foram baixados e abertos: no de Linux e no de Windows (pelo Wine), clone, commit e push com token funcionam; no da web, num celular simulado, o primeiro toque acerta o botão
+- Publicados como `ticotico-...`:
+  - [`2026.12.25-1799069`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-1799069): branches na tela de git, e o branch que o site abre no lugar de sempre `main`. Jogadores baixados e abertos: no de Linux e no de Windows (pelo Wine), um cart enviado pela versão anterior passa para a `master` no primeiro PULL, e criar, trocar, enviar com token e apagar um branch funcionam; o da web abre e responde ao toque num celular simulado
+  - [`2026.12.25-29afe3b`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-29afe3b): a tela de git, o LuaLS e os consertos do token no Windows e do toque no celular. Os mesmos três jogadores foram abertos
+  - [`2026.12.25-070f28c`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-070f28c): o primeiro, sem esses dois consertos
 - Publicados ainda como `fork-...`: `2026.12.21-520ff7d`, `-c0ad697` e `-feb2e25`, `2026.12.22-e1c498b`, e `2026.12.25-24f9a4c`, `-90ca9fd`, `-12a032e` e `-8f0a4a7`
 
 ### Projeto num repo git
