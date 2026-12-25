@@ -272,6 +272,12 @@ static void setCodeState(CodeState* state, u8 color, s32 start, s32 size)
         s->syntax = color;
 }
 
+// Does the text go on with this token? It reads nothing past the text's end.
+static bool startsWith(const char* text, const char* token)
+{
+    return token && strncmp(text, token, strlen(token)) == 0;
+}
+
 static void parseCode(const tic_script* config, const char* start, CodeState* state)
 {
     const char* ptr = start;
@@ -430,19 +436,19 @@ start:
         }
         else
         {
-            if(config->blockCommentStart && memcmp(ptr, config->blockCommentStart, strlen(config->blockCommentStart)) == 0)
+            if(startsWith(ptr, config->blockCommentStart))
             {
                 blockCommentStart = ptr;
                 ptr += strlen(config->blockCommentStart);
                 continue;
             }
-            if(config->blockCommentStart2 && memcmp(ptr, config->blockCommentStart2, strlen(config->blockCommentStart2)) == 0)
+            if(startsWith(ptr, config->blockCommentStart2))
             {
                 blockCommentStart2 = ptr;
                 ptr += strlen(config->blockCommentStart2);
                 continue;
             }
-            else if(config->blockStringStart && memcmp(ptr, config->blockStringStart, strlen(config->blockStringStart)) == 0)
+            else if(startsWith(ptr, config->blockStringStart))
             {
                 blockStringStart = ptr;
                 ptr += strlen(config->blockStringStart);
@@ -454,7 +460,7 @@ start:
                 ptr++;
                 continue;
             }
-            else if(config->singleComment && memcmp(ptr, config->singleComment, strlen(config->singleComment)) == 0)
+            else if(startsWith(ptr, config->singleComment))
             {
                 singleCommentStart = ptr;
                 ptr += strlen(config->singleComment);
