@@ -204,6 +204,14 @@ Copyright (c) 2003-2022 Alberto Demichelis
 
 The MIT license text is included in `LICENSES/MIT.txt`.
 
+## Sucrase
+Project: https://github.com/alangpierce/sucrase  
+License: MIT, with one Apache-2.0 dependency (ts-interface-checker)  
+Copyright (c) 2012-2018 various contributors  
+
+TypeScript carts run through it. The licenses of everything in the bundle are in
+`vendor/sucrase/LICENSE`.
+
 ## WABT (wasm2c runtime)
 Project: https://github.com/WebAssembly/wabt  
 License: Apache-2.0  
