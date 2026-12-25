@@ -81,7 +81,7 @@ O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no
 - O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
 - Login por token colado: só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
 - No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull` e `git push`
-- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Teste novo, `git-screen-test`
+- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado e histórico. Teste novo, `git-screen-test`
 - `help git`, `help files`, `help hotkeys` e a licença da libgit2 em `help license`
 
 O que há por baixo:
@@ -157,12 +157,14 @@ O cart é um cartão de memória: o código (64 KB, 512 KB no PRO) guarda todos 
 Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes com os analisadores do compilador (AddressSanitizer, UndefinedBehaviorSanitizer e ThreadSanitizer):
 
 - No Linux, ALT com número dentro do editor de código escrevia o número em vez de trocar de aba, e ALT+C não abria o mapa de caracteres. As telas do cartão (ALT+6) e do git (ALT+7) não têm outra tecla
+- No Windows, clone, PUSH e PULL sem token, ou com um token errado, mostravam "status code: 401" em vez de abrir a caixa do token. A versão `2026.12.25-070f28c` ainda tem esse erro (o botão TOKEN contorna). O `git-test` ganhou um servidor próprio que pede login a quem chega, para isso falhar no CI
+- No celular, o teclado da tela some depois de 10 segundos sem toque, e o toque que o traz de volta dava errado: a imagem subia debaixo do dedo. O botão tocado se perdia, e no editor de código o toque virava um arrasto que selecionava um pedaço do texto, pronto para ser apagado pela próxima letra. Se o toque era embaixo, saíam escritas as letras que passavam pelo dedo. Agora o teclado espera o dedo levantar, em todos os editores. Teste novo, `controls-test`
 - A caixa de sugestões lia os nomes dos arquivos do cart depois de eles saírem da memória
 - A cor do código lia até três letras além do fim do texto, com o cart cheio
 - Fechar um cart no player não devolvia a RAM dele
 - O último botão do quarto controle usava uma conta sem resultado definido em C
 
-Menos o da caixa de sugestões, eles vêm do oficial e estão na lista de [correções para sugerir](ROADMAP.md#2-correções-para-o-oficial).
+Menos o do token e o da caixa de sugestões, eles vêm do oficial e estão na lista de [correções para sugerir](ROADMAP.md#2-correções-para-o-oficial).
 
 ### Help
 

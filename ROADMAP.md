@@ -8,7 +8,7 @@ Revisado em 25 de dezembro de 2026. O código fica no `master` deste repositóri
 
 | Etapa | O que falta |
 | --- | --- |
-| [2. Correções para o oficial](#2-correções-para-o-oficial) | Abrir o PR da linguagem perdida; sugerir as outras cinco |
+| [2. Correções para o oficial](#2-correções-para-o-oficial) | Abrir o PR da linguagem perdida; sugerir as outras seis |
 | [6. Projeto num repo git](#6-projeto-num-repo-git) | Login com código, teste no celular e a pasta opcional |
 | [7. Rust](#7-rust) | Tudo, menos o protótipo |
 | [8. vVPU](#8-vvpu) | A API no Rust |
@@ -70,6 +70,7 @@ O pessoa736/TIC-80 serve só para isto: cada correção vira um branch `fix/...`
 Achadas no caminho e ainda sem branch lá. São de poucas linhas:
 
 - [ ] No Linux, ALT com número dentro do editor de código escreve o número em vez de trocar de aba (`src/system/sokol/main.c`)
+- [ ] No celular, o toque que traz de volta o teclado da tela vira um arrasto, que perde o botão tocado ou seleciona um pedaço do código (`src/system/sokol/controls.c`)
 - [ ] A cor do código lê até três letras além do fim do texto, com o cart cheio (`memcmp` em `src/studio/editors/code/text.c`)
 - [ ] `tic_core_close` não devolve a RAM do cart, 96 KB a cada vez que um player fecha um cart (`src/core/core.c`)
 - [ ] O último botão do quarto controle usa uma conta sem resultado definido em C (`1 << 31` em `src/core/io.c`)
@@ -86,7 +87,7 @@ O login com código, para não precisar criar um token:
 
 Conferir fora do computador de teste:
 
-- [ ] Um PC e um celular de verdade no mesmo repo do GitHub. Até aqui, foram dois "aparelhos" no mesmo PC, com um servidor `https` de teste
+- [ ] Um PC e um celular de verdade no mesmo repo do GitHub. Até aqui, foram dois "aparelhos" no mesmo PC e uma janela do tamanho de um celular, com um servidor `https` de teste
 
 A pasta (opcional). **Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
 
