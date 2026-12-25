@@ -1133,6 +1133,14 @@ static void event_cb(const sapp_event* event)
             if(event->modifiers & SAPP_MODIFIER_SUPER)
                 break;
 
+#if defined(__TIC_LINUX__)
+            // Nor is an Alt one: X11 sends the letter with Alt held too, and the
+            // code editor would type the 7 of ALT+7. AltGr is another modifier,
+            // so what a layout types with it still comes through.
+            if(event->modifiers & SAPP_MODIFIER_ALT)
+                break;
+#endif
+
             // Control characters are keys of their own, not text.
             if(event->char_code >= 32 && event->char_code < 127 && platform.keyboard.head - platform.keyboard.tail < (s32)COUNT_OF(platform.keyboard.queue))
                 platform.keyboard.queue[platform.keyboard.head++ % COUNT_OF(platform.keyboard.queue)] = (char)event->char_code;
