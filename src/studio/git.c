@@ -25,6 +25,7 @@
 #include "tools.h"
 
 #include <git2.h>
+#include <git2/sys/errors.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -256,7 +257,9 @@ static bool sameServer(const char* a, const char* b)
 }
 
 // The token as the password of https; any user name will do for GitHub,
-// GitLab and Codeberg, which read the token.
+// GitLab and Codeberg, which read the token. Without one the answer is no,
+// and not GIT_PASSTHROUGH: WinHTTP would try the login of the Windows user
+// then, and tell the server's 401 as any other failure.
 static int credentials(git_credential** out, const char* url, const char* user, unsigned int types, void* payload)
 {
     (void)user;
@@ -266,7 +269,10 @@ static int credentials(git_credential** out, const char* url, const char* user, 
     login->asked = true;
 
     if(again || !login->token || !*login->token || !(types & GIT_CREDENTIAL_USERPASS_PLAINTEXT) || !sameServer(url, login->url))
-        return GIT_PASSTHROUGH;
+    {
+        git_error_set_str(GIT_ERROR_HTTP, "the server wants a login");
+        return GIT_EAUTH;
+    }
 
     return git_credential_userpass_plaintext_new(out, "oauth2", login->token);
 }
@@ -308,7 +314,7 @@ static bool failRemote(tic_git_result* result, const char* what, int code, const
     const s32 http = status ? atoi(status + sizeof Status - 1) : 0;
 
     result->denied = http == 403 && login->asked;
-    result->auth = code == GIT_EAUTH || result->denied;
+    result->auth = code == GIT_EAUTH || http == 401 || result->denied;
     result->behind = code == GIT_ENONFASTFORWARD;
     fail(result, what);
 

@@ -276,19 +276,22 @@ if(BUILD_TESTS)
     endif()
 
     # The cart's git repository, on local paths: commit, clone, push, pull,
-    # merge and a conflict, with libgit2.
+    # merge and a conflict, with libgit2, and a server that wants a login.
     if(BUILD_STATIC AND BUILD_WITH_LUA AND BUILD_GIT)
+        find_package(Threads REQUIRED)
         add_executable(git-test
             ${CMAKE_SOURCE_DIR}/tests/git.c
             ${CMAKE_SOURCE_DIR}/src/studio/git.c
             ${CMAKE_SOURCE_DIR}/src/studio/cartree.c
         )
-        target_link_libraries(git-test PRIVATE tic80core git)
+        target_link_libraries(git-test PRIVATE tic80core git Threads::Threads)
+        if(WIN32)
+            target_link_libraries(git-test PRIVATE ws2_32)
+        endif()
         target_include_directories(git-test PRIVATE ${CMAKE_SOURCE_DIR}/src)
         tic80_add_test(git-test)
 
         # The git screen and its link, on local repositories, with a fake host.
-        find_package(Threads REQUIRED)
         add_executable(git-screen-test
             ${CMAKE_SOURCE_DIR}/tests/git_screen.c
             ${CMAKE_SOURCE_DIR}/src/studio/editors/git/gitscreen.c
