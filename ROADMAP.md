@@ -8,7 +8,7 @@ Revisado em 25 de dezembro de 2026. O código fica no `master` deste repositóri
 
 | Etapa | O que falta |
 | --- | --- |
-| [2. Linguagem perdida ao salvar](#2-linguagem-perdida-ao-salvar) | Abrir o PR no oficial |
+| [2. Correções para o oficial](#2-correções-para-o-oficial) | Abrir o PR da linguagem perdida; sugerir as outras cinco |
 | [6. Projeto num repo git](#6-projeto-num-repo-git) | Login com código, teste no celular e a pasta opcional |
 | [7. Rust](#7-rust) | Tudo, menos o protótipo |
 | [8. vVPU](#8-vvpu) | A API no Rust |
@@ -24,7 +24,6 @@ Sem pendência: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 (vários scripts
 
 **Esperando você:**
 
-- Deixar este repositório público, em [Settings](https://github.com/pessoa736/ticotico/settings) → Danger Zone → Change visibility: os builds só são de graça em repositório público
 - O app OAuth do GitHub com *device flow* (etapa 6)
 - Abrir o PR da etapa 2
 - Liberar `static.rust-lang.org` em Configurações → Capabilities, para o Rust (etapas 7, 8, 9 e 12)
@@ -62,11 +61,19 @@ Cada feature atualiza o `help` da sua parte.
 
 ## Etapas
 
-### 2. Linguagem perdida ao salvar
+### 2. Correções para o oficial
 
-Correção e teste prontos no `fix/lang-chunk`, e passam no `clang-format` e no `clang-tidy`. O Ticotico já tem a mesma correção.
+O pessoa736/TIC-80 serve só para isto: cada correção vira um branch `fix/...` e um PR pequeno. O Ticotico já tem todas.
 
-- [ ] [Abrir o PR no oficial](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1)
+- [ ] A linguagem do cart se perde ao salvar. Correção e teste prontos no `fix/lang-chunk`, e passam no `clang-format` e no `clang-tidy`: [abrir o PR](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1)
+
+Achadas no caminho e ainda sem branch lá. São de poucas linhas:
+
+- [ ] No Linux, ALT com número dentro do editor de código escreve o número em vez de trocar de aba (`src/system/sokol/main.c`)
+- [ ] A cor do código lê até três letras além do fim do texto, com o cart cheio (`memcmp` em `src/studio/editors/code/text.c`)
+- [ ] `tic_core_close` não devolve a RAM do cart, 96 KB a cada vez que um player fecha um cart (`src/core/core.c`)
+- [ ] O último botão do quarto controle usa uma conta sem resultado definido em C (`1 << 31` em `src/core/io.c`)
+- [ ] 3DS e Switch só compilam num repositório chamado `TIC-80` (caminho fixo em `cmake/gravity.cmake`)
 
 ### 6. Projeto num repo git
 

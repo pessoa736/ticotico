@@ -13,6 +13,8 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - O branch `fork` virou o `master` de [pessoa736/ticotico](https://github.com/pessoa736/ticotico), com todo o histórico, a partir do commit `8f0a4a7e`. O pessoa736/TIC-80 fica só para sugerir correções ao oficial
 - A Build roda no `master` e publica os pre-releases como `ticotico-<data>-<commit>`
 - 3DS e Switch compilam num repositório de qualquer nome (o caminho `TIC-80` estava fixo em `cmake/gravity.cmake`)
+- Repositório público, então a Build é de graça
+- O download do firmware do Raspberry Pi é tentado de novo quando o servidor recusa um arquivo: uma recusa derrubava a Build e o pre-release
 
 ### Fork em dia (20/12)
 
@@ -61,6 +63,8 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 - Todo push no `master` roda a Build em todas as plataformas e os testes das features no Linux x64 e arm64, no Windows e no macOS
 - Com feature nova (commit `feat...` ou merge de `feat/...`), a Build publica um pre-release `ticotico-<data>-<commit>` com os players **sem o PRO**: Windows, Linux, Linux arm64, macOS Intel e Apple, web e Android. Os com PRO ficam um dia como artefato e vão para a pasta *TIC-80 fork PRO* no Drive
 - Workflow **Pre-release** para publicar à mão
+- Os players de Linux e de macOS saem do zip prontos para abrir. Até o `fork-2026.12.25-8f0a4a7`, era preciso dar a permissão com `chmod +x tic80`
+- Todo push no `master` também roda o workflow **Checks** do oficial: formatação, `clang-tidy` e os testes todos
 - O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub (sempre sem capacidade); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
 - Publicados ainda como `fork-...`: `2026.12.21-520ff7d`, `-c0ad697` e `-feb2e25`, `2026.12.22-e1c498b`, e `2026.12.25-24f9a4c`, `-90ca9fd`, `-12a032e` e `-8f0a4a7`
 
@@ -141,9 +145,23 @@ O cart é um cartão de memória: o código (64 KB, 512 KB no PRO) guarda todos 
 - Cor nova do tema, `TYPE`, o ciano claro (11) quando o tema não a define: tipos embutidos e declarados em TypeScript (`class`, `interface`, `type`, `enum`), em C (`struct`, `enum`, `typedef`) e as anotações dos comentários, como o LuaLS (`---@class`, `---@param`...) e o JSDoc (`{number}`) as leem
 - Desempenho: o índice é refeito no máximo a cada 10 ticks e só se o texto mudou (uns 2 ms num cart de 64 KB); a cor dos tipos custa menos de 1,5 ms a mais por edição num cart de 64 KB
 - `help hotkeys` e `help files` falam da caixa e da cor; os testes `code-text-test` e `code-suggest-test` entram no CI
-- Checagem de tipos do TypeScript (`src/studio/typecheck.c`): depois de uma pausa na digitação, o editor manda os arquivos do cart para o compilador do TypeScript, que roda num QuickJS próprio, numa thread própria, e guarda o último programa para conferir só a edição. Linha com problema ganha uma barra na margem, e a mensagem aparece na barra de status com o cursor nela. `EDITOR > CHECK` liga e desliga; no Android nasce desligada. O `typescript.js` (9 MB) não vem no programa: fica numa pasta `typescript/` do TIC-80, com os `lib.*.d.ts` ao lado, ou onde `TIC80_TYPESCRIPT` apontar. No PC, 1,8 s a primeira checagem de um cart de 64 KB. `typecheck-test` e o teste do editor rodam no CI com o `typescript` do npm
+- Checagem de tipos do TypeScript (`src/studio/typecheck.c`): depois de uma pausa na digitação, o editor manda os arquivos do cart para o compilador do TypeScript, que roda num QuickJS próprio, numa thread própria, e guarda o último programa para conferir só a edição. Linha com problema ganha uma barra na margem, e a mensagem aparece embaixo com o cursor nela. `EDITOR > CHECK` liga e desliga; no Android nasce desligada. O `typescript.js` (9 MB) não vem no programa: fica numa pasta `typescript/` do TIC-80, com os `lib.*.d.ts` ao lado, ou onde `TIC80_TYPESCRIPT` apontar. No PC, 1,8 s a primeira checagem de um cart de 64 KB. `typecheck-test` e o teste do editor rodam no CI com o `typescript` do npm
 - A checagem conhece os tipos da API do TIC-80 (`print`, `spr`, `btn`, `mouse`, `pix`... o resto entra como `any`) e lê o nível dos alertas de um comentário nas dez primeiras linhas: `// check: unused=warn, implicit-any=off, strict=off` (também com `--`). O problema também é sublinhado no texto, na palavra onde começa
 - Checagem do Lua pelo [LuaLS](https://github.com/LuaLS/lua-language-server), quando ele está instalado (`src/studio/lsp.c`): o editor abre o programa, passa os arquivos do cart como documentos em memória e mostra os problemas do mesmo jeito, com a barra, a mensagem e o sublinhado. Ele é procurado em `luals/bin/`, na pasta do TIC-80, no `TIC80_LUALS` e no PATH; `-- check: unused=warn` mostra os nomes sem uso. Testado com um servidor de mentira que fala o mesmo protocolo, ainda não com o LuaLS de verdade
+- O LuaLS recebe do editor as configurações do cart: a versão do Lua (5.3 ou 5.5), as funções e os callbacks do TIC-80 (`cls`, `spr`, `TIC`, `vec`...) como nomes conhecidos, e a telemetria desligada. A versão `fork-2026.12.25-8f0a4a7` não fazia isso, e ele marcaria cada `cls` como nome desconhecido
+- A mensagem do problema aparece inteira, em até três linhas sobre a barra de status: vermelha para erro, laranja para aviso. Se o LuaLS não abre ou para, o editor diz isso ali por alguns segundos. Os avisos seguem a aba aberta e continuam lá quando o mesmo cart é carregado de novo
+
+### Consertos (25/12)
+
+Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes com os analisadores do compilador (AddressSanitizer, UndefinedBehaviorSanitizer e ThreadSanitizer):
+
+- No Linux, ALT com número dentro do editor de código escrevia o número em vez de trocar de aba, e ALT+C não abria o mapa de caracteres. As telas do cartão (ALT+6) e do git (ALT+7) não têm outra tecla
+- A caixa de sugestões lia os nomes dos arquivos do cart depois de eles saírem da memória
+- A cor do código lia até três letras além do fim do texto, com o cart cheio
+- Fechar um cart no player não devolvia a RAM dele
+- O último botão do quarto controle usava uma conta sem resultado definido em C
+
+Menos o da caixa de sugestões, eles vêm do oficial e estão na lista de [correções para sugerir](ROADMAP.md#2-correções-para-o-oficial).
 
 ### Help
 
@@ -158,5 +176,5 @@ O cart é um cartão de memória: o código (64 KB, 512 KB no PRO) guarda todos 
 | A correção do `require` que não lê o disco vai para o oficial? | Não (21/12): fica só no fork |
 | As features vão para o oficial? | Não (25/12): são para uso próprio. Ao oficial só vão correções, pelo pessoa736/TIC-80 |
 | Nome e repositório próprios? | Sim (25/12): Ticotico, uma distribuição baseada no TIC-80, em pessoa736/ticotico |
-| Repositório público ou privado? | Público (25/12), para os builds do GitHub continuarem de graça |
+| Repositório público ou privado? | Público (25/12, já trocado), para os builds do GitHub continuarem de graça |
 | C: interpretado ou compilado? | Compilado pelo `clang` do PC (21/12): 2 a 4 vezes mais rápido que o Lua, contra uns 35 vezes mais lento na PicoC |

@@ -367,7 +367,7 @@ Quem roda o TypeScript é o Sucrase, que só apaga o que é tipo e não confere 
 
 **Cor de tipo.** Nomes de tipo ganham uma cor nova no tema do editor: a cor 11 da paleta, o ciano claro. Dá para escrever o tipo na variável, no TypeScript, ou em comentário: `---@type number` no Lua, como o LuaLS lê, e `/** @type {number} */` no JS.
 
-**Checagem.** O TypeScript é conferido por inteiro, com o compilador do TypeScript numa thread própria, depois de uma pausa na digitação, e os erros aparecem na margem. O nível de cada alerta vem de uma linha de metadata, como num eslint: `-- check: unused=warn, implicit-any=off`. Quando o LuaLS está instalado no PC, o editor conversa com ele e confere o Lua do mesmo jeito, passando os arquivos do cart como documentos em memória; outro language server entraria pelo mesmo caminho. No celular, a checagem completa fica desligada por padrão.
+**Checagem.** O TypeScript é conferido por inteiro, com o compilador do TypeScript numa thread própria, depois de uma pausa na digitação, e os erros aparecem na margem. O nível de cada alerta vem de uma linha de metadata, como num eslint: `-- check: unused=warn, implicit-any=off`. Quando o LuaLS está instalado no PC, o editor conversa com ele e confere o Lua do mesmo jeito, passando os arquivos do cart como documentos em memória; outro language server entraria pelo mesmo caminho. O LuaLS não conhece o TIC-80, então o editor diz a ele a versão do Lua do cart e os nomes da API; sem isso, cada `cls` viraria um aviso. No celular, a checagem completa fica desligada por padrão.
 
 ## Hardware de console antigo
 
