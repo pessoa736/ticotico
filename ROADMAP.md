@@ -1,76 +1,87 @@
-# Roadmap do fork
+# Roadmap do Ticotico
 
-O que **falta** fazer neste fork do [TIC-80 oficial](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
+O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 24 de dezembro de 2026. O `main` está no commit `3f80fb39` do oficial (1.5-dev); o que este fork acrescenta fica no branch `fork`. Os números das etapas são os de sempre, então as que já acabaram deixam buracos.
+Revisado em 25 de dezembro de 2026. O código fica no `master` deste repositório, que nasceu do branch `fork` de [pessoa736/TIC-80](https://github.com/pessoa736/TIC-80), com todo o histórico. A base do oficial é o commit `3f80fb39` (1.5-dev). Os números das etapas são os de sempre, então as que já acabaram deixam buracos.
 
 ## Situação
 
-| Etapa | O que falta | PR no oficial |
-| --- | --- | --- |
-| [2. Linguagem perdida ao salvar](#2-linguagem-perdida-ao-salvar-fixlang-chunk) | Abrir o PR | Sim |
-| [3. Lua 5.5](#3-lua-55-fork) | Só se quiser propor ao oficial | Possível |
-| [4. TypeScript](#4-typescript-fork) | Só se quiser propor ao oficial, com issue antes | Possível |
-| [6. Projeto num repo git](#6-projeto-num-repo-git-fork) | Login, tela de git e a pasta opcional | Não |
-| [7. Rust](#7-rust-fork) | Tudo, menos o protótipo | Pouco provável |
-| [8. vVPU](#8-vvpu-fork) | A API no Rust | Pouco provável |
-| [9. Clock de console antigo](#9-clock-de-console-antigo-fork) | Contadores do Rhai, Rust e C | Não |
-| [10b. Sugestões, tipos e checagem no editor](#10b-sugestões-tipos-e-checagem-no-editor-fork) | **Em andamento** | Não |
-| [12. Rhai](#12-rhai-fork) | Tudo, menos o protótipo | Pouco provável |
-| [13. Help](#13-help) | Revisão final | – |
+| Etapa | O que falta |
+| --- | --- |
+| [2. Linguagem perdida ao salvar](#2-linguagem-perdida-ao-salvar) | Abrir o PR no oficial |
+| [6. Projeto num repo git](#6-projeto-num-repo-git) | Login com código, teste no celular e a pasta opcional |
+| [7. Rust](#7-rust) | Tudo, menos o protótipo |
+| [8. vVPU](#8-vvpu) | A API no Rust |
+| [9. Clock de console antigo](#9-clock-de-console-antigo) | Contadores do Rhai, Rust e C |
+| [10b. Sugestões, tipos e checagem no editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano e mais alertas |
+| [12. Rhai](#12-rhai) | Tudo, menos o protótipo |
+| [13. Help](#13-help) | Revisão de `spec` e `api` |
+| [15. Nome e identidade](#15-nome-e-identidade) | Tudo |
 
-Sem pendência: 1 (fork em dia), 5 (vários scripts: motor), 10 (vários scripts: interface), 11 (`io` e `os`) e 14 (C). Os lançamentos automáticos também estão no changelog.
+Sem pendência: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 (vários scripts: motor), 10 (vários scripts: interface), 11 (`io` e `os`) e 14 (C). Os lançamentos automáticos também estão no changelog.
 
 "Protótipo rodou" quer dizer que a parte arriscada funcionou em teste, num código que ainda não foi publicado.
 
-**Esperando você:** o app OAuth do GitHub com *device flow* (etapa 6), abrir o PR da etapa 2, e liberar `static.rust-lang.org` em Configurações → Capabilities para o Rust (etapas 7, 8, 9 e 12).
+**Esperando você:**
 
-## Branches
+- Deixar este repositório público, em [Settings](https://github.com/pessoa736/ticotico/settings) → Danger Zone → Change visibility: os builds só são de graça em repositório público
+- O app OAuth do GitHub com *device flow* (etapa 6)
+- Abrir o PR da etapa 2
+- Liberar `static.rust-lang.org` em Configurações → Capabilities, para o Rust (etapas 7, 8, 9 e 12)
+- Escolher o visual (etapa 15)
 
-Ficam só quatro:
+## Repositórios e branches
 
-- **`fork`**: tudo o que este fork acrescenta, num branch só: Lua 5.5, TypeScript, vários scripts, git, Rust, vVPU, clock, Rhai e o `io` e `os` só do fantasy computer.
-- **`fix/...`**: uma correção para o oficial, saindo do `main` **do oficial** e levando só ela. Hoje há o `fix/lang-chunk`. Depois de aberto o PR, ele também entra no `fork` por merge.
-- **`main`**: igual ao oficial, para comparar e para começar um `fix/` novo. Não dá para apagar enquanto for o branch padrão.
-- **`doc`**: os documentos, que não trocam PR com ninguém (ver o [README](README.md)).
+- **[pessoa736/ticotico](https://github.com/pessoa736/ticotico)**, este aqui:
+  - **`master`**: tudo o que o Ticotico acrescenta ao TIC-80, num branch só.
+  - **`doc`**: os documentos, que não trocam PR com ninguém (ver o [README](README.md)).
+- **[pessoa736/TIC-80](https://github.com/pessoa736/TIC-80)**, só para sugerir correções ao oficial:
+  - **`main`**: igual ao oficial, para comparar e para começar uma correção.
+  - **`fix/...`**: uma correção, saindo do `main` **do oficial** e levando só ela. Hoje há o `fix/lang-chunk`.
+  - O `fork` e o `doc` de lá pararam em 25 de dezembro e não recebem mais nada.
 
-Cada feature atualiza o `help` da sua parte. Os antigos `feat/lua55` e `feat/typescript` já estão dentro do `fork`; se um dia for abrir PR deles, dá para recriá-los a partir dos commits `bee38e1` (Lua 5.5) e `229ee47` (TypeScript).
-
-Para ver o fork inteiro no GitHub, dá para trocar o branch padrão do repositório para `fork` em Settings → General → Default branch.
+Uma correção para o oficial, no clone do `TIC-80`:
 
 ```sh
 git remote add oficial https://github.com/nesbox/TIC-80   # só na primeira vez
 git fetch oficial
-git switch --no-track -c fix/nome oficial/main            # começar uma correção para o oficial
+git switch --no-track -c fix/nome oficial/main            # começar a correção
 git rebase oficial/main                                   # antes do PR
-git switch fork && git merge fix/nome                     # levar a correção para o fork
 ```
+
+No clone do `ticotico`, o que chega de fora entra por merge no `master`:
+
+```sh
+git remote add oficial https://github.com/nesbox/TIC-80   # só na primeira vez
+git remote add tic80 https://github.com/pessoa736/TIC-80  # só na primeira vez
+git fetch oficial main && git merge FETCH_HEAD            # novidades do oficial
+git fetch tic80 fix/nome && git merge FETCH_HEAD          # uma correção que ainda não entrou lá
+```
+
+Cada feature atualiza o `help` da sua parte.
 
 ## Etapas
 
-### 2. Linguagem perdida ao salvar (`fix/lang-chunk`)
+### 2. Linguagem perdida ao salvar
 
-Correção e teste prontos, e passam no `clang-format` e no `clang-tidy`.
+Correção e teste prontos no `fix/lang-chunk`, e passam no `clang-format` e no `clang-tidy`. O Ticotico já tem a mesma correção.
 
 - [ ] [Abrir o PR no oficial](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1)
 
-### 3. Lua 5.5 (`fork`)
+### 6. Projeto num repo git
 
-Pronto no `fork`. Falta só, se quiser:
+A tela de git está pronta, com PULL, COMMIT, PUSH, histórico e conflitos, e serve qualquer servidor `https`: GitHub, GitLab, Codeberg ou um próprio (veja o [CHANGELOG](CHANGELOG.md#projeto-num-repo-git) e as telas no [plano](plan.md#a-tela-de-git)). Por enquanto, quem entra cola um token.
 
-- [ ] PR no oficial: recriar o branch a partir do commit `bee38e1` e citar a [#1126](https://github.com/nesbox/TIC-80/issues/1126)
+O login com código, para não precisar criar um token:
 
-### 4. TypeScript (`fork`)
+- [ ] Registrar um app OAuth no GitHub, com o *device flow* ligado (você registra; o *Client ID* entra no programa)
+- [ ] Login com código no GitHub e no GitLab (17.1 ou mais novo)
 
-Pronto no `fork`. Falta só, se quiser:
+Conferir fora do computador de teste:
 
-- [ ] Abrir uma issue no oficial antes do PR: em 2017 o autor [recusou pelo peso do compilador](https://github.com/nesbox/TIC-80/issues/290). Depois, recriar o branch a partir do commit `229ee47`
+- [ ] Um PC e um celular de verdade no mesmo repo do GitHub. Até aqui, foram dois "aparelhos" no mesmo PC, com um servidor `https` de teste
 
-### 6. Projeto num repo git (`fork`)
-
-O cart fica ligado a um repo git, com uma tela de git no editor, no PC e no celular. Serve qualquer servidor: GitHub, GitLab, Codeberg ou um próprio. A maquete da tela está no [plano](plan.md#a-tela-de-git). Já existem o cart como árvore de arquivos e o git por dentro (clone, pull, commit, push e merge), sem login nem tela.
-
-**Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
+A pasta (opcional). **Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
 
 ```text
 meu-jogo/        só com "project meu-jogo"
@@ -81,34 +92,15 @@ meu-jogo/        só com "project meu-jogo"
     map.txt      uma fileira do mapa por linha
 ```
 
-A pasta (opcional):
-
 - [ ] `project <nome>` abre o cart como pasta, portado de `antigo/lua54` sem as pastas do LuaRocks; `save` e `load` de pasta usam as seções de texto de `src/studio/project.c` (pedem `-DBUILD_PRO=On`)
 - [ ] Na pasta: `.gitattributes` com `eol=lf` e `.gitignore` com `*.wasm`
 - [ ] O mesmo teste de git com a pasta, quando ela existir
-
-O login:
-
-- [ ] Registrar um app OAuth do fork no GitHub, com o *device flow* ligado (você registra; o *Client ID* entra no fork)
-- [ ] Login com código no GitHub e no GitLab (17.1 ou mais novo)
-- [ ] Token colado, para os outros servidores
-- [ ] Token guardado na pasta do app, como o login do tic80.com
-- [ ] Nome e e-mail do autor dos commits escritos à mão, perguntados no primeiro commit e guardados nas opções
-
-A tela:
-
-- [ ] Editor novo, ao lado dos de código, sprites, mapa, sons e música
-- [ ] Aba CHANGES: mudanças por parte do cart, mensagem e botões PULL, COMMIT e PUSH
-- [ ] Aba HISTORY: commits e abrir uma versão antiga
-- [ ] Aba CONFLICTS: tile em conflito lado a lado, escolhido com KEEP
-- [ ] Atalhos no console: `git push`, `git pull` e `git clone`
-- [ ] Help: os comandos, a tecla da tela e a licença da libgit2
 
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
 **Pronto quando** um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
 
-### 7. Rust (`fork`)
+### 7. Rust
 
 A fonte fica no cart, o `rustc` do PC compila para WASM, e o resultado vai no chunk binário que o TIC-80 já tem. O C (etapa 14, pronta) já fez a parte comum: o hash da fonte no módulo, o compilador chamado sem shell numa pasta temporária, a saída e a linha do erro no console, o `export` como `wasm` (`src/studio/ccompile.c`). O Rust entra pelo mesmo caminho. Só o protótipo rodou.
 
@@ -121,15 +113,15 @@ A fonte fica no cart, o `rustc` do PC compila para WASM, e o resultado vai no ch
 
 **Pronto quando** o erro do `rustc` aparece no console, com a linha do cart.
 
-### 8. vVPU (`fork`)
+### 8. vVPU
 
-Pronta no `fork` em Lua, JS, TypeScript e C.
+Pronta em Lua, JS, TypeScript e C.
 
 - [ ] Rust: a mesma API no `tic80.rs` (com a etapa 7)
 
 **Pronto quando** o mesmo exemplo de partículas roda em Lua, JS, TypeScript e Rust.
 
-### 9. Clock de console antigo (`fork`)
+### 9. Clock de console antigo
 
 Pronto em Lua, JS e TypeScript, e na vVPU.
 
@@ -138,19 +130,19 @@ Pronto em Lua, JS e TypeScript, e na vVPU.
 
 **Pronto quando** um cart com a linha fica lento no mesmo ponto em Lua e em TypeScript (já é verdade) e nas linguagens de WASM.
 
-### 10b. Sugestões, tipos e checagem no editor (`fork`)
+### 10b. Sugestões, tipos e checagem no editor
 
-A caixa de sugestões, a cor dos tipos e a checagem do TypeScript na thread já estão prontas (veja o [CHANGELOG](CHANGELOG.md#sugestões-e-tipos-no-editor)). **Desempenho vem primeiro**: nada disso pode travar a digitação nem o Ctrl+R.
+A caixa de sugestões, a cor dos tipos, a checagem do TypeScript e a do Lua pelo LuaLS já estão prontas (veja o [CHANGELOG](CHANGELOG.md#sugestões-e-tipos-no-editor)). **Desempenho vem primeiro**: nada disso pode travar a digitação nem o Ctrl+R.
 
+- [ ] Conferir com o LuaLS de verdade: os testes usam um servidor de mentira, que fala o mesmo protocolo
 - [ ] Índice da caixa refeito numa thread em segundo plano (hoje é refeito na própria thread, no máximo a cada 10 ticks e só se o texto mudou: uns 2 ms num cart de 64 KB)
-- [ ] Ligar a um language server quando houver um instalado no PC, começando pelo LuaLS no Lua: o TIC-80 abre o programa e passa os arquivos do cart como documentos em memória
-- [ ] Medir no celular: quanto tempo leva a checagem de um cart de 64 KB e quanta memória ela usa. No PC já medido (25/12), com o QuickJS do fork e o TypeScript 5.9 em `strict`: carregar o `typescript.js` (9 MB) leva 0,4 s, a primeira checagem 1,8 s, 79 MB de heap e 116 MB de pico
+- [ ] Medir no celular: quanto tempo leva a checagem de um cart de 64 KB e quanta memória ela usa. No PC já medido (25/12), com o QuickJS do programa e o TypeScript 5.9 em `strict`: carregar o `typescript.js` (9 MB) leva 0,4 s, a primeira checagem 1,8 s, 79 MB de heap e 116 MB de pico
 - [ ] Mais alertas na linha `check:` (hoje só `strict`, `implicit-any` e `unused`) e os tipos que faltam da API (`mouse`, `map`... já estão; o resto é `any`)
 - [ ] Decidir se o `typescript.js` passa a vir embutido (hoje é um arquivo que você põe em `typescript/`; trocar é mexer só em `typeckLoadCompiler`)
 
-**Pronto quando** o LuaLS ligar.
+**Pronto quando** a checagem estiver medida num celular.
 
-### 12. Rhai (`fork`)
+### 12. Rhai
 
 Por último, porque nada depende dele. Custa 2,2 MB, exige cargo na build e é de 5 a 13 vezes mais lento que o Lua nos testes. Só o protótipo rodou.
 
@@ -158,32 +150,39 @@ Por último, porque nada depende dele. Custa 2,2 MB, exige cargo na build e é d
 - [ ] Desligado por padrão; liga com `-DBUILD_WITH_RHAI=ON`
 - [ ] Linux, Windows e macOS primeiro
 - [ ] Contador de operações ligado ao clock
-- [ ] Help: a linguagem `rhai`
+- [ ] Help: a linguagem `rhai`, e a licença dele
 
 **Pronto quando** a demo de partículas roda em Rhai dentro do clock de 3,58 MHz.
 
 ### 13. Help
 
-Cada etapa atualiza o `help` da sua parte. Já estão `ram`, `files`, `vpu` e o clock em `spec`. No fim, uma revisão no `main` confere tudo junto:
+Cada etapa atualiza o `help` da sua parte. Já estão `ram`, `files`, `vpu`, o clock em `spec`, os comandos e a tecla do git e a licença da libgit2. No fim, uma revisão confere tudo junto:
 
 - [ ] `help spec`: revisar com as linguagens novas, a vVPU e os clocks
 - [ ] `help api`: revisar as funções da vVPU
-- [ ] `help keys` e `help hotkeys`: a tela de git e as abas de arquivo
-- [ ] `help commands`: os comandos de git (com a etapa 6)
-- [ ] `help license`: libgit2, Sucrase, Rhai e Lua 5.5
 
-**Pronto quando** tudo o que o fork acrescenta aparece no `help`.
+**Pronto quando** tudo o que o Ticotico acrescenta aparece no `help`.
+
+### 15. Nome e identidade
+
+Decidido em 25 de dezembro: o projeto se chama Ticotico e se apresenta como uma distribuição baseada no TIC-80. O repositório e os lançamentos já têm o nome novo; o programa por dentro ainda diz TIC-80.
+
+- [ ] Ícone, tela de abertura e mascote (você escolhe; a sugestão é um tico-tico em pixel art)
+- [ ] README do `master`: o que é, o que muda do TIC-80, "baseado no TIC-80" e a licença MIT com o aviso de copyright do original
+- [ ] Nome na janela, no console, nos executáveis e no Android (hoje o id é `com.nesbox.tic.fork`)
+
+**Pronto quando** quem abre o programa vê Ticotico e sabe que ele vem do TIC-80.
 
 ## Antes de abrir um PR no oficial
 
-As regras e o que o oficial já recusou estão no [plano](plan.md#contribuir-com-o-oficial). O CI do oficial confere:
+Só correções vão para o oficial. As regras e o que ele já recusou estão no [plano](plan.md#contribuir-com-o-oficial). O CI de lá confere:
 
 - `clang-format` 20.1.6 nos arquivos alterados
 - `clang-tidy` 20.1.0
 - Nenhum aviso com `-Wall -Wextra -Werror`
 - `ctest` passa com `-DBUILD_TESTS=ON`
 
-Linguagem nova também precisa de:
+## Para acrescentar uma linguagem
 
 - `src/api/<lang>.c`, `cmake/<lang>.cmake` e registro em `src/script.c`
 - Demo e bunnymark em `demos/`

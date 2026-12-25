@@ -1,10 +1,18 @@
-# Changelog do fork
+# Changelog do Ticotico
 
-O que já está pronto, por etapa. O que falta está no [ROADMAP.md](ROADMAP.md); os motivos e as medidas, no [plano](plan.md). Os players de cada lançamento estão em [Releases](https://github.com/pessoa736/TIC-80/releases), com as notas em inglês geradas pela Build.
+O que já está pronto, por etapa. O que falta está no [ROADMAP.md](ROADMAP.md); os motivos e as medidas, no [plano](plan.md). Os players de cada lançamento estão em [Releases](https://github.com/pessoa736/ticotico/releases), com as notas em inglês geradas pela Build; os de antes do nome novo, `fork-...`, ficaram [no TIC-80](https://github.com/pessoa736/TIC-80/releases).
+
+Até 25 de dezembro de 2026, o Ticotico era o branch `fork` de pessoa736/TIC-80. É desse branch que as seções mais antigas falam.
 
 Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 
-## Pronto no `fork`
+## Pronto
+
+### Ticotico, o repositório novo (25/12)
+
+- O branch `fork` virou o `master` de [pessoa736/ticotico](https://github.com/pessoa736/ticotico), com todo o histórico, a partir do commit `8f0a4a7e`. O pessoa736/TIC-80 fica só para sugerir correções ao oficial
+- A Build roda no `master` e publica os pre-releases como `ticotico-<data>-<commit>`
+- 3DS e Switch compilam num repositório de qualquer nome (o caminho `TIC-80` estava fixo em `cmake/gravity.cmake`)
 
 ### Fork em dia (20/12)
 
@@ -50,12 +58,28 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 
 ### Lançamentos
 
-- Todo push no `fork` roda a Build em todas as plataformas e os testes das features no Linux x64 e arm64, no Windows e no macOS
-- Com feature nova (commit `feat...` ou merge de `feat/...`), a Build publica um pre-release `fork-<data>-<commit>` com os players **sem o PRO**: Windows, Linux, Linux arm64, macOS Intel e Apple, web e Android. Os com PRO ficam um dia como artefato e vão para a pasta *TIC-80 fork PRO* no Drive
-- Workflow **Fork release** para publicar à mão
-- Pre-releases já publicados: `fork-2026.12.21-520ff7d`, `-c0ad697`, `-feb2e25` e `fork-2026.12.22-e1c498b`
+- Todo push no `master` roda a Build em todas as plataformas e os testes das features no Linux x64 e arm64, no Windows e no macOS
+- Com feature nova (commit `feat...` ou merge de `feat/...`), a Build publica um pre-release `ticotico-<data>-<commit>` com os players **sem o PRO**: Windows, Linux, Linux arm64, macOS Intel e Apple, web e Android. Os com PRO ficam um dia como artefato e vão para a pasta *TIC-80 fork PRO* no Drive
+- Workflow **Pre-release** para publicar à mão
+- O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub (sempre sem capacidade); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
+- Publicados ainda como `fork-...`: `2026.12.21-520ff7d`, `-c0ad697` e `-feb2e25`, `2026.12.22-e1c498b`, e `2026.12.25-24f9a4c`, `-90ca9fd`, `-12a032e` e `-8f0a4a7`
 
-### Projeto num repo git: o que já existe
+### Projeto num repo git
+
+O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no cabeçalho: `-- repo: https://github.com/voce/jogo`. As telas estão no [plano](plan.md#a-tela-de-git).
+
+- Tela de git, a última aba do editor (ALT+7), nas builds para PC e Android:
+  - **CHANGES:** o que mudou desde o último commit, por parte do cart, com os tiles desenhados; a mensagem e os botões PULL, COMMIT e PUSH
+  - **HISTORY:** os commits, com autor e idade, e OPEN THIS VERSION para abrir uma versão antiga
+  - **CONFLICTS:** o que mudou dos dois lados (tile, fileira do mapa, som, linhas de código), lado a lado, para escolher com KEEP e fechar com FINISH MERGE
+- PULL e PUSH rodam numa thread, então o editor não espera a rede. COMMIT, PULL e FINISH MERGE também salvam o `.tic`, quando ele tem nome, para o arquivo nunca ficar atrás do repo
+- O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
+- Login por token colado: só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
+- No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull` e `git push`
+- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Teste novo, `git-screen-test`
+- `help git`, `help files`, `help hotkeys` e a licença da libgit2 em `help license`
+
+O que há por baixo:
 
 - O cart como árvore de arquivos montada só na memória, sem tocar no disco: um arquivo por script e por parte (`assets/tiles.txt`, `map.txt`...), uma linha por fileira, com linha em branco entre elas e `NNN:` até nas fileiras vazias, para dois aparelhos não darem conflito (`src/studio/cartree.c`)
 - Arquivo com marca de conflito é recusado, dizendo qual (o loader da pasta ainda aceita sem avisar e perde os tiles dali para baixo: no teste, sobraram 7 de 181)
@@ -119,17 +143,20 @@ O cart é um cartão de memória: o código (64 KB, 512 KB no PRO) guarda todos 
 - `help hotkeys` e `help files` falam da caixa e da cor; os testes `code-text-test` e `code-suggest-test` entram no CI
 - Checagem de tipos do TypeScript (`src/studio/typecheck.c`): depois de uma pausa na digitação, o editor manda os arquivos do cart para o compilador do TypeScript, que roda num QuickJS próprio, numa thread própria, e guarda o último programa para conferir só a edição. Linha com problema ganha uma barra na margem, e a mensagem aparece na barra de status com o cursor nela. `EDITOR > CHECK` liga e desliga; no Android nasce desligada. O `typescript.js` (9 MB) não vem no programa: fica numa pasta `typescript/` do TIC-80, com os `lib.*.d.ts` ao lado, ou onde `TIC80_TYPESCRIPT` apontar. No PC, 1,8 s a primeira checagem de um cart de 64 KB. `typecheck-test` e o teste do editor rodam no CI com o `typescript` do npm
 - A checagem conhece os tipos da API do TIC-80 (`print`, `spr`, `btn`, `mouse`, `pix`... o resto entra como `any`) e lê o nível dos alertas de um comentário nas dez primeiras linhas: `// check: unused=warn, implicit-any=off, strict=off` (também com `--`). O problema também é sublinhado no texto, na palavra onde começa
-- CI: o pré-lançamento não espera mais o `sdl-macos` nem o runner arm64 do GitHub (sempre sem capacidade); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
+- Checagem do Lua pelo [LuaLS](https://github.com/LuaLS/lua-language-server), quando ele está instalado (`src/studio/lsp.c`): o editor abre o programa, passa os arquivos do cart como documentos em memória e mostra os problemas do mesmo jeito, com a barra, a mensagem e o sublinhado. Ele é procurado em `luals/bin/`, na pasta do TIC-80, no `TIC80_LUALS` e no PATH; `-- check: unused=warn` mostra os nomes sem uso. Testado com um servidor de mentira que fala o mesmo protocolo, ainda não com o LuaLS de verdade
 
 ### Help
 
-- `help ram` (RAM da vVPU), `help files`, `help vpu`, `help spec` (clock)
+- `help ram` (RAM da vVPU), `help files`, `help vpu`, `help spec` (clock), `help git` e as teclas novas em `help hotkeys`
 
 ## Decisões tomadas
 
 | Decisão | Resposta |
 | --- | --- |
 | Clocks de 3,58 MHz para a CPU e 10,7 MHz para a vVPU? | Sim (21/12), os números do Super Nintendo e do Super FX |
-| Registrar o app OAuth do fork no GitHub? | Sim (21/12): você registra na sua conta, com o *device flow* ligado, e o *Client ID* entra no fork. Até lá, o login é por token |
+| Registrar um app OAuth no GitHub? | Sim (21/12): você registra na sua conta, com o *device flow* ligado, e o *Client ID* entra no programa. Até lá, o login é por token |
 | A correção do `require` que não lê o disco vai para o oficial? | Não (21/12): fica só no fork |
+| As features vão para o oficial? | Não (25/12): são para uso próprio. Ao oficial só vão correções, pelo pessoa736/TIC-80 |
+| Nome e repositório próprios? | Sim (25/12): Ticotico, uma distribuição baseada no TIC-80, em pessoa736/ticotico |
+| Repositório público ou privado? | Público (25/12), para os builds do GitHub continuarem de graça |
 | C: interpretado ou compilado? | Compilado pelo `clang` do PC (21/12): 2 a 4 vezes mais rápido que o Lua, contra uns 35 vezes mais lento na PicoC |

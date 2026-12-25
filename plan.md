@@ -1,20 +1,19 @@
-# Plano da patch do TIC-80
+# Plano do Ticotico
 
-Revisado em 20 de dezembro de 2026 · Davi
+Começou em 20 de dezembro de 2026, como o plano da patch do TIC-80, e foi revisado em 25 de dezembro · Davi
 
-Cópia do plano feito no Claude. O [ROADMAP.md](ROADMAP.md) tem o que falta fazer, em forma de lista de tarefas, e o [CHANGELOG.md](CHANGELOG.md) tem o que já está pronto.
+O [ROADMAP.md](ROADMAP.md) tem o que falta fazer, em forma de lista de tarefas, e o [CHANGELOG.md](CHANGELOG.md) tem o que já está pronto. Aqui ficam as medidas e os motivos de cada escolha.
 
-A patch vira nove branches, e as partes mais arriscadas já rodaram num protótipo em cima do TIC-80 oficial atual (1.5-dev).
+O Ticotico é uma distribuição baseada no TIC-80, o oficial 1.5-dev com o que você queria e ele não tem. Até 25 de dezembro era o branch `fork` do seu fork; hoje é um repositório próprio, [pessoa736/ticotico](https://github.com/pessoa736/ticotico). Onde este texto diz "o fork", leia Ticotico.
 
-- **O que entra:** vários scripts num cart, TypeScript, Rust, Rhai, vVPU, Lua 5.5, projeto num repo git, clock de console antigo e o conserto de um bug do oficial.
-- **O que tem chance no oficial:** o `fix/lang-chunk`, e o Lua 5.5 e o TypeScript, que estão no `fork` e podem ganhar branch próprio para PR. Arquivos dentro do cart, limite de CPU e compilador embutido o autor já recusou, então essas partes ficam só no seu fork.
-- **Próximo passo:** abrir o PR do `fix/lang-chunk`. Lua 5.5, TypeScript e o motor de vários scripts já estão no `fork`.
+- **O que entra:** vários scripts num cart, TypeScript, Rust, Rhai, vVPU, Lua 5.5, C, projeto num repo git, sugestões e checagem no editor, clock de console antigo e o conserto de um bug do oficial.
+- **O que vai para o oficial:** só correções, hoje o `fix/lang-chunk`. As features são para uso próprio, e boa parte delas o autor já recusou: arquivos dentro do cart, limite de CPU e compilador embutido.
 
 Os tempos deste documento saíram de uma máquina de teste com 2 núcleos. No seu PC os números mudam, mas a proporção entre as linguagens deve ficar parecida.
 
-## O fork hoje
+## O ponto de partida
 
-O `main` do [TIC-80](https://github.com/pessoa736/TIC-80) é igual ao oficial desde 20 de dezembro e compila a partir de um clone limpo. O repositório se chamava `TIC-80-lua54` e foi renomeado no mesmo dia. O código anterior está no branch `antigo/lua54`, com estes problemas:
+O `main` do seu [fork do TIC-80](https://github.com/pessoa736/TIC-80) é igual ao oficial desde 20 de dezembro e compila a partir de um clone limpo. O repositório se chamava `TIC-80-lua54` e foi renomeado no mesmo dia. O código anterior está no branch `antigo/lua54`, com estes problemas:
 
 | Problema no código antigo | O que acontece | No `main` novo |
 | --- | --- | --- |
@@ -33,28 +32,28 @@ O GitHub aceita [um fork por conta](https://lists.boost.org/archives/list/boost@
 
 ## Branches
 
-Tudo o que o fork acrescenta fica num branch só, o `fork`. Só as correções para o oficial (`fix/...`, hoje o `fix/lang-chunk`) têm branch próprio, saindo do `main` do oficial. Lua 5.5 e TypeScript, que também poderiam virar PR, já estão no `fork`; o branch de cada um pode ser recriado a partir do commit dele quando for a hora.
+Tudo o que o Ticotico acrescenta fica num branch só, o `master` do repositório dele. Só as correções para o oficial (`fix/...`, hoje o `fix/lang-chunk`) têm branch próprio, no pessoa736/TIC-80, saindo do `main` do oficial. A última coluna diz o que o oficial acharia de cada parte; a decisão de 25 de dezembro é não propor nenhuma feature.
 
-| Branch | Entrega | Tamanho | PR no oficial |
+| Branch | Entrega | Tamanho | Chance no oficial |
 | --- | --- | --- | --- |
 | `fix/lang-chunk` | Conserta um bug: ao salvar, o cart perde a linguagem gravada fora do comentário script: | 1 linha + teste | Sim, e é o melhor primeiro PR |
-| `fork` | Lua 5.5 escolhido pela linha `-- lua: 5.5`; sem ela, o cart fica no 5.3 | Pequeno | Possível: o autor [deixou essa porta aberta](https://github.com/nesbox/TIC-80/issues/1126) |
-| `fork` | Linguagem `ts` | Pequeno | Possível, abrindo uma issue antes. Em 2017 ele [recusou pelo peso](https://github.com/nesbox/TIC-80/issues/290) do compilador inteiro, e o Sucrase é leve |
-| `fork` | Vários arquivos e linguagens num cart | Grande | Não: [recusado em 6 de dezembro](https://github.com/nesbox/TIC-80/issues/569) |
-| `fork` | Projeto em pasta e tela de git no editor, no PC e no celular | Grande | Não: para projeto em vários arquivos, ele [indica ferramentas externas](https://github.com/nesbox/TIC-80/issues/2639) |
-| `fork` | `script: rust` com compilação no Ctrl+R | Médio | Baixa: ele prefere [cart com o WASM pronto](https://github.com/nesbox/TIC-80/issues/1849) |
-| `fork` | Vetores e lotes, com RAM própria | Grande | Baixa: função nova da API precisa existir nas 15 linguagens |
-| `fork` | Clock de console antigo para a CPU e a vVPU | Médio | Não: ele [recusou limite de CPU](https://github.com/nesbox/TIC-80/issues/1788) em dezembro |
-| `fork` | Linguagem `rhai` | Médio | Baixa: obriga a ter Rust na build |
+| `master` | Lua 5.5 escolhido pela linha `-- lua: 5.5`; sem ela, o cart fica no 5.3 | Pequeno | Possível: o autor [deixou essa porta aberta](https://github.com/nesbox/TIC-80/issues/1126) |
+| `master` | Linguagem `ts` | Pequeno | Possível, abrindo uma issue antes. Em 2017 ele [recusou pelo peso](https://github.com/nesbox/TIC-80/issues/290) do compilador inteiro, e o Sucrase é leve |
+| `master` | Vários arquivos e linguagens num cart | Grande | Não: [recusado em 6 de dezembro](https://github.com/nesbox/TIC-80/issues/569) |
+| `master` | Projeto em pasta e tela de git no editor, no PC e no celular | Grande | Não: para projeto em vários arquivos, ele [indica ferramentas externas](https://github.com/nesbox/TIC-80/issues/2639) |
+| `master` | `script: rust` com compilação no Ctrl+R | Médio | Baixa: ele prefere [cart com o WASM pronto](https://github.com/nesbox/TIC-80/issues/1849) |
+| `master` | Vetores e lotes, com RAM própria | Grande | Baixa: função nova da API precisa existir nas 15 linguagens |
+| `master` | Clock de console antigo para a CPU e a vVPU | Médio | Não: ele [recusou limite de CPU](https://github.com/nesbox/TIC-80/issues/1788) em dezembro |
+| `master` | Linguagem `rhai` | Médio | Baixa: obriga a ter Rust na build |
 
 Linguagem nova de colaborador entra mesmo: [YueScript](https://github.com/nesbox/TIC-80/pull/2743), [MiniScript](https://github.com/nesbox/TIC-80/pull/2992), [Forth](https://github.com/nesbox/TIC-80/pull/2947) e [Gravity](https://github.com/nesbox/TIC-80/pull/3083) foram aceitos assim.
 
 Duas regras evitam dor de cabeça:
 
-- **Um branch de PR não depende de outro.** O que liga dois deles, como o `Vec<3>` do TypeScript, vai em commit no `fork`.
+- **Um branch de PR não depende de outro.** Cada correção vai sozinha.
 - **Atualize com rebase** em cima do `main` oficial antes de abrir o PR. Ele recebeu 367 commits desde que seu fork saiu.
 
-Os documentos do fork, este plano e o roadmap, ficam no branch [`doc`](https://github.com/pessoa736/TIC-80/tree/doc). Ele não tem nenhum commit em comum com os outros branches, então o GitHub não consegue abrir PR dele nem para ele.
+Os documentos, este plano e o roadmap, ficam no branch [`doc`](https://github.com/pessoa736/ticotico/tree/doc) do Ticotico. Ele não tem nenhum commit em comum com os outros branches, então o GitHub não consegue abrir PR dele nem para ele.
 
 ## TypeScript
 
@@ -287,18 +286,28 @@ Uma linha no cabeçalho liga o cart ao repo. Ela vai junto no `.tic`, e para o T
 
 ### A tela de git
 
-A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música. As três telas abaixo foram desenhadas pelo próprio TIC-80, com a fonte e as cores dele. São uma maquete: nada disso funciona ainda.
+A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música (ALT+7). Ela está pronta desde 25 de dezembro. As quatro telas abaixo são do programa rodando, com um servidor de teste no lugar do GitHub, por isso o endereço `localhost`:
 
-![Maquete da tela de git: as abas CHANGES, CONFLICTS e o login com código](img/git-telas.png)
+![A tela de git: as abas CHANGES, HISTORY e CONFLICTS e o pedido do token](img/git-telas.png)
 
 - **CHANGES:** o que mudou desde o último commit, separado por parte do cart. Um tile alterado aparece como o próprio desenho. Embaixo ficam a mensagem e os botões PULL, COMMIT e PUSH.
-- **HISTORY:** os commits, com autor e data, e um jeito de abrir uma versão antiga.
-- **CONFLICTS:** o que o PULL não conseguiu juntar sozinho. Um tile em conflito aparece lado a lado, o seu e o do outro, e você escolhe um com KEEP.
-- **Login:** no GitHub e no GitLab, a tela mostra um código para digitar em outro aparelho, como o `login` do tic80.com já faz. Em outro servidor, você cola um token.
+- **HISTORY:** os commits, com autor e idade, e um botão para abrir uma versão antiga.
+- **CONFLICTS:** o que o PULL não conseguiu juntar sozinho. Um tile em conflito aparece lado a lado, o seu e o do outro, e você escolhe um com KEEP. Linhas de código, fileiras do mapa e sons também.
+- **Login:** quando o servidor pergunta quem é, você cola um token dele.
 
-Os comandos `git push`, `git pull` e `git clone` continuam no console, como atalho.
+Os comandos `git clone`, `git commit`, `git pull` e `git push` continuam no console, como atalho.
 
-Para o login com código, o fork precisa de um app OAuth registrado no GitHub, com o *device flow* ligado. Esse fluxo não usa o segredo do app, então nada sensível vai no binário ([documentação do GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)). O GitLab tem o mesmo fluxo desde a versão 17.1 ([documentação do GitLab](https://docs.gitlab.com/api/oauth2/)).
+Três escolhas que apareceram ao fazer:
+
+- **COMMIT e PULL também salvam o `.tic`.** Sem isso, o arquivo ficava na versão de antes, e a próxima edição dele desfazia, sem avisar, o que o PULL trouxe.
+- **O PULL pede um commit antes.** Ele junta duas versões guardadas, então nada que você ainda não guardou corre risco.
+- **O módulo compilado de um cart em C não vai para o repo**, só a fonte: o PC compila de novo.
+
+Falta o login com código: no GitHub e no GitLab, a tela mostraria um código para digitar em outro aparelho, como o `login` do tic80.com já faz. Esta ainda é uma maquete:
+
+![Maquete do login com código](img/git-login-maquete.png)
+
+Para isso, o Ticotico precisa de um app OAuth registrado no GitHub, com o *device flow* ligado. Esse fluxo não usa o segredo do app, então nada sensível vai no binário ([documentação do GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)). O GitLab tem o mesmo fluxo desde a versão 17.1 ([documentação do GitLab](https://docs.gitlab.com/api/oauth2/)).
 
 ### A pasta do projeto
 
@@ -319,14 +328,14 @@ Testei o formato com o `quest`, uma demo do TIC-80, em dois clones do mesmo repo
 - **O git junta sozinho.** Um clone mudou um sprite, o outro mudou código e mapa, e o `git pull` trouxe tudo. Com o `.tic` direto no repo, o mesmo caso dá conflito, e você só pode ficar com um dos lados.
 - **Tiles vizinhos também juntam**, se houver uma linha em branco entre eles no arquivo. Sem ela, deu conflito.
 
-A tela e a libgit2 ainda não foram testadas, só o formato da pasta.
+Depois, a tela e a libgit2 passaram pelo mesmo teste no programa inteiro, com dois "aparelhos" e um servidor `https`: um mudou o código, o outro um tile, e o PULL juntou. Quando os dois mudaram o mesmo tile, ele foi para a aba CONFLICTS. Falta repetir com um celular de verdade e o GitHub.
 
 ### Cuidados
 
 - **Arquivo em conflito não abre.** O TIC-80 atual abre um projeto com marcas de conflito sem avisar e perde os tiles dali para baixo: no teste, sobraram 7 de 181. O fork manda para a aba CONFLICTS.
 - **Projeto baixado não roda nada sozinho.** Um cart Rust clonado não compila sem você pedir. Nenhum cart chega à máquina de verdade: não há `os` nem `io` do sistema, e o `require` não lê arquivos do disco.
-- **Sem login, o PUSH avisa e para.** Nada fica esperando senha.
-- **O token fica no aparelho**, na mesma pasta em que o TIC-80 guarda o login do tic80.com.
+- **Sem login, o PUSH pede o token e para.** Nada fica esperando senha.
+- **O token fica no aparelho**, na mesma pasta em que o TIC-80 guarda o login do tic80.com, em `.local/git.txt`, como texto que só o seu usuário lê. Ele só é mandado para o servidor dele.
 - **Na web, não.** A libgit2 não tem versão para navegador, e o GitHub não libera o git para páginas da web: seria preciso um servidor no meio.
 
 **Já dá para usar git hoje**, sem a patch: compile com [`-DBUILD_PRO=On`](https://github.com/nesbox/TIC-80#pro-features), salve com `save jogo.lua` e faça o commit no terminal. Fica tudo num arquivo só, sem a linha em branco entre os tiles.
@@ -352,13 +361,13 @@ O `os` e o `io` do código antigo não voltam, porque davam acesso à máquina. 
 
 ## Sugestões, tipos e checagem no editor
 
-O TypeScript do fork hoje não confere tipos: o Sucrase só apaga o que é tipo. O editor ganha três coisas, para todas as linguagens, sempre com o desempenho em primeiro lugar. As duas primeiras já estão no `fork` (veja o [CHANGELOG](CHANGELOG.md)); falta a checagem.
+Quem roda o TypeScript é o Sucrase, que só apaga o que é tipo e não confere nada. Por isso o editor ganhou três coisas, sempre com o desempenho em primeiro lugar. As três estão prontas (veja o [CHANGELOG](CHANGELOG.md#sugestões-e-tipos-no-editor)).
 
-**Caixa de sugestões.** Enquanto se digita, uma caixa pequena, de poucas linhas e logo abaixo do cursor, sugere funções da API com os parâmetros, variáveis e funções do cart, o que vem dos arquivos do `require` e as palavras-chave. A lista sai de um índice do cart, refeito no máximo a cada 10 ticks e só quando o texto muda (uns 2 ms num cart de 64 KB). Abre com duas letras ou um ponto, ou com Ctrl+Space; Tab ou Enter aceitam, Esc fecha. Fica pronta; mover a reconstrução para uma thread é o que resta.
+**Caixa de sugestões.** Enquanto se digita, uma caixa pequena, de poucas linhas e logo abaixo do cursor, sugere funções da API com os parâmetros, variáveis e funções do cart, o que vem dos arquivos do `require` e as palavras-chave. A lista sai de um índice do cart, refeito no máximo a cada 10 ticks e só quando o texto muda (uns 2 ms num cart de 64 KB). Abre com duas letras ou um ponto, ou com Ctrl+Space; Tab ou Enter aceitam, Esc fecha. Mover a reconstrução para uma thread é o que resta.
 
-**Cor de tipo.** Pronta. Nomes de tipo ganham uma cor nova no tema do editor: a cor 11 da paleta, o ciano claro. Dá para escrever o tipo na variável, no TypeScript, ou em comentário: `---@type number` no Lua, como o LuaLS lê, e `/** @type {number} */` no JS.
+**Cor de tipo.** Nomes de tipo ganham uma cor nova no tema do editor: a cor 11 da paleta, o ciano claro. Dá para escrever o tipo na variável, no TypeScript, ou em comentário: `---@type number` no Lua, como o LuaLS lê, e `/** @type {number} */` no JS.
 
-**Checagem.** O TypeScript é conferido por inteiro, com o compilador do TypeScript numa thread própria, depois de uma pausa na digitação, e os erros aparecem na margem. O nível de cada alerta vem de uma linha de metadata, como num eslint: `-- check: unused=warn, implicit-any=off`. Quando houver um language server instalado no PC, o editor conversa com ele, começando pelo LuaLS no Lua, e passa os arquivos do cart como documentos em memória. No celular, a checagem completa fica desligada por padrão.
+**Checagem.** O TypeScript é conferido por inteiro, com o compilador do TypeScript numa thread própria, depois de uma pausa na digitação, e os erros aparecem na margem. O nível de cada alerta vem de uma linha de metadata, como num eslint: `-- check: unused=warn, implicit-any=off`. Quando o LuaLS está instalado no PC, o editor conversa com ele e confere o Lua do mesmo jeito, passando os arquivos do cart como documentos em memória; outro language server entraria pelo mesmo caminho. No celular, a checagem completa fica desligada por padrão.
 
 ## Hardware de console antigo
 
@@ -368,7 +377,7 @@ O fork ganha clock, com os números da época do Super Nintendo. O TIC-80 hoje n
 
 Ele não tem vCPU nem vGPU. O código do cart roda direto no processador do aparelho, sem limite de velocidade, e o desenho é feito por funções em C que escrevem na VRAM, os primeiros 16 KB da RAM. Os limites que existem são de tela, cores, memória, som e 60 quadros por segundo.
 
-O oficial não quer limite de CPU. Em 6 de dezembro o nesbox fechou a [#2059](https://github.com/nesbox/TIC-80/issues/2059) e a [#1788](https://github.com/nesbox/TIC-80/issues/1788), e dois dias depois explicou que não quer restringir ainda mais os autores. O clock fica só no fork, no branch `feat/clock`.
+O oficial não quer limite de CPU. Em 6 de dezembro o nesbox fechou a [#2059](https://github.com/nesbox/TIC-80/issues/2059) e a [#1788](https://github.com/nesbox/TIC-80/issues/1788), e dois dias depois explicou que não quer restringir ainda mais os autores. O clock fica só no fork.
 
 ### Os números da época
 
@@ -422,18 +431,20 @@ Na PicoC, passar uma vez por todos os pixels da tela leva 27 ms, mais que um qua
 A ordem começa pelo que é pequeno e já está provado, e deixa o Rhai por último porque nada depende dele.
 
 1. **Arrumar o fork.** Feito em 20 de dezembro: um clone limpo compila e passa nos 48 testes do oficial, e o repositório foi renomeado para `TIC-80`.
-2. **`fix/lang-chunk`.** O branch já está no fork e passou nos testes. Falta abrir o PR, que serve para conhecer o processo com uma mudança de uma linha.
+2. **`fix/lang-chunk`.** O branch já está no pessoa736/TIC-80 e passou nos testes. Falta abrir o PR, que serve para conhecer o processo com uma mudança de uma linha.
 3. **Lua 5.5.** Pronto quando um cart com `-- lua: 5.5` roda no 5.5 e um sem a linha continua no 5.3.
 4. **TypeScript.** Pronto quando o cart roda e o VS Code completa a API com o `tic80.d.ts`.
 5. **Vários scripts, só o motor.** `require` funcionando, sem abas. O código inteiro continua numa tela só, navegando por bookmark.
-6. **Git.** Primeiro salvar e abrir a pasta, depois a libgit2, depois a tela. Pronto quando um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
+6. **Git.** Primeiro a libgit2, depois a tela, e por último o login com código e a pasta. A tela está pronta. Pronto de vez quando um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
 7. **Rust.** Compilar e rodar já está provado; falta ligar o Ctrl+R. Pronto quando o erro do `rustc` aparece no console.
 8. **vVPU.** Primeiro o núcleo em C com a RAM própria, depois Lua, JS, TypeScript e Rust.
-9. **Clock.** O contador do Lua e a lentidão. Os contadores das outras linguagens entram no `fork` quando elas chegarem. Pronto quando um cart com `-- clock: 3.58` fica lento no mesmo ponto em Lua e em TypeScript.
+9. **Clock.** O contador do Lua e a lentidão. Os contadores das outras linguagens entram quando elas chegarem. Pronto quando um cart com `-- clock: 3.58` fica lento no mesmo ponto em Lua e em TypeScript.
 10. **Vários scripts, a interface.** O cart como cartão de memória: uma tela própria com blocos de 1 KB (64, ou 512 no PRO) para criar, renomear, copiar, apagar e abrir arquivos, de código ou de dados (`.txt`, `.json`, `.csv`). O editor de código mostra um arquivo por vez, e a opção ALL FILES volta ao código inteiro.
-11. **`io` e `os` só do fantasy computer.** Ler os arquivos do próprio cart e o relógio, nada da máquina. Pronto no `fork` para Lua 5.3 e 5.5.
+11. **`io` e `os` só do fantasy computer.** Ler os arquivos do próprio cart e o relógio, nada da máquina. Pronto para Lua 5.3 e 5.5.
 12. **Rhai.** Com o contador do clock.
-13. **Help.** Cada branch já atualiza o `help` da sua parte: `spec`, `ram`, `api`, `commands`, `keys` e `license`. No fim, uma revisão no `main` confere o `help` inteiro com tudo junto.
+13. **Help.** Cada feature já atualiza o `help` da sua parte: `spec`, `ram`, `api`, `commands`, `keys` e `license`. No fim, uma revisão confere o `help` inteiro com tudo junto.
+14. **C.** Compilado pelo `clang` do PC. Pronto.
+15. **Nome e identidade.** Ícone, tela de abertura, README e nome dentro do programa, como Ticotico.
 
 A mesma ordem, só com as tarefas que faltam, está no [ROADMAP.md](ROADMAP.md); o que já foi feito está no [CHANGELOG.md](CHANGELOG.md).
 
@@ -488,10 +499,12 @@ Decididas em 20 de dezembro:
 - **A versão do Lua vem da linha `-- lua: 5.5`.** Sem ela, o cart fica no 5.3.
 - **O git funciona no PC e no celular**, com tela própria no editor.
 - **O LuaRocks sai do plano.**
-- **O repositório se chama `TIC-80`.** O nome igual ao do oficial deve consertar o CI de 3DS e Switch, que procura uma pasta com esse nome.
+- **O fork se chama `TIC-80`.** O nome igual ao do oficial consertou o CI de 3DS e Switch, que procurava uma pasta com esse nome. Em 25 de dezembro o caminho deixou de ser fixo, para o Ticotico poder ter o nome dele.
+
+Decididas depois:
 
 - **Os clocks são 3,58 MHz para a CPU e 10,7 MHz para a vVPU** (21/12), os números do Super Nintendo e do Super FX.
-- **O fork terá um app OAuth no GitHub** (21/12), para o login com código. Quem registra é você, na sua conta, com o *device flow* ligado. Até lá, o login é por token.
+- **Haverá um app OAuth no GitHub** (21/12), para o login com código. Quem registra é você, na sua conta, com o *device flow* ligado. Até lá, o login é por token.
 - **A correção do `require` fica só no fork** (21/12).
-
 - **C entra compilado pelo `clang` do PC para WASM** (21/12), pelo mesmo caminho do Rust. Medido, é 2 a 4 vezes mais rápido que o Lua; a PicoC, interpretada, ficou uns 35 vezes mais lenta. Os números estão na seção [C: interpretado ou compilado](#c-interpretado-ou-compilado).
+- **O fork vira Ticotico** (25/12), uma distribuição baseada no TIC-80, com repositório próprio e público. As features ficam nele; o pessoa736/TIC-80 fica só para sugerir correções.
