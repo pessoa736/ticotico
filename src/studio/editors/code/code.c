@@ -1584,8 +1584,10 @@ static void suggestRefresh(Code* code, bool force)
         return;
     }
 
-    // the files: the open one in full, the others as they are in the cart
+    // the files: the open one in full, the others as they are in the cart, with
+    // their names in `files`
     SuggestSource sources[1 + CARTFILES_MAX];
+    CartFile files[CARTFILES_MAX];
     s32 count = 0;
 
     sources[count++] = (SuggestSource){
@@ -1597,7 +1599,6 @@ static void suggestRefresh(Code* code, bool force)
 
     if(code->file.on)
     {
-        CartFile files[CARTFILES_MAX];
         const s32 total = listFiles(code, files);
         const char* cart = cartCode(code);
 
@@ -3804,6 +3805,7 @@ void initCode(Code* code, const CodeDeps* deps)
 {
     text_free(&code->text);
     freeAnim(code);
+    free(code->sidebar.items);
     free(code->file.buf);
     suggest_free(&code->suggest.model);
 
