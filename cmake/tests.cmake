@@ -286,6 +286,24 @@ if(BUILD_TESTS)
         target_link_libraries(git-test PRIVATE tic80core git)
         target_include_directories(git-test PRIVATE ${CMAKE_SOURCE_DIR}/src)
         tic80_add_test(git-test)
+
+        # The git screen and its link, on local repositories, with a fake host.
+        find_package(Threads REQUIRED)
+        add_executable(git-screen-test
+            ${CMAKE_SOURCE_DIR}/tests/git_screen.c
+            ${CMAKE_SOURCE_DIR}/src/studio/editors/git/gitscreen.c
+            ${CMAKE_SOURCE_DIR}/src/studio/gitlink.c
+            ${CMAKE_SOURCE_DIR}/src/studio/git.c
+            ${CMAKE_SOURCE_DIR}/src/studio/cartree.c
+            ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+            ${CMAKE_SOURCE_DIR}/src/studio/keyboard.c
+            ${CMAKE_SOURCE_DIR}/src/studio/mouse.c
+            ${CMAKE_SOURCE_DIR}/src/ext/json.c
+        )
+        target_link_libraries(git-screen-test PRIVATE tic80core git Threads::Threads)
+        target_include_directories(git-screen-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+        target_compile_definitions(git-screen-test PRIVATE BUILD_EDITORS)
+        tic80_add_test(git-screen-test)
     endif()
 
     # The editor history is a byte buffer and the deltas between its commits:

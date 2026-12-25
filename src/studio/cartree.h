@@ -57,3 +57,15 @@ typedef const char* (*tic_tree_get)(void* data, const char* path, s32* size);
 // conflict's markers or one that does not fit in the cart.
 bool tic_cart_tree_load(tic_cartridge* cart, const tic_script* main, const char* const* paths, s32 count,
                         tic_tree_get get, void* data, char error[TIC_TREE_PATH]);
+
+// Whether a file of a repository is one of a cart's: a script or a data file
+// in the root, or a part in assets/. The others (a README, a LICENSE, any
+// folder) are not read into the cart, and stay in the repository.
+bool tic_cart_tree_owns(const char* path);
+
+// Whether the file is a part in rows, "000:<hex>" lines.
+bool tic_cart_tree_rows(const char* path);
+
+// The data of a row in a file of rows, NULL without that row; size gets its
+// length in digits, 0 for an empty row.
+const char* tic_cart_tree_row(const char* text, s32 size, s32 row, s32* length);

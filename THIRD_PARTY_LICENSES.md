@@ -94,6 +94,16 @@ Copyright (c) 2007-2023 Lua.org, PUC-Rio.
 
 The MIT license text is included in `LICENSES/MIT.txt`.
 
+## libgit2
+Project: https://github.com/libgit2/libgit2  
+License: GPL-2.0-only with a linking exception  
+Copyright (c) the libgit2 contributors  
+
+The builds with the git screen link libgit2, unmodified, from
+`vendor/libgit2`. The exception lets it be linked into programs of any license.
+The whole text, with the licenses of what it bundles, is included in
+`LICENSES/libgit2.txt`.
+
 ## Lua
 Project: https://github.com/lua/lua  
 License: MIT  
@@ -108,6 +118,14 @@ Copyright (c) 2023 Bradley D. Nelson (uEforth)
 Copyright (c) 2026 Luginfo10 (Lugforth modifications)  
 
 The Apache-2.0 license text is included in `LICENSES/Apache-2.0.txt`.
+
+## Mbed TLS
+Project: https://github.com/Mbed-TLS/mbedtls  
+License: Apache-2.0 or GPL-2.0-or-later, used under Apache-2.0  
+Copyright The Mbed TLS Contributors  
+
+The https of the git screen on Linux and Android. The license text is included
+in `LICENSES/Apache-2.0.txt`.
 
 ## MoonScript
 Project: https://github.com/nesbox/moonscript  

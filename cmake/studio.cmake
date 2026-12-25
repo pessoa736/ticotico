@@ -141,8 +141,17 @@ if(USE_NAETT)
 endif()
 
 if(BUILD_GIT)
+    find_package(Threads REQUIRED)
     target_sources(tic80studio PRIVATE ${TIC80LIB_DIR}/studio/git.c)
-    target_link_libraries(tic80studio PRIVATE git)
+
+    # the screen, and the pull and the push on a thread
+    if(BUILD_EDITORS)
+        target_sources(tic80studio PRIVATE
+            ${TIC80LIB_DIR}/studio/gitlink.c
+            ${TIC80LIB_DIR}/studio/editors/git/gitscreen.c)
+    endif()
+
+    target_link_libraries(tic80studio PRIVATE git Threads::Threads)
 endif()
 
 if(BUILD_PRO)

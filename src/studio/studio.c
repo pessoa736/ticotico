@@ -50,10 +50,15 @@ static void drawStudioMenubar(Studio* studio);
 #include "editors/sfx/sfx.h"
 #include "editors/music/music.h"
 #include "editors/card/card.h"
+#if defined(TIC_BUILD_WITH_GIT)
+#include "editors/git/gitscreen.h"
+#endif
 #include "ccompile.h"
 #include "wave_writer.h"
 #define MSF_GIF_IMPL
 #include "ext/msf_gif.h"
+
+#include <time.h>
 
 #include "../fftdata.h"
 #include "ext/fft.h"
@@ -145,6 +150,13 @@ typedef struct
     u8 data[MD5_HASHSIZE];
 } CartHash;
 
+// The git screen is the last tab, in the builds with libgit2.
+#if defined(TIC_BUILD_WITH_GIT)
+#define GIT_APP(APP) APP(TIC_GIT_MODE, "GIT", tic_icon_git, tic_key_unknown, gitApp, gitTick, NULL, &GitClipboard, false)
+#else
+#define GIT_APP(APP)
+#endif
+
 // The editors in tab order, expanded into the mode list and the registry
 // entries, so the app switcher, the function keys and the number shortcuts agree.
 // clang-format off
@@ -154,7 +166,8 @@ typedef struct
     APP(TIC_MAP_MODE,    "MAP EDITOR",    tic_icon_map,    tic_key_f3, mapApp,    mapTick,    mapScanline,    &MapClipboard,    true)    \
     APP(TIC_SFX_MODE,    "SFX EDITOR",    tic_icon_sfx,    tic_key_f4, sfxApp,    sfxTick,    NULL,           &SfxClipboard,    false)    \
     APP(TIC_MUSIC_MODE,  "MUSIC EDITOR",  tic_icon_music,  tic_key_f5, musicApp,  musicTick,  NULL,           &MusicClipboard,  false)   \
-    APP(TIC_CARD_MODE,   "CARD MANAGER",  tic_icon_card,   tic_key_unknown, cardApp, cardTick, NULL,           NULL,             false)
+    APP(TIC_CARD_MODE,   "CARD MANAGER",  tic_icon_card,   tic_key_unknown, cardApp, cardTick, NULL,           NULL,             false)   \
+    GIT_APP(APP)
 // clang-format on
 
 #if defined(BUILD_EDITORS)
@@ -244,6 +257,17 @@ struct Studio
 
     // The cart screen's frame.
     CardView cardView;
+
+#if defined(TIC_BUILD_WITH_GIT)
+    struct
+    {
+        tic_gitlink* link;
+        GitScreen* screen;
+        GitView view;
+        bool loading; // the cart comes from the screen, which stays as it is
+
+    } git;
+#endif
 #endif
     struct
     {
@@ -462,6 +486,31 @@ static void* cardApp(Studio* studio)
 {
     return studio->card;
 }
+
+#if defined(TIC_BUILD_WITH_GIT)
+static void* gitApp(Studio* studio)
+{
+    return studio->git.screen;
+}
+static void gitTick(void* app)
+{
+    gitscreen_tick(app);
+}
+static void gitView(Studio* studio)
+{
+    studio->git.view = (GitView){
+        .frame =
+            {
+                .pointerOwned = menubar_owns_pointer(&studio->menubar, studio->tic),
+                .captured = studio_keys_captured(studio),
+            },
+        .editorTop = getStudioEditorTop(studio),
+        .script = tic_get_script(studio->tic),
+    };
+
+    gitscreen_set_view(studio->git.screen, &studio->git.view);
+}
+#endif
 
 static void consoleTick(void* app)
 {
@@ -1453,6 +1502,18 @@ static void studioApply(Studio* studio, ModeState* state, const ModeAction* acti
 #if !defined(BUILD_EDITORS)
     (void)intent;
 #else
+#if defined(TIC_BUILD_WITH_GIT)
+    // The cart may have changed since the screen was last seen; from its own
+    // yes or no it comes back as it was.
+    if(target == TIC_GIT_MODE && target != from)
+    {
+        if(from == TIC_MENU_MODE)
+            studio->git.screen->stale = true;
+        else
+            gitscreen_enter(studio->git.screen);
+    }
+#endif
+
     // The character map is the code editor's overlay; another screen hides it.
     if(from == TIC_CODE_MODE && target != from)
         codePickerHide(studio->code);
@@ -1508,6 +1569,11 @@ static void studioEscape(Studio* studio)
 
     if(studio->mode == TIC_CARD_MODE && card_escape(studio->card))
         return;
+
+#if defined(TIC_BUILD_WITH_GIT)
+    if(studio->mode == TIC_GIT_MODE && gitscreen_escape(studio->git.screen))
+        return;
+#endif
 
     if(studio->mode == TIC_CODE_MODE && studio->code->mode != TEXT_EDIT_MODE)
     {
@@ -1940,6 +2006,11 @@ static void refreshEditorView(Studio* studio)
             };
             card_set_view(studio->card, &studio->cardView);
             break;
+#if defined(TIC_BUILD_WITH_GIT)
+        case TIC_GIT_MODE:
+            gitView(studio);
+            break;
+#endif
         default:
             break;
     }
@@ -1970,6 +2041,76 @@ static void onSheetBppChanged(void* host, tic_bpp bpp)
             mapSetBpp(studio->banks.map[i], bpp);
 
     applying = false;
+}
+#endif
+
+#if defined(BUILD_EDITORS) && defined(TIC_BUILD_WITH_GIT)
+static void initModules(Studio* studio);
+
+// The repository's cart is in: every editor starts over with it. The file on
+// the disk is still the one before, so the cart counts as changed.
+static void gitLoaded(void* host)
+{
+    Studio* studio = host;
+
+    ccompile_cancel(studio->compiling.job);
+    studio->compiling.job = NULL;
+
+    studio->git.loading = true;
+    initModules(studio);
+    studio->git.loading = false;
+    gitView(studio); // the cart's language may be another now
+
+    if(studio->console)
+        console_clear_errors(studio->console);
+}
+
+static void onProjectSaved(const char* name, fs_result result, void* data);
+
+// The file follows the commits, as it was when it was opened: without the
+// trim, which would leave it unlike what was committed.
+static void gitSave(void* host)
+{
+    Studio* studio = host;
+
+    if(studioCart(studio)->name[0])
+        studioSaveCart(studio, NULL, onProjectSaved, studio);
+}
+
+static void gitOpenPage(void* host, const char* url)
+{
+    (void)host;
+    tic_sys_open_url(url);
+}
+
+static s64 gitNow(void* host)
+{
+    (void)host;
+    return (s64)time(NULL);
+}
+
+static void initGit(Studio* studio)
+{
+    if(studio->git.loading)
+        return;
+
+    const GitDeps deps =
+        {
+            .host = studio,
+            .tic = studio->tic,
+            .mouse = studio->mouse.state,
+            .link = studio->git.link,
+            .palette = &getConfig(studio)->cart->bank0.palette.vbank0,
+            .loaded = gitLoaded,
+            .save = gitSave,
+            .confirm = cardConfirm,
+            .openPage = gitOpenPage,
+            .now = gitNow,
+        };
+
+    initGitScreen(studio->git.screen, &deps);
+    studio->git.view = (GitView){.script = tic_get_script(studio->tic)};
+    gitscreen_set_view(studio->git.screen, &studio->git.view);
 }
 #endif
 
@@ -2026,6 +2167,10 @@ static void initModules(Studio* studio)
     initCard(studio->card, &cardDeps);
     studio->cardView = (CardView){.script = tic_get_script(tic)};
     card_set_view(studio->card, &studio->cardView);
+
+#if defined(TIC_BUILD_WITH_GIT)
+    initGit(studio);
+#endif
 
     SfxDeps sfxDeps =
         {
@@ -2301,6 +2446,36 @@ static void onConsoleSaved(const char* name, fs_result result, void* data)
     free(save);
 }
 
+#if defined(TIC_BUILD_WITH_GIT)
+// The console's shortcuts: the screen comes up and does it, with its own
+// questions and answers.
+static void gitCommand(Studio* studio, const char* text)
+{
+    static const char Clone[] = "clone ", Commit[] = "commit ";
+    GitScreen* screen = studio->git.screen;
+
+    codeFlush(studio->code);
+    studioGoto(studio, TIC_GIT_MODE, StudioGoScreen);
+    gitView(studio);
+
+    if(strcmp(text, "pull") == 0)
+        gitscreen_pull(screen);
+    else if(strcmp(text, "push") == 0)
+        gitscreen_push(screen);
+    else if(strncmp(text, Commit, STRLEN(Commit)) == 0)
+    {
+        snprintf(screen->message.text, screen->message.max, "%s", text + STRLEN(Commit));
+        gitscreen_commit(screen);
+    }
+    else if(strncmp(text, Clone, STRLEN(Clone)) == 0 && gitscreen_can_clone(screen, text + STRLEN(Clone)))
+    {
+        // the new cart is no file yet: a save must not go over the last one
+        memset(studioCart(studio)->name, 0, sizeof studioCart(studio)->name);
+        gitscreen_clone(screen, text + STRLEN(Clone));
+    }
+}
+#endif
+
 static void serveConsole(Studio* studio)
 {
     ConsoleAsk ask;
@@ -2321,6 +2496,10 @@ static void serveConsole(Studio* studio)
             case CONSOLE_ASK_EXIT: exitStudio(studio); break;
             case CONSOLE_ASK_RESUME: resumeGame(studio); break;
             case CONSOLE_ASK_RUN: runGame(studio, RUN_FROM_STUDIO); break;
+
+#if defined(TIC_BUILD_WITH_GIT)
+            case CONSOLE_ASK_GIT: gitCommand(studio, ask.name); break;
+#endif
 
             case CONSOLE_ASK_CONFIG_RESET:
                 studio->config->reset(studio->config);
@@ -3799,6 +3978,10 @@ void studio_delete(Studio* studio)
         console_free(studio->console);
         freeWorld(studio->world);
         freeCard(studio->card);
+#if defined(TIC_BUILD_WITH_GIT)
+        freeGitScreen(studio->git.screen);
+        gitlink_close(studio->git.link);
+#endif
         ccompile_cancel(studio->compiling.job);
 
         FREE(studio->anim.show.items);
@@ -4109,6 +4292,10 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
         studio->code = calloc(1, sizeof(Code));
         studio->world = calloc(1, sizeof(World));
         studio->card = calloc(1, sizeof(Card));
+#if defined(TIC_BUILD_WITH_GIT)
+        studio->git.screen = calloc(1, sizeof(GitScreen));
+        studio->git.link = gitlink_create(studio->fs, false);
+#endif
 
         studio->anim.show = (Movie)MOVIE_DEF(STUDIO_ANIM_TIME, setPopupWait,
                                              {

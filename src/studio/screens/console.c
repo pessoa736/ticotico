@@ -193,6 +193,10 @@ static const struct HotkeysRowNavigation
         {"ALT+3/F3", "Show map editor."},
         {"ALT+4/F4", "Show sfx editor."},
         {"ALT+5/F5", "Show music editor."},
+        {"ALT+6", "Show the card of the cart's files."},
+#if defined(TIC_BUILD_WITH_GIT)
+        {"ALT+7", "Show the git screen."},
+#endif
         {
             "CTRL+PGUP/PGDOWN",
             "Switch to previous/next editor mode.",
@@ -377,7 +381,17 @@ static const char* LicenseText =
     "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER "
     "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, "
     "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE "
-    "SOFTWARE.";
+    "SOFTWARE."
+#if defined(TIC_BUILD_WITH_GIT)
+    "\n\n"
+    "## libgit2\n"
+    "\n"
+    "The git screen uses libgit2, Copyright (C) the libgit2 contributors, under "
+    "the GNU GPL version 2 with a linking exception: a program linked to it keeps "
+    "its own license. Its source is at https://github.com/libgit2/libgit2, and the "
+    "whole text in THIRD_PARTY_LICENSES.md."
+#endif
+    ;
 
 static const struct StartupOption
 {
@@ -2073,6 +2087,54 @@ static void onSurfCommand(Console* console)
     // The browser takes the console's place; nothing of the command is left to
     // finish, which is why this one ends where it is asked.
     askStart(console, CONSOLE_ASK_SURF, NULL);
+}
+#endif
+
+#if defined(TIC_BUILD_WITH_GIT)
+static void onGitCommandConfirmed(Console* console, const void* data)
+{
+    askStart(console, CONSOLE_ASK_GIT, onMoved);
+    console->ask.name = data;
+}
+
+static void onGitCommand(Console* console)
+{
+    // what follows the command, as it was typed: a message has spaces, and an
+    // address may have a "="
+    const char* text = console->desc->src + strcspn(console->desc->src, " ");
+    text += strspn(text, " ");
+
+    const char* verb = console->desc->count ? console->desc->params->key : "";
+    const bool clone = strcmp(verb, "clone") == 0, commit = strcmp(verb, "commit") == 0;
+    const s32 count = console->desc->count;
+
+    const bool ok = count == 0 || (count == 1 && (strcmp(verb, "pull") == 0 || strcmp(verb, "push") == 0)) ||
+                    (clone && count == 2) || (commit && count > 1);
+
+    if(!ok)
+    {
+        printError(console, "\nerror: invalid parameters.");
+        printUsage(console, console->desc->command);
+        commandDone(console);
+    }
+    else if(console->args.cli)
+    {
+        printError(console, "\ngit needs the editor's screen");
+        commandDone(console);
+    }
+    else if(clone && console->view->cartChanged)
+        confirmCommand(console, LoadWarningRows, COUNT_OF(LoadWarningRows), onGitCommandConfirmed, text);
+    else
+        onGitCommandConfirmed(console, text);
+}
+
+static void tabCompleteGit(TabCompleteData* data)
+{
+    addTabCompleteOption(data, "clone");
+    addTabCompleteOption(data, "commit");
+    addTabCompleteOption(data, "pull");
+    addTabCompleteOption(data, "push");
+    finishTabComplete(data);
 }
 #endif
 
@@ -3846,6 +3908,23 @@ static const char HelpUsage[] = "help [<text>"
 #define SURF_CMD(macro)
 #endif
 
+// The git screen's shortcuts, in the builds with libgit2.
+#if defined(TIC_BUILD_WITH_GIT)
+// clang-format off
+#define GIT_CMD(macro)                                                                  \
+    macro("git",                                                                        \
+        NULL,                                                                           \
+        "Open the git screen (ALT+7) and do it there. clone brings the cart of a "      \
+        "repository, commit keeps a version, pull and push bring and send them.",       \
+        "git [clone <https address>, commit <message>, pull, push]",                    \
+        onGitCommand,                                                                   \
+        tabCompleteGit,                                                                 \
+        NULL)
+// clang-format on
+#else
+#define GIT_CMD(macro)
+#endif
+
 // The account commands are a native-build feature: the web IDE's own change
 // decides between the pairing and the site session (shelf spec).
 #if !defined(__EMSCRIPTEN__)
@@ -4080,6 +4159,8 @@ static void onWebLoginCommand(Console* console)
     SURF_CMD(macro)                                                                     \
                                                                                         \
     ACCOUNT_CMDS(macro)                                                                 \
+                                                                                        \
+    GIT_CMD(macro)                                                                      \
                                                                                         \
     macro("menu",                                                                       \
         NULL,                                                                           \
@@ -5124,7 +5205,30 @@ static void onHelp_files(Console* console)
               "or set TIC80_LUALS to the program, or have lua-language-server\n"
               "on the PATH. Its errors and warnings show as above, the first\n"
               "check takes a few seconds while it reads the cart, and the\n"
-              "\"-- check: unused=warn\" line shows its unused-name hints.");
+              "\"-- check: unused=warn\" line shows its unused-name hints.\n"
+              "\n"
+              "The git screen (ALT+7, not on the web or the consoles) keeps\n"
+              "the cart's versions in a repository. The line\n"
+              "\n"
+              "  -- repo: https://github.com/you/game\n"
+              "\n"
+              "links the cart to it; the screen asks for the address and\n"
+              "writes the line. In the repository the cart is text: each code\n"
+              "file, the tiles, the map, the sounds. COMMIT keeps a version\n"
+              "with a message, PUSH sends the commits, PULL brings what is\n"
+              "there and joins it with yours. What changed on both sides goes\n"
+              "to CONFLICTS, where you KEEP one of the two. HISTORY opens an\n"
+              "older version. COMMIT and PULL also save the .tic, once it has\n"
+              "a name; CTRL+S saves it without a commit. The module of a C\n"
+              "cart stays out: a PC compiles it again.\n"
+              "\n"
+              "To send, and for a private repository, the server asks for a\n"
+              "token: make one on its site, with write access to the contents\n"
+              "of that repository only, and paste it. The name, the email and\n"
+              "the tokens are in .local/git.txt in the TIC-80 folder, as plain\n"
+              "text; they never go in the cart. TOKEN with the field empty\n"
+              "forgets one. \"git clone\", \"git commit\", \"git pull\" and\n"
+              "\"git push\" do it from the console.");
 }
 
 static void onHelp_vpu(Console* console)

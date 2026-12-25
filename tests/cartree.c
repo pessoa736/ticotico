@@ -198,8 +198,27 @@ static void testTooBig(void)
     puts("cartree too big ok");
 }
 
+static void testOwns(void)
+{
+    assert(tic_cart_tree_owns("main.lua") && tic_cart_tree_owns("my-enemy_2.lua") && tic_cart_tree_owns("levels.json"));
+    assert(tic_cart_tree_owns("assets/tiles.txt") && tic_cart_tree_owns("assets/map3.txt") && tic_cart_tree_owns("assets/lang.txt"));
+    assert(!tic_cart_tree_owns("README.md") && !tic_cart_tree_owns("LICENSE") && !tic_cart_tree_owns(".gitignore"));
+    assert(!tic_cart_tree_owns("a.b.lua") && !tic_cart_tree_owns("src/a.lua") && !tic_cart_tree_owns("assets/logo.txt"));
+    assert(tic_cart_tree_rows("assets/sfx.txt") && !tic_cart_tree_rows("assets/lang.txt") && !tic_cart_tree_rows("main.lua"));
+
+    static const char Text[] = "000:12\n\n001:\r\n\n002:3456";
+    s32 size = -1;
+    assert(tic_cart_tree_row(Text, sizeof Text - 1, 0, &size) && size == 2);
+    assert(tic_cart_tree_row(Text, sizeof Text - 1, 1, &size) && size == 0);
+    assert(memcmp(tic_cart_tree_row(Text, sizeof Text - 1, 2, &size), "3456", 4) == 0 && size == 4);
+    assert(!tic_cart_tree_row(Text, sizeof Text - 1, 3, &size) && size == 0);
+    puts("cartree owns ok");
+}
+
 int main(void)
 {
+    testOwns();
+
     testRoundTrip();
     testRowsApart();
     testConflict();

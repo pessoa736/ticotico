@@ -117,6 +117,7 @@ typedef enum
     CONSOLE_ASK_CART_SAVE,    // save the cart under this name
     CONSOLE_ASK_EXPORT_SFX,   // write sample `index` to `name`
     CONSOLE_ASK_EXPORT_MUSIC, // write track `index` of bank `bank` to `name`
+    CONSOLE_ASK_GIT,          // the git screen, doing what `name` says
 
 } ConsoleAskKind;
 

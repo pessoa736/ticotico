@@ -23,6 +23,7 @@
 #include "cartree.h"
 #include "tools.h"
 
+#include <ctype.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -330,4 +331,76 @@ bool tic_cart_tree_load(tic_cartridge* cart, const tic_script* main, const char*
     }
 
     return true;
+}
+
+bool tic_cart_tree_rows(const char* path)
+{
+    if(strncmp(path, "assets/", 7) != 0)
+        return false;
+
+    for(s32 b = 0; b < TIC_BANKS; b++)
+        FOR(const struct Section*, section, Sections)
+        {
+            char name[TIC_TREE_PATH];
+            sectionPath(name, section, b);
+
+            if(strcmp(name, path) == 0)
+                return true;
+        }
+
+    return false;
+}
+
+bool tic_cart_tree_owns(const char* path)
+{
+    if(strncmp(path, "assets/", 7) == 0)
+        return strcmp(path, LangPath) == 0 || tic_cart_tree_rows(path);
+
+    // a name the cart screen takes: letters, digits, "_", "-" and one ".ext"
+    const s32 size = (s32)strlen(path);
+    const char* dot = strchr(path, '.');
+
+    if(!dot || dot == path || !dot[1] || size >= 48)
+        return false;
+
+    for(const char* c = path; *c; c++)
+        if(c != dot && !isalnum((u8)*c) && *c != '_' && *c != '-')
+            return false;
+
+    if(tic_script_data_file(path, size))
+        return true;
+
+    FOREACH_LANG(script)
+    if(script->fileExtension && strcmp(script->fileExtension, dot) == 0)
+        return true;
+
+    return false;
+}
+
+const char* tic_cart_tree_row(const char* text, s32 size, s32 row, s32* length)
+{
+    char head[8];
+    snprintf(head, sizeof head, "%03d:", row % 1000);
+
+    for(const char* line = text; line && line < text + size;)
+    {
+        const char* next = memchr(line, '\n', text + size - line);
+        const char* end = next ? next : text + size;
+
+        if(end - line >= 4 && memcmp(line, head, 4) == 0)
+        {
+            line += 4;
+
+            if(end > line && end[-1] == '\r')
+                end--;
+
+            *length = (s32)(end - line);
+            return line;
+        }
+
+        line = next ? next + 1 : text + size;
+    }
+
+    *length = 0;
+    return NULL;
 }
