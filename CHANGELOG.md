@@ -61,11 +61,12 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 ### Lançamentos
 
 - Todo push no `master` roda a Build em todas as plataformas e os testes das features no Linux x64 e arm64, no Windows e no macOS
-- Com feature nova (commit `feat...` ou merge de `feat/...`), a Build publica um pre-release `ticotico-<data>-<commit>` com os players **sem o PRO**: Windows, Linux, Linux arm64, macOS Intel e Apple, web e Android. Os com PRO ficam um dia como artefato e vão para a pasta *TIC-80 fork PRO* no Drive
+- Com feature nova (commit `feat...` ou merge de `feat/...`), a Build publica um pre-release `ticotico-<data>-<commit>` com os players **sem o PRO**: Windows, Linux, Linux arm64, macOS Intel e Apple, web e Android. Os com PRO, de Windows, Linux e macOS, ficam um dia nos artefatos da Build. Na pasta *TIC-80 fork PRO* do Drive só estão os de Linux x64 de `2026.12.21-feb2e25` e `2026.12.22-e1c498b`
 - Workflow **Pre-release** para publicar à mão
 - Os players de Linux e de macOS saem do zip prontos para abrir. Até o `fork-2026.12.25-8f0a4a7`, era preciso dar a permissão com `chmod +x tic80`
 - Todo push no `master` também roda o workflow **Checks** do oficial: formatação, `clang-tidy` e os testes todos
-- O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub (sempre sem capacidade); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
+- O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub, que no TIC-80 ficavam sem máquina muitas vezes (nas duas primeiras Builds do Ticotico, os dois rodaram); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
+- Publicado como `ticotico-...`: [`2026.12.25-070f28c`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-070f28c), com a tela de git e o LuaLS. O jogador de Linux foi baixado e aberto: commit, push e histórico funcionam nele
 - Publicados ainda como `fork-...`: `2026.12.21-520ff7d`, `-c0ad697` e `-feb2e25`, `2026.12.22-e1c498b`, e `2026.12.25-24f9a4c`, `-90ca9fd`, `-12a032e` e `-8f0a4a7`
 
 ### Projeto num repo git
