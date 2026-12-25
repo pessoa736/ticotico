@@ -14,6 +14,7 @@
 #include "script.h"
 #include "core/core.h"
 #include "tools.h"
+#include "git_site.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -175,6 +176,21 @@ static void keyFrame(tic_key key)
     press(key, tic_key_unknown);
     frame();
     press(tic_key_unknown, tic_key_unknown);
+    frame();
+}
+
+// A finger or the mouse, down and up in one place.
+static void tap(s32 x, s32 y)
+{
+    tic80_mouse* mouse = &Tic->ram->input.mouse;
+    const tic_point point = {x, y};
+
+    mouse->x = (u8)(x + TIC80_OFFSET_LEFT);
+    mouse->y = (u8)(y + TIC80_OFFSET_TOP);
+    Mouse[tic_mouse_left] = (MouseState){.click = true, .start = point, .end = point};
+    frame();
+    Mouse[tic_mouse_left] = (MouseState){0};
+    mouse->x = mouse->y = 0;
     frame();
 }
 
@@ -479,8 +495,9 @@ static void testConflicts(void)
 {
     elsewhere(redShirt, "a green shirt");
 
-    keyFrame(tic_key_tab);
-    keyFrame(tic_key_tab);
+    for(s32 i = GIT_HISTORY; i < GIT_TABS; i++)
+        keyFrame(tic_key_tab);
+
     assert(Screen.tab == GIT_CHANGES);
 
     hero(&Tic->cart.bank0.tiles.data[1], 2);
@@ -624,9 +641,502 @@ static void testClone(void)
     puts("git screen clone ok");
 }
 
+// Another device's side of a repository, with a cart of its own.
+static tic_git* phone(const char* url, const char* folder)
+{
+    tic_git_result result;
+    char path[128];
+    snprintf(path, sizeof path, "%s/%s", Root, folder);
+
+    tic_git* git = tic_git_open(path, &result);
+    assert(git && tic_git_remote(git, url, true, &result));
+    assert(tic_git_pull(git, NULL, "Ana", "ana@example.com", &result));
+    return git;
+}
+
+static void publish(tic_git* git, const tic_cartridge* cart, const char* message)
+{
+    tic_git_result result;
+    assert(tic_git_commit(git, cart, lua(), message, "Ana", "ana@example.com", &result));
+    assert(tic_git_push(git, NULL, &result));
+}
+
+// A cart with no commit yet, linked to a repository.
+static void newCart(const char* title, const char* url)
+{
+    memset(&Tic->cart, 0, sizeof Tic->cart);
+    snprintf(Tic->cart.code.data, 256, "-- title: %s\n-- script: lua\nfunction TIC() end\n", title);
+    assert(gitscreen_put_repo_line(Tic->cart.code.data, TIC_BANK_SIZE, lua(), url));
+    hero(&Tic->cart.bank0.tiles.data[1], 9);
+    Screen.tab = GIT_CHANGES;
+    gitscreen_enter(&Screen);
+    frame();
+    Asked = Loads = Saves = 0;
+}
+
+// A repository a site made: it has a README, no cart, and a branch by another
+// name. The cart that is here is not swapped for nothing.
+static void testSite(void)
+{
+    static tic_cartridge mine;
+    char url[160];
+
+    snprintf(url, sizeof url, "%s/site.git", Root);
+    siteMake(url, "master");
+    siteAdd(url, "master", "README.md");
+    newCart("duck", url);
+    memcpy(&mine, &Tic->cart, sizeof mine);
+    assert(strcmp(Screen.current, "main") == 0 && !Screen.commits);
+
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Asked == 1 && !Loads && !Saves && memcmp(&mine, &Tic->cart, sizeof mine) == 0);
+    assert(strcmp(Screen.current, "master") == 0 && strstr(Screen.status.text, "COMMIT and PUSH"));
+    assert(Screen.commits == 1 && Screen.changed == 2);
+
+    keyFrame(tic_key_return);
+    type("a duck");
+    keyFrame(tic_key_return);
+    assert(Screen.commits == 2 && !Screen.changed && Screen.ahead == 1);
+    gitscreen_push(&Screen);
+    settle();
+    assert(strcmp(Screen.status.text, "sent") == 0 && !Screen.ahead && !Screen.behind);
+    assert(siteHas(url, "master", "README.md") && siteHas(url, "master", "main.lua") && !siteHas(url, "main", NULL));
+
+    // the README's version has no cart to open
+    Screen.tab = GIT_HISTORY;
+    Screen.selected[GIT_HISTORY] = 1;
+    gitscreen_open_version(&Screen);
+    assert(memcmp(&mine, &Tic->cart, sizeof mine) == 0 && Screen.status.color == tic_color_red);
+    Screen.tab = GIT_CHANGES;
+    Screen.selected[GIT_HISTORY] = 0;
+
+    // committed first and sent after: a pull joins the README to it
+    snprintf(url, sizeof url, "%s/site2.git", Root);
+    siteMake(url, "master");
+    siteAdd(url, "master", "README.md");
+    newCart("goose", url);
+    memcpy(&mine, &Tic->cart, sizeof mine);
+    type("a goose");
+    keyFrame(tic_key_return);
+    gitscreen_push(&Screen);
+    settle();
+    assert(strstr(Screen.status.text, "PULL first") && strcmp(Screen.current, "master") == 0);
+    gitscreen_pull(&Screen);
+    settle();
+    assert(!Asked && memcmp(&mine, &Tic->cart, sizeof mine) == 0 && Screen.commits == 3 && Screen.ahead == 2);
+    gitscreen_push(&Screen);
+    settle();
+    assert(!Screen.ahead && siteHas(url, "master", "README.md") && siteHas(url, "master", "main.lua") && !siteHas(url, "main", NULL));
+
+    // cloned with no cart in it: it waits for one, and takes it when it comes
+    snprintf(url, sizeof url, "%s/site3.git", Root);
+    siteMake(url, "master");
+    siteAdd(url, "master", "README.md");
+
+    for(s32 i = 0; i < 2; i++)
+    {
+        gitscreen_clone(&Screen, url);
+        settle();
+        assert(Screen.commits == 1 && strstr(Screen.status.text, "empty yet"));
+        assert(strcmp(gitscreen_repo_line(Tic->cart.code.data, lua()), url) == 0 && !Tic->cart.bank0.tiles.data[1].data[2]);
+    }
+
+    tic_git* other = phone(url, "site-phone.git");
+    publish(other, &mine, "a goose");
+    tic_git_close(other);
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Screen.commits == 2 && strstr(Tic->cart.code.data, "title: goose") && Tic->cart.bank0.tiles.data[1].data[2]);
+    puts("git screen site ok");
+}
+
+static s32 rowOf(const char* branch)
+{
+    for(s32 i = 0; i < Screen.branches; i++)
+        if(strcmp(Screen.branch[i].name, branch) == 0)
+            return i;
+
+    assert(false);
+    return -1;
+}
+
+enum
+{
+    // where the tab has them
+    AT_ROWS = 33,
+    AT_BUTTONS = 118,
+    AT_SWITCH = 20,
+    AT_MERGE = 80,
+    AT_NEW = 120,
+    AT_DELETE = 170,
+};
+
+static void testBranches(void)
+{
+    static tic_cartridge game, boss, back;
+    char url[160];
+
+    snprintf(url, sizeof url, "%s/lines.git", Root);
+    siteMake(url, "main");
+    newCart("lines", url);
+    type("start");
+    keyFrame(tic_key_return);
+    gitscreen_push(&Screen);
+    settle();
+    memcpy(&game, &Tic->cart, sizeof game);
+
+    // by its tab, or by its name in the bar
+    tap(120, 22);
+    assert(Screen.tab == GIT_BRANCHES && Screen.branches == 1);
+    shot("branches-one");
+    tap(20, 22);
+    assert(Screen.tab == GIT_CHANGES);
+    tap(8, 12);
+    assert(Screen.tab == GIT_BRANCHES);
+
+    // a new one takes the work that is in no commit along
+    hero(&Tic->cart.bank0.tiles.data[2], 2);
+    gitscreen_enter(&Screen);
+    tap(AT_NEW, AT_BUTTONS);
+    assert(Screen.panel == GIT_BRANCH);
+    type("main");
+    keyFrame(tic_key_return);
+    assert(Screen.panel == GIT_BRANCH && strstr(Screen.status.text, "already"));
+
+    for(s32 i = 0; i < 4; i++)
+        keyFrame(tic_key_backspace);
+
+    type("a boss");
+    shot("branch-new");
+    keyFrame(tic_key_return);
+    assert(Screen.panel == GIT_NO_PANEL && strcmp(Screen.current, "a-boss") == 0 && Screen.branches == 2);
+    assert(Screen.changed == 1 && !Asked && Tic->cart.bank0.tiles.data[2].data[2]);
+    assert(Screen.selected[GIT_BRANCHES] == rowOf("a-boss") && !Screen.there && !Screen.ahead);
+
+    // it can be sent with nothing new in it
+    gitscreen_push(&Screen);
+    settle();
+    assert(strcmp(Screen.status.text, "sent") == 0 && Screen.there && siteHas(url, "a-boss", NULL));
+
+    // the work that is in no commit would be lost by a switch
+    Screen.selected[GIT_BRANCHES] = rowOf("main");
+    Answer = false;
+    tap(AT_SWITCH, AT_BUTTONS);
+    assert(Asked == 1 && strcmp(Screen.current, "a-boss") == 0 && Tic->cart.bank0.tiles.data[2].data[2]);
+    assert(strcmp(Screen.rows[0], "SWITCH TO main?") == 0);
+    Answer = true;
+
+    tap(20, 22);
+    type("a boss");
+    keyFrame(tic_key_return);
+    assert(!Screen.changed && Screen.ahead == 1);
+    memcpy(&boss, &Tic->cart, sizeof boss);
+    tap(120, 22);
+
+    Loads = Saves = 0;
+    tap(100, AT_ROWS + 9 * rowOf("main"));
+    assert(Screen.selected[GIT_BRANCHES] == rowOf("main"));
+    keyFrame(tic_key_return);
+    assert(Asked == 1 && Loads == 1 && Saves == 1 && strcmp(Screen.current, "main") == 0);
+    assert(memcmp(&game, &Tic->cart, sizeof game) == 0 && memcmp(&game, &Saved, sizeof game) == 0);
+    assert(Screen.branch[rowOf("a-boss")].news == 1 && !Screen.changed);
+
+    // the tile of the other device, on this same branch
+    tic_git* other = phone(url, "lines-phone.git");
+    memcpy(&back, &game, sizeof back);
+    hero(&back.bank0.tiles.data[7], 5);
+    publish(other, &back, "a tree");
+    tic_git_close(other);
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Tic->cart.bank0.tiles.data[7].data[2] && !Tic->cart.bank0.tiles.data[2].data[2]);
+
+    // work in no commit waits for one; then both are here
+    Tic->cart.bank0.map.data[3] = 1;
+    gitscreen_enter(&Screen);
+    frame();
+    Screen.selected[GIT_BRANCHES] = rowOf("a-boss");
+    tap(AT_MERGE, AT_BUTTONS);
+    assert(strstr(Screen.status.text, "commit first") && !Tic->cart.bank0.tiles.data[2].data[2]);
+    Tic->cart.bank0.map.data[3] = 0;
+    shot("branches-two");
+    tap(AT_MERGE, AT_BUTTONS);
+    assert(Tic->cart.bank0.tiles.data[7].data[2] && Tic->cart.bank0.tiles.data[2].data[2]);
+    assert(!Screen.changed && Screen.ahead == 2 && !Screen.branch[rowOf("a-boss")].news);
+    assert(strstr(Screen.status.text, "a-boss is here now"));
+    tap(AT_MERGE, AT_BUTTONS);
+    assert(strstr(Screen.status.text, "already"));
+
+    // a tile on both: a side of it, as in a pull
+    gitscreen_switch(&Screen, "a-boss");
+    hero(&Tic->cart.bank0.tiles.data[9], 1);
+    snprintf(Screen.message.text, sizeof Screen.message.text, "nine");
+    gitscreen_commit(&Screen);
+    gitscreen_switch(&Screen, "main");
+    hero(&Tic->cart.bank0.tiles.data[9], 3);
+    snprintf(Screen.message.text, sizeof Screen.message.text, "nine too");
+    gitscreen_commit(&Screen);
+    gitscreen_merge(&Screen, "a-boss");
+    frame();
+    assert(Screen.tab == GIT_CONFLICTS && strstr(Screen.status.text, "one place"));
+    keyFrame(tic_key_right);
+    keyFrame(tic_key_return);
+    assert(Screen.tab == GIT_CHANGES && !Screen.changed && strcmp(Screen.log[0].summary, "Merge a-boss") == 0);
+    static tic_tile red;
+    hero(&red, 1);
+    assert(memcmp(&red, &Tic->cart.bank0.tiles.data[9], sizeof red) == 0);
+    gitscreen_push(&Screen);
+    settle();
+    assert(!Screen.ahead);
+
+    // a new one from a version that is open goes on from it
+    Screen.tab = GIT_HISTORY;
+    Screen.selected[GIT_HISTORY] = Screen.commits - 1;
+    gitscreen_open_version(&Screen);
+    gitscreen_enter(&Screen);
+    frame();
+    assert(Screen.old && memcmp(&game, &Tic->cart, sizeof game) == 0);
+    assert(gitscreen_create(&Screen, "again"));
+    assert(Screen.commits == 1 && !Screen.changed && memcmp(&game, &Tic->cart, sizeof game) == 0);
+    gitscreen_switch(&Screen, "main");
+    assert(!Screen.changed && memcmp(&red, &Tic->cart.bank0.tiles.data[9], sizeof red) == 0);
+
+    // one goes from here, then from the server; the one in use does not
+    Asked = 0;
+    frame();
+    tap(120, 22);
+    Screen.selected[GIT_BRANCHES] = rowOf("main");
+    tap(AT_DELETE, AT_BUTTONS);
+    assert(!Asked && Screen.branches == 3);
+    gitscreen_delete(&Screen, "main");
+    assert(!Asked && strstr(Screen.status.text, "SWITCH"));
+    Screen.selected[GIT_BRANCHES] = rowOf("again");
+    keyFrame(tic_key_delete);
+    assert(Asked == 1 && Screen.branches == 2 && strcmp(Screen.rows[2], "ANOTHER BRANCH HAS ALL OF IT") == 0);
+
+    Screen.selected[GIT_BRANCHES] = rowOf("a-boss");
+    tap(AT_DELETE, AT_BUTTONS);
+    assert(Asked == 2 && !Screen.branch[rowOf("a-boss")].here && Screen.branch[rowOf("a-boss")].there);
+    assert(strcmp(Screen.rows[2], "THE SERVER KEEPS ITS OWN") == 0 && siteHas(url, "a-boss", NULL));
+    shot("branches-there");
+    Answer = false;
+    tap(AT_DELETE, AT_BUTTONS);
+    assert(Asked == 3 && siteHas(url, "a-boss", NULL) && strcmp(Screen.rows[0], "DELETE a-boss FROM local?") == 0);
+    Answer = true;
+
+    // another device took it out of the server: a pull takes it out of the list
+    siteDelete(url, "a-boss");
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Screen.branches == 1);
+
+    // what is not there is said, and nothing changes
+    gitscreen_switch(&Screen, "none");
+    assert(Screen.status.color == tic_color_red && strcmp(Screen.current, "main") == 0);
+    gitscreen_merge(&Screen, "none");
+    assert(Screen.status.color == tic_color_red);
+    gitscreen_delete(&Screen, "none");
+    assert(Screen.status.color == tic_color_red && Asked == 3);
+    assert(!Screen.changed && memcmp(&red, &Tic->cart.bank0.tiles.data[9], sizeof red) == 0);
+    puts("git screen branches ok");
+}
+
+// What the tab does not say at once: a branch that moved, one with no cart, a
+// name with no room, more of them than the list has.
+static void testBranchEdges(void)
+{
+    static tic_cartridge game, other, mine;
+    static const char Long[] = "a-very-long-name-for-a-branch-that-tries-the-second-boss-with-new-sounds";
+    char url[160];
+
+    snprintf(url, sizeof url, "%s/edges.git", Root);
+    siteMake(url, "main");
+    newCart("edges", url);
+    type("start");
+    keyFrame(tic_key_return);
+    memcpy(&game, &Tic->cart, sizeof game);
+    gitscreen_push(&Screen);
+    settle();
+    assert(Screen.commits == 1 && !Screen.ahead);
+
+    // the other device has two more, and a page about the game
+    tic_git_result result;
+    tic_git* device = phone(url, "edges-phone.git");
+    memcpy(&other, &game, sizeof other);
+    assert(tic_git_create(device, "one", NULL, &result));
+    hero(&other.bank0.tiles.data[2], 3);
+    publish(device, &other, "one");
+    assert(tic_git_switch(device, "main", &result) && tic_git_create(device, Long, NULL, &result));
+    memcpy(&other, &game, sizeof other);
+    hero(&other.bank0.tiles.data[3], 4);
+    publish(device, &other, "long");
+    siteAdd(url, "pages", "index.html");
+
+    gitscreen_pull(&Screen);
+    settle();
+    gitscreen_show_branches(&Screen);
+    frame();
+    assert(Screen.branches == 4 && !Screen.branch[rowOf("one")].here && Screen.branch[rowOf(Long)].news == 1);
+
+    // a branch with a name longer than its place, in the list, the question,
+    // the bar and what is said
+    Screen.selected[GIT_BRANCHES] = rowOf(Long);
+    tap(AT_SWITCH, AT_BUTTONS);
+    assert(strcmp(Screen.current, Long) == 0 && memcmp(&other, &Tic->cart, sizeof other) == 0);
+    assert(strcmp(Screen.status.text, "on a-very-long-name-fo~ now") == 0);
+    shot("branch-long");
+    tap(AT_NEW, AT_BUTTONS);
+    shot("branch-long-new");
+    gitscreen_escape(&Screen);
+
+    // one with no cart leaves the one that is here
+    gitscreen_switch(&Screen, "pages");
+    frame();
+    assert(strcmp(Screen.current, "pages") == 0 && memcmp(&other, &Tic->cart, sizeof other) == 0);
+    assert(strstr(Screen.status.text, "no cart yet") && Screen.changed == 2);
+    gitscreen_switch(&Screen, "main");
+    assert(memcmp(&game, &Tic->cart, sizeof game) == 0);
+
+    // one that moved there is not deleted before what it has is seen
+    Asked = 0;
+    assert(tic_git_switch(device, "one", &result) && tic_git_load(device, &other, lua(), &result));
+    hero(&other.bank0.tiles.data[4], 5);
+    publish(device, &other, "one more");
+    gitscreen_delete(&Screen, "one");
+    settle();
+    assert(Asked == 1 && strcmp(Screen.rows[2], "1 COMMIT IS IN NO OTHER") == 0);
+    assert(strstr(Screen.status.text, "PULL first") && siteHas(url, "one", NULL));
+    gitscreen_pull(&Screen);
+    settle();
+    gitscreen_delete(&Screen, "one");
+    settle();
+    assert(Asked == 2 && strcmp(Screen.rows[2], "2 COMMITS ARE IN NO OTHER") == 0 && !siteHas(url, "one", NULL));
+    assert(strcmp(Screen.status.text, "one is gone from the server") == 0 && Screen.branches == 3);
+
+    // who opens with it keeps it
+    gitscreen_switch(&Screen, Long);
+    gitscreen_delete(&Screen, "main");
+    assert(Asked == 3 && strcmp(Screen.rows[2], "THE SERVER KEEPS ITS OWN") == 0);
+    gitscreen_delete(&Screen, "main");
+    assert(Asked == 3 && strstr(Screen.status.text, "opens with this one"));
+    gitscreen_switch(&Screen, "main");
+    assert(memcmp(&game, &Tic->cart, sizeof game) == 0);
+
+    // more than the list: a cart with work in it is still asked about
+    for(s32 i = 0; i < GIT_LIST + 4; i++)
+    {
+        char name[16];
+        snprintf(name, sizeof name, "x%02d", i);
+        siteAdd(url, name, "README.md");
+    }
+
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Screen.branches == GIT_LIST);
+    memcpy(&mine, &game, sizeof mine);
+    hero(&mine.bank0.tiles.data[5], 1);
+    memcpy(&Tic->cart, &mine, sizeof mine);
+    Asked = 0;
+    Answer = false;
+    gitscreen_switch(&Screen, "x67");
+    assert(Asked == 1 && memcmp(&mine, &Tic->cart, sizeof mine) == 0);
+    Answer = true;
+    shot("branches-many");
+    tic_git_close(device);
+
+    // who signs is asked first, and the branch is the one it was for
+    char folder[128];
+    tic_gitlink* before = Link;
+
+    snprintf(url, sizeof url, "%s/unsigned/server.git", Root);
+    snprintf(folder, sizeof folder, "%s/unsigned", Root);
+    siteMake(url, "main");
+    device = phone(url, "unsigned-phone.git");
+    publish(device, &game, "start");
+
+    for(s32 i = 0; i < 2; i++)
+    {
+        assert(tic_git_switch(device, "main", &result) && tic_git_create(device, i ? "blue" : "red", NULL, &result));
+        memcpy(&other, &game, sizeof other);
+        hero(&other.bank0.tiles.data[2 + i], 3);
+        publish(device, &other, i ? "blue" : "red");
+    }
+
+    tic_git_close(device);
+
+    struct tic_fs* fs = tic_fs_create(folder, NULL);
+    Link = Screen.deps.link = gitlink_create(fs, true);
+    gitscreen_clone(&Screen, url);
+    settle();
+    assert(Screen.commits == 1 && !*gitlink_name(Link));
+    gitscreen_merge(&Screen, "red");
+    assert(Screen.panel == GIT_AUTHOR);
+    gitscreen_switch(&Screen, "blue");
+    frame();
+    assert(strcmp(Screen.current, "blue") == 0 && !Tic->cart.bank0.tiles.data[2].data[2]);
+    type("Bia");
+    keyFrame(tic_key_return);
+    type("bia@example.com");
+    keyFrame(tic_key_return);
+    assert(Screen.panel == GIT_NO_PANEL && strstr(Screen.status.text, "red is here now"));
+    assert(Tic->cart.bank0.tiles.data[2].data[2] && Tic->cart.bank0.tiles.data[3].data[2] && Screen.ahead == 2);
+
+    gitlink_close(Link);
+    free(fs);
+    Link = Screen.deps.link = before;
+    puts("git screen branch edges ok");
+}
+
+// A cart that has only the line of a clone is no one's work; with anything
+// else in it, it is asked about.
+static void testBlank(void)
+{
+    char url[160];
+    snprintf(url, sizeof url, "%s/blank.git", Root);
+    siteMake(url, "main");
+
+    gitscreen_clone(&Screen, url);
+    settle();
+    assert(!Screen.commits);
+
+    tic_git* device = phone(url, "blank-phone.git");
+    static tic_cartridge game;
+    snprintf(game.code.data, 256, "-- title: theirs\n-- repo: %s\nfunction TIC() end\n", url);
+    publish(device, &game, "theirs");
+    tic_git_close(device);
+
+    Asked = 0;
+    Answer = false;
+
+    // the colours, the cover, the last bank
+    u8* const Work[] = {
+        &Tic->cart.bank0.palette.vbank0.data[4],
+        &Tic->cart.bank0.palette.vbank1.data[4],
+        &Tic->cart.bank0.screen.data[9],
+        &Tic->cart.banks[TIC_BANKS - 1].map.data[1],
+    };
+
+    for(s32 i = 0; i < COUNT_OF(Work); i++)
+    {
+        const u8 was = *Work[i];
+        *Work[i] ^= 1;
+        gitscreen_pull(&Screen);
+        assert(Asked == i + 1 && gitlink_running(Link) == GITLINK_NOTHING);
+        *Work[i] = was;
+    }
+
+    Answer = true;
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Asked == COUNT_OF(Work) && strstr(Tic->cart.code.data, "title: theirs"));
+    puts("git screen blank ok");
+}
+
 // The Edit menu over the fields: a token goes in and not out.
 static void testClipboard(void)
 {
+    Screen.tab = GIT_CHANGES;
     gitscreen_enter(&Screen);
     frame();
     snprintf(Clipboard, sizeof Clipboard, " from the menu\n");
@@ -680,6 +1190,10 @@ int main(void)
     testConflicts();
     testToken();
     testClone();
+    testSite();
+    testBranches();
+    testBranchEdges();
+    testBlank();
     testClipboard();
 
     gitlink_close(Link);

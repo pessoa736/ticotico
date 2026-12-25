@@ -368,8 +368,8 @@ if(BUILD_TESTS)
 
     target_include_directories(console-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
     # The console is an editors screen, and the filesystem's remote mounts are
-    # compiled under the same condition.
-    target_compile_definitions(console-test PRIVATE BUILD_EDITORS)
+    # compiled under the same condition. Of git it has only the command.
+    target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1)
     target_link_libraries(console-test PRIVATE tic80core zip)
     tic80_add_test(console-test)
 

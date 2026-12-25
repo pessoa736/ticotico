@@ -40,6 +40,7 @@ typedef enum
     GITLINK_NOTHING,
     GITLINK_PULL,
     GITLINK_PUSH,
+    GITLINK_DELETE, // a branch of the server's
 } gitlink_job;
 
 enum
@@ -85,8 +86,9 @@ bool gitlink_set_author(tic_gitlink* link, const char* name, const char* email);
 bool gitlink_has_token(const tic_gitlink* link);
 bool gitlink_set_token(tic_gitlink* link, const char* token);
 
-// Starts a pull or a push; false when one is running or nothing is open.
-bool gitlink_start(tic_gitlink* link, gitlink_job job);
+// Starts a job, with the branch a deletion is of; false when one is running or
+// nothing is open.
+bool gitlink_start(tic_gitlink* link, gitlink_job job, const char* branch);
 gitlink_job gitlink_running(const tic_gitlink* link);
 
 // The job that ended, once, with its result; GITLINK_NOTHING before that.

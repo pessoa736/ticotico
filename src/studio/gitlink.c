@@ -74,6 +74,7 @@ struct tic_gitlink
     bool ended;
     bool done;
     char token[GITLINK_TOKEN];
+    char branch[TIC_GIT_BRANCH];
     tic_git_result result;
 };
 
@@ -382,9 +383,9 @@ static THREAD_RESULT work(void* data)
 {
     tic_gitlink* link = data;
 
-    const bool done = link->job == GITLINK_PULL
-                          ? tic_git_fetch(link->git, link->token, &link->result)
-                          : tic_git_push(link->git, link->token, &link->result);
+    const bool done = link->job == GITLINK_PULL   ? tic_git_fetch(link->git, link->token, &link->result)
+                      : link->job == GITLINK_PUSH ? tic_git_push(link->git, link->token, &link->result)
+                                                  : tic_git_delete_there(link->git, link->branch, link->token, &link->result);
 
     lockTake(&link->lock);
     link->done = done;
@@ -394,13 +395,14 @@ static THREAD_RESULT work(void* data)
     return THREAD_RETURN;
 }
 
-bool gitlink_start(tic_gitlink* link, gitlink_job job)
+bool gitlink_start(tic_gitlink* link, gitlink_job job, const char* branch)
 {
     if(link->job != GITLINK_NOTHING || !link->git || job == GITLINK_NOTHING)
         return false;
 
     const s32 server = serverOf(link);
     snprintf(link->token, sizeof link->token, "%s", server >= 0 ? link->servers[server].token : "");
+    snprintf(link->branch, sizeof link->branch, "%s", branch ? branch : "");
 
     link->ended = link->done = false;
     link->job = job;

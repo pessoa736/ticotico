@@ -2447,31 +2447,62 @@ static void onConsoleSaved(const char* name, fs_result result, void* data)
 }
 
 #if defined(TIC_BUILD_WITH_GIT)
+// What follows a verb of the git command, NULL when the verb is another one.
+static const char* gitVerb(const char* text, const char* verb)
+{
+    const size_t size = strlen(verb);
+
+    if(strncmp(text, verb, size) != 0 || (text[size] && text[size] != ' '))
+        return NULL;
+
+    return text + size + strspn(text + size, " ");
+}
+
 // The console's shortcuts: the screen comes up and does it, with its own
 // questions and answers.
 static void gitCommand(Studio* studio, const char* text)
 {
-    static const char Clone[] = "clone ", Commit[] = "commit ";
     GitScreen* screen = studio->git.screen;
+    const char* rest = NULL;
 
     codeFlush(studio->code);
     studioGoto(studio, TIC_GIT_MODE, StudioGoScreen);
     gitView(studio);
 
-    if(strcmp(text, "pull") == 0)
+    if(gitVerb(text, "pull"))
         gitscreen_pull(screen);
-    else if(strcmp(text, "push") == 0)
+    else if(gitVerb(text, "push"))
         gitscreen_push(screen);
-    else if(strncmp(text, Commit, STRLEN(Commit)) == 0)
+    else if((rest = gitVerb(text, "commit")))
     {
-        snprintf(screen->message.text, screen->message.max, "%s", text + STRLEN(Commit));
+        snprintf(screen->message.text, screen->message.max, "%s", rest);
         gitscreen_commit(screen);
     }
-    else if(strncmp(text, Clone, STRLEN(Clone)) == 0 && gitscreen_can_clone(screen, text + STRLEN(Clone)))
+    else if((rest = gitVerb(text, "clone")))
     {
-        // the new cart is no file yet: a save must not go over the last one
-        memset(studioCart(studio)->name, 0, sizeof studioCart(studio)->name);
-        gitscreen_clone(screen, text + STRLEN(Clone));
+        if(gitscreen_can_clone(screen, rest))
+        {
+            // the new cart is no file yet: a save must not go over the last one
+            memset(studioCart(studio)->name, 0, sizeof studioCart(studio)->name);
+            gitscreen_clone(screen, rest);
+        }
+    }
+    else if((rest = gitVerb(text, "branch")))
+    {
+        gitscreen_show_branches(screen);
+
+        if(*rest)
+            gitscreen_create(screen, rest);
+    }
+    else if((rest = gitVerb(text, "switch")))
+    {
+        gitscreen_show_branches(screen);
+        gitscreen_switch(screen, rest);
+    }
+    else if((rest = gitVerb(text, "merge")))
+    {
+        gitscreen_show_branches(screen);
+        gitscreen_merge(screen, rest);
     }
 }
 #endif

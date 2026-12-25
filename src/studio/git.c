@@ -50,12 +50,13 @@ typedef struct
     s32 count;
 } Merged;
 
-// A pull that stopped at a conflict, until every clash has a side.
+// A pull or a merge that stopped at a conflict, until every clash has a side.
 typedef struct
 {
     git_index* index;
     git_oid ours;
     git_oid theirs;
+    char message[TIC_GIT_BRANCH + 16]; // of the commit it ends with
 
     Merged files[TIC_GIT_CONFLICTS];
     s32 count;
@@ -69,10 +70,19 @@ struct tic_git
 {
     git_repository* repo;
     Merge* merge;
+    char branch[TIC_GIT_BRANCH]; // the current one: HEAD's
 };
 
-static const char Branch[] = "refs/heads/main";
-static const char Tracking[] = "refs/remotes/origin/main";
+// Where a branch is, here and as it was on origin; origin's HEAD, among the
+// second ones, keeps which of them is its default.
+static const char Here[] = "refs/heads/";
+static const char There[] = "refs/remotes/origin/";
+static const char Default[] = "refs/remotes/origin/HEAD";
+
+enum
+{
+    REF = TIC_GIT_BRANCH + sizeof There, // a branch's full name
+};
 
 static void clear(tic_git_result* result)
 {
@@ -188,16 +198,82 @@ static void dropMerge(tic_git* git)
     git->merge = NULL;
 }
 
-static tic_git* wrap(git_repository* repo)
+// --- The branches ---------------------------------------------------------------
+
+static const char* refOf(char ref[REF], const char* where, const char* name)
 {
-    tic_git* git = calloc(1, sizeof *git);
+    snprintf(ref, REF, "%s%s", where, name);
+    return ref;
+}
 
-    if(git)
-        git->repo = repo;
-    else
-        git_repository_free(repo);
+// A ref's name without the folder it is in; NULL when it is in another one, or
+// longer than a branch's may be.
+static const char* nameIn(const char* where, const char* ref)
+{
+    const size_t size = strlen(where);
+    return ref && strncmp(ref, where, size) == 0 && strlen(ref + size) < TIC_GIT_BRANCH ? ref + size : NULL;
+}
 
-    return git;
+// The last commit of a branch; false when it is not there, or has none yet.
+static bool tipOf(const tic_git* git, const char* where, const char* name, git_oid* id)
+{
+    char ref[REF];
+    return git_reference_name_to_id(id, git->repo, refOf(ref, where, name)) == 0;
+}
+
+static bool putBranch(tic_git* git, const char* name, const git_oid* id)
+{
+    char ref[REF];
+    git_reference* made = NULL;
+    const bool done = git_reference_create(&made, git->repo, refOf(ref, Here, name), id, 1, NULL) == 0;
+
+    git_reference_free(made);
+    return done;
+}
+
+static bool dropBranch(tic_git* git, const char* where, const char* name)
+{
+    char ref[REF];
+    return git_reference_remove(git->repo, refOf(ref, where, name)) == 0;
+}
+
+// The current branch, which may have no commit yet.
+static bool useBranch(tic_git* git, const char* name)
+{
+    char ref[REF];
+
+    if(git_repository_set_head(git->repo, refOf(ref, Here, name)) != 0)
+        return false;
+
+    snprintf(git->branch, sizeof git->branch, "%s", name);
+    return true;
+}
+
+// The branch a symbolic ref stands for, "" when there is no such ref.
+static void readSymbolic(git_repository* repo, const char* ref, const char* where, char name[TIC_GIT_BRANCH])
+{
+    git_reference* symbolic = NULL;
+    const char* found = git_reference_lookup(&symbolic, repo, ref) == 0 ? nameIn(where, git_reference_symbolic_target(symbolic)) : NULL;
+
+    snprintf(name, TIC_GIT_BRANCH, "%s", found ? found : "");
+    git_reference_free(symbolic);
+}
+
+// A branch here by another name. HEAD is on a branch with all its commits
+// after each step, so nothing is lost if the program ends between two.
+static bool renameBranch(tic_git* git, const char* from, const char* to)
+{
+    git_oid id;
+    const bool made = tipOf(git, Here, from, &id);
+
+    return (!made || putBranch(git, to, &id)) &&
+           (strcmp(git->branch, from) != 0 || useBranch(git, to)) &&
+           (!made || dropBranch(git, Here, from));
+}
+
+const char* tic_git_current(const tic_git* git)
+{
+    return git->branch;
 }
 
 tic_git* tic_git_open(const char* path, tic_git_result* result)
@@ -221,7 +297,20 @@ tic_git* tic_git_open(const char* path, tic_git_result* result)
         }
     }
 
-    return wrap(repo);
+    tic_git* git = calloc(1, sizeof *git);
+
+    if(git)
+    {
+        git->repo = repo;
+        readSymbolic(repo, "HEAD", Here, git->branch);
+
+        if(!git->branch[0])
+            useBranch(git, "main");
+    }
+    else
+        git_repository_free(repo);
+
+    return git;
 }
 
 void tic_git_close(tic_git* git)
@@ -242,6 +331,9 @@ typedef struct
     const char* url;
     bool asked;
     char refused[TIC_GIT_ERROR];
+
+    // what a branch to delete there is at, when it is as it was; or NULL
+    const git_oid* expected;
 } Login;
 
 static bool sameServer(const char* a, const char* b)
@@ -291,10 +383,24 @@ static int pushed(const char* ref, const char* status, void* payload)
     return 0;
 }
 
+// Before a push goes: a branch that moved since the last pull has commits no
+// one here saw, and is not to be deleted.
+static int agreed(const git_push_update** updates, size_t count, void* payload)
+{
+    const Login* login = payload;
+
+    if(!login->expected || (count == 1 && git_oid_equal(&updates[0]->src, login->expected)))
+        return 0;
+
+    git_error_set_str(GIT_ERROR_REFERENCE, "the branch is not as the last pull left it");
+    return GIT_ENONFASTFORWARD;
+}
+
 static void connectBy(git_remote_callbacks* callbacks, git_proxy_options* proxy, git_remote_redirect_t* redirects, Login* login)
 {
     callbacks->credentials = credentials;
     callbacks->push_update_reference = pushed;
+    callbacks->push_negotiation = agreed;
     callbacks->payload = login;
     proxy->type = GIT_PROXY_AUTO;
 
@@ -325,33 +431,6 @@ static bool failRemote(tic_git_result* result, const char* what, int code, const
     return false;
 }
 
-tic_git* tic_git_clone(const char* url, const char* path, const char* token, bool local, tic_git_result* result)
-{
-    clear(result);
-    start();
-
-    if(!allowed(url, local, result))
-        return NULL;
-
-    git_clone_options options;
-    git_clone_options_init(&options, GIT_CLONE_OPTIONS_VERSION);
-    options.bare = 1;
-
-    Login login = {.token = token, .url = url};
-    connectBy(&options.fetch_opts.callbacks, &options.fetch_opts.proxy_opts, &options.fetch_opts.follow_redirects, &login);
-
-    git_repository* repo = NULL;
-    const int code = git_clone(&repo, url, path, &options);
-
-    if(code != 0)
-    {
-        failRemote(result, "can't clone", code, &login);
-        return NULL;
-    }
-
-    return wrap(repo);
-}
-
 bool tic_git_remote(tic_git* git, const char* url, bool local, tic_git_result* result)
 {
     clear(result);
@@ -376,6 +455,80 @@ bool tic_git_remote(tic_git* git, const char* url, bool local, tic_git_result* r
 
     git_remote_free(remote);
     return true;
+}
+
+// A way to origin for one connection, and the login of it.
+static git_remote* originFor(tic_git* git, const char* token, Login* login, tic_git_result* result)
+{
+    git_remote* remote = NULL;
+
+    if(git_remote_lookup(&remote, git->repo, "origin") != 0)
+        fail(result, "no origin");
+    else
+        *login = (Login){.token = token, .url = git_remote_url(remote)};
+
+    return remote;
+}
+
+static bool offers(git_remote* remote, const char* name)
+{
+    const git_remote_head** heads = NULL;
+    size_t count = 0;
+    char ref[REF];
+    refOf(ref, Here, name);
+
+    if(git_remote_ls(&heads, &count, remote) == 0)
+        for(size_t i = 0; i < count; i++)
+            if(strcmp(heads[i]->name, ref) == 0)
+                return true;
+
+    return false;
+}
+
+// origin's default is this branch. What stood for it here takes its name: the
+// main of a repository that never heard one, or the default before, when the
+// server has renamed it.
+static bool follow(tic_git* git, git_remote* remote, const char* name)
+{
+    char before[TIC_GIT_BRANCH], ref[REF];
+    readSymbolic(git->repo, Default, There, before);
+
+    if(strcmp(before, name) == 0)
+        return true;
+
+    git_oid id;
+    const char* old = *before ? before : "main";
+
+    if(strcmp(old, name) != 0 && !(*before && offers(remote, old)) && !tipOf(git, Here, name, &id) && !renameBranch(git, old, name))
+        return false;
+
+    git_reference* made = NULL;
+    const bool done = git_reference_symbolic_create(&made, git->repo, Default, refOf(ref, There, name), 1, NULL) == 0;
+
+    git_reference_free(made);
+    return done;
+}
+
+// Connects to origin, to fetch, which is when a server says what its default
+// branch is: to who comes to push it does not. An empty one has none to say,
+// and makes it of the first branch it gets.
+static bool meet(tic_git* git, git_remote* remote, Login* login, const char* what, tic_git_result* result)
+{
+    git_remote_connect_options options;
+    git_remote_connect_options_init(&options, GIT_REMOTE_CONNECT_OPTIONS_VERSION);
+    connectBy(&options.callbacks, &options.proxy_opts, &options.follow_redirects, login);
+
+    const int code = git_remote_connect_ext(remote, GIT_DIRECTION_FETCH, &options);
+
+    if(code != 0)
+        return failRemote(result, what, code, login);
+
+    git_buf ref = {0};
+    const char* name = git_remote_default_branch(&ref, remote) == 0 ? nameIn(Here, ref.ptr) : NULL;
+    const bool done = !name || follow(git, remote, name) || fail(result, what);
+
+    git_buf_dispose(&ref);
+    return done;
 }
 
 // The cart's files as a tree: blobs in the root and in assets/.
@@ -419,7 +572,7 @@ static git_commit* headCommit(git_repository* repo)
     git_oid oid;
     git_commit* commit = NULL;
 
-    if(git_reference_name_to_id(&oid, repo, Branch) == 0)
+    if(git_reference_name_to_id(&oid, repo, "HEAD") == 0)
         git_commit_lookup(&commit, repo, &oid);
 
     return commit;
@@ -499,7 +652,7 @@ static bool makeCommit(git_repository* repo, const git_oid* tree, const git_comm
     git_tree* object = NULL;
     git_oid commit;
 
-    bool done = git_signature_now(&author, name, email) == 0 && git_tree_lookup(&object, repo, tree) == 0 && git_commit_create(&commit, repo, Branch, author, author, NULL, message, object, count, parents) == 0;
+    bool done = git_signature_now(&author, name, email) == 0 && git_tree_lookup(&object, repo, tree) == 0 && git_commit_create(&commit, repo, "HEAD", author, author, NULL, message, object, count, parents) == 0;
 
     git_tree_free(object);
     git_signature_free(author);
@@ -659,13 +812,30 @@ static const tic_script* mainOf(Files* files, const tic_script* main)
     return found;
 }
 
+bool tic_git_has_cart(tic_git* git)
+{
+    git_commit* head = headCommit(git->repo);
+    git_tree* tree = NULL;
+    Files* files = head && git_commit_tree(&tree, head) == 0 ? openFiles(git->repo, tree) : NULL;
+    const bool has = files && files->count > 0;
+
+    closeFiles(files);
+    git_tree_free(tree);
+    git_commit_free(head);
+
+    return has;
+}
+
 static bool loadCommit(tic_git* git, git_commit* commit, tic_cartridge* cart, const tic_script* main, tic_git_result* result)
 {
     git_tree* tree = NULL;
     Files* files = git_commit_tree(&tree, commit) == 0 ? openFiles(git->repo, tree) : NULL;
     bool done = false;
 
-    if(files)
+    // nothing would come in the place of the cart there is
+    if(files && !files->count)
+        snprintf(result->error, sizeof result->error, "there is no cart in that version");
+    else if(files)
     {
         const char* paths[TREE_FILES];
 
@@ -856,25 +1026,62 @@ static void describe(tic_git_entry* entry, const git_commit* commit)
     entry->time = git_commit_time(commit);
 }
 
-// Walks main from its last commit; visit returns false to stop.
-static void walk(tic_git* git, bool (*visit)(git_commit* commit, void* data), void* data)
+// Walks the commits from the last one; visit returns false to stop.
+static void walk(git_repository* repo, git_revwalk* walker, bool (*visit)(git_commit* commit, void* data), void* data)
+{
+    git_oid oid;
+
+    git_revwalk_sorting(walker, GIT_SORT_TOPOLOGICAL | GIT_SORT_TIME);
+
+    for(bool more = true; more && git_revwalk_next(&oid, walker) == 0;)
+    {
+        git_commit* commit = NULL;
+        more = git_commit_lookup(&commit, repo, &oid) == 0 && visit(commit, data);
+        git_commit_free(commit);
+    }
+}
+
+// The refs a walk starts from, or where it does not go, but for one.
+typedef struct
+{
+    git_repository* repo;
+    git_revwalk* walker;
+    const char* except;
+    bool hide;
+} Refs;
+
+static int addRef(const char* ref, void* data)
+{
+    const Refs* refs = data;
+    git_oid id;
+
+    // a name with no commit of its own is passed over: origin's HEAD may stand
+    // for a branch that no pull has brought yet
+    if((!refs->except || strcmp(ref, refs->except) != 0) && git_reference_name_to_id(&id, refs->repo, ref) == 0)
+        (refs->hide ? git_revwalk_hide : git_revwalk_push)(refs->walker, &id);
+
+    return 0;
+}
+
+// How many commits lead to this one and to none of the refs of a pattern, but
+// for one of them; to this one at all without a pattern.
+static s32 countOnly(git_repository* repo, const git_oid* id, const char* pattern, const char* except)
 {
     git_revwalk* walker = NULL;
     git_oid oid;
+    s32 count = 0;
 
-    if(git_revwalk_new(&walker, git->repo) == 0 && git_revwalk_push_ref(walker, Branch) == 0)
+    if(git_revwalk_new(&walker, repo) == 0 && git_revwalk_push(walker, id) == 0)
     {
-        git_revwalk_sorting(walker, GIT_SORT_TOPOLOGICAL | GIT_SORT_TIME);
+        if(pattern)
+            git_reference_foreach_glob(repo, pattern, addRef, &(Refs){repo, walker, except, true});
 
-        for(bool more = true; more && git_revwalk_next(&oid, walker) == 0;)
-        {
-            git_commit* commit = NULL;
-            more = git_commit_lookup(&commit, git->repo, &oid) == 0 && visit(commit, data);
-            git_commit_free(commit);
-        }
+        while(git_revwalk_next(&oid, walker) == 0)
+            count++;
     }
 
     git_revwalk_free(walker);
+    return count;
 }
 
 typedef struct
@@ -897,28 +1104,73 @@ static bool addEntry(git_commit* commit, void* data)
 s32 tic_git_log(tic_git* git, tic_git_entry* entries, s32 max)
 {
     Log log = {.entries = entries, .max = max};
-    walk(git, addEntry, &log);
+    git_revwalk* walker = NULL;
+
+    if(git_revwalk_new(&walker, git->repo) == 0 && git_revwalk_push_head(walker) == 0)
+        walk(git->repo, walker, addEntry, &log);
+
+    git_revwalk_free(walker);
     return log.count;
+}
+
+// Two trees by their cart's files alone: a README that came later does not
+// make an older version of the cart another one.
+typedef struct
+{
+    const git_tree* other; // NULL only counts
+    s32 count;
+    bool same;
+} Compare;
+
+static int compareEntry(const char* root, const git_tree_entry* entry, void* payload)
+{
+    Compare* compare = payload;
+    char path[TIC_TREE_PATH * 2];
+    snprintf(path, sizeof path, "%s%s", root, git_tree_entry_name(entry));
+
+    if(git_tree_entry_type(entry) == GIT_OBJECT_TREE)
+        return strcmp(path, "assets") != 0;
+
+    if(git_tree_entry_type(entry) != GIT_OBJECT_BLOB || !tic_cart_tree_owns(path))
+        return 0;
+
+    compare->count++;
+
+    if(compare->other)
+    {
+        git_tree_entry* other = NULL;
+        compare->same = git_tree_entry_bypath(&other, compare->other, path) == 0 && git_oid_equal(git_tree_entry_id(entry), git_tree_entry_id(other));
+        git_tree_entry_free(other);
+    }
+
+    return compare->same ? 0 : -1;
 }
 
 typedef struct
 {
-    git_oid tree;
+    git_tree* tree;
+    s32 files;
     tic_git_entry* entry;
     s32 left;
     bool found;
 } Find;
 
-static bool sameTree(git_commit* commit, void* data)
+static bool sameCart(git_commit* commit, void* data)
 {
     Find* find = data;
+    git_tree* tree = NULL;
 
-    if(git_oid_equal(git_commit_tree_id(commit), &find->tree))
+    if(git_commit_tree(&tree, commit) == 0)
     {
-        describe(find->entry, commit);
-        find->found = true;
+        Compare compare = {.other = find->tree, .same = true};
+        git_tree_walk(tree, GIT_TREEWALK_PRE, compareEntry, &compare);
+        find->found = compare.same && compare.count == find->files;
     }
 
+    if(find->found)
+        describe(find->entry, commit);
+
+    git_tree_free(tree);
     return !find->found && --find->left > 0;
 }
 
@@ -928,63 +1180,249 @@ bool tic_git_find(tic_git* git, const tic_cartridge* cart, const tic_script* mai
     clear(&result);
 
     Find find = {.entry = entry, .left = 200};
+    Compare own = {.same = true};
+    git_revwalk* walker = NULL;
+    git_oid id;
 
-    if(writeTree(git->repo, cart, main, &find.tree, &result))
-        walk(git, sameTree, &find);
+    if(writeTree(git->repo, cart, main, &id, &result) && git_tree_lookup(&find.tree, git->repo, &id) == 0 &&
+       git_tree_walk(find.tree, GIT_TREEWALK_PRE, compareEntry, &own) == 0 && git_revwalk_new(&walker, git->repo) == 0)
+    {
+        find.files = own.count;
+        git_reference_foreach_glob(git->repo, "refs/*", addRef, &(Refs){git->repo, walker, NULL, false});
+        walk(git->repo, walker, sameCart, &find);
+    }
 
+    git_revwalk_free(walker);
+    git_tree_free(find.tree);
     return find.found;
 }
 
-void tic_git_distance(tic_git* git, s32* ahead, s32* behind)
+bool tic_git_distance(tic_git* git, s32* ahead, s32* behind)
 {
     git_oid ours, theirs;
-    size_t mine = 0, yours = 0;
-    const bool here = git_reference_name_to_id(&ours, git->repo, Branch) == 0;
-    const bool there = git_reference_name_to_id(&theirs, git->repo, Tracking) == 0;
+    const bool here = tipOf(git, Here, git->branch, &ours);
+    const bool there = tipOf(git, There, git->branch, &theirs);
+
+    *ahead = *behind = 0;
 
     if(here && there)
-        git_graph_ahead_behind(&mine, &yours, git->repo, &ours, &theirs);
-    else if(here || there)
     {
-        // one side only: all its commits
-        git_revwalk* walker = NULL;
-        git_oid oid;
-
-        if(git_revwalk_new(&walker, git->repo) == 0 && git_revwalk_push(walker, here ? &ours : &theirs) == 0)
-            while(git_revwalk_next(&oid, walker) == 0)
-                *(here ? &mine : &yours) += 1;
-
-        git_revwalk_free(walker);
+        size_t mine = 0, yours = 0;
+        git_graph_ahead_behind(&mine, &yours, git->repo, &ours, &theirs);
+        *ahead = (s32)mine;
+        *behind = (s32)yours;
     }
+    else if(here)
+        *ahead = countOnly(git->repo, &ours, "refs/remotes/origin/*", NULL);
+    else if(there)
+        *behind = countOnly(git->repo, &theirs, NULL, NULL);
 
-    *ahead = (s32)mine;
-    *behind = (s32)yours;
+    return there;
 }
 
-bool tic_git_push(tic_git* git, const char* token, tic_git_result* result)
+typedef struct
+{
+    tic_git_branch* branches;
+    s32 count;
+    s32 max;
+} Branches;
+
+static tic_git_branch* branchOf(Branches* list, const char* name)
+{
+    for(s32 i = 0; i < list->count; i++)
+        if(strcmp(list->branches[i].name, name) == 0)
+            return &list->branches[i];
+
+    if(list->count == list->max)
+        return NULL;
+
+    tic_git_branch* branch = &list->branches[list->count++];
+    *branch = (tic_git_branch){0};
+    snprintf(branch->name, sizeof branch->name, "%s", name);
+    return branch;
+}
+
+static int listHere(const char* ref, void* data)
+{
+    const char* name = nameIn(Here, ref);
+    tic_git_branch* branch = name ? branchOf(data, name) : NULL;
+
+    if(branch)
+        branch->here = true;
+
+    return 0;
+}
+
+static int listThere(const char* ref, void* data)
+{
+    const char* name = strcmp(ref, Default) != 0 ? nameIn(There, ref) : NULL;
+    tic_git_branch* branch = name ? branchOf(data, name) : NULL;
+
+    if(branch)
+        branch->there = true;
+
+    return 0;
+}
+
+static int byName(const void* a, const void* b)
+{
+    return strcmp(((const tic_git_branch*)a)->name, ((const tic_git_branch*)b)->name);
+}
+
+// Where a branch is now: here, or on origin when that is only ahead of here.
+static bool lastOf(const tic_git* git, const char* name, git_oid* id)
+{
+    git_oid ours, theirs;
+    const bool here = tipOf(git, Here, name, &ours);
+    const bool there = tipOf(git, There, name, &theirs);
+
+    if(here || there)
+        *id = !here || (there && git_graph_descendant_of(git->repo, &theirs, &ours) == 1) ? theirs : ours;
+
+    return here || there;
+}
+
+s32 tic_git_branches(tic_git* git, tic_git_branch* branches, s32 max)
+{
+    Branches list = {.branches = branches, .max = max};
+    char first[TIC_GIT_BRANCH];
+    git_oid head;
+
+    // the current one is there with no commit too
+    tic_git_branch* current = branchOf(&list, git->branch);
+
+    if(current)
+        current->current = current->here = true;
+
+    git_reference_foreach_glob(git->repo, "refs/heads/*", listHere, &list);
+    git_reference_foreach_glob(git->repo, "refs/remotes/origin/*", listThere, &list);
+    qsort(branches, list.count, sizeof *branches, byName);
+
+    readSymbolic(git->repo, Default, There, first);
+    const bool started = tipOf(git, Here, git->branch, &head);
+
+    for(s32 i = 0; i < list.count; i++)
+    {
+        tic_git_branch* branch = &branches[i];
+        git_commit* commit = NULL;
+        git_oid last;
+
+        branch->first = strcmp(branch->name, first) == 0;
+
+        if(!lastOf(git, branch->name, &last))
+            continue;
+
+        if(git_commit_lookup(&commit, git->repo, &last) == 0)
+            branch->time = git_commit_time(commit);
+
+        git_commit_free(commit);
+
+        size_t more = 0, less = 0;
+
+        if(branch->current)
+            continue;
+
+        if(!started)
+            branch->news = countOnly(git->repo, &last, NULL, NULL);
+        else if(git_graph_ahead_behind(&more, &less, git->repo, &last, &head) == 0)
+            branch->news = (s32)more;
+    }
+
+    return list.count;
+}
+
+bool tic_git_create(tic_git* git, const char* name, const char* from, tic_git_result* result)
 {
     clear(result);
 
-    git_remote* remote = NULL;
+    git_oid start, id;
+    s32 valid = 0;
 
-    if(git_remote_lookup(&remote, git->repo, "origin") != 0)
-        return fail(result, "no origin");
+    if(strlen(name) >= TIC_GIT_BRANCH || git_branch_name_is_valid(&valid, name) != 0 || !valid)
+    {
+        snprintf(result->error, sizeof result->error, "not a name for a branch: %.64s", name);
+        return false;
+    }
 
-    char spec[] = "refs/heads/main:refs/heads/main";
-    char* specs[] = {spec};
-    const git_strarray refspecs = {specs, 1};
+    if(strcmp(git->branch, name) == 0 || lastOf(git, name, &id))
+    {
+        snprintf(result->error, sizeof result->error, "there is a %.64s already", name);
+        return false;
+    }
 
+    // with no commit yet, the first one is the new branch's
+    const bool started = from ? git_oid_fromstr(&start, from) == 0 : tipOf(git, Here, git->branch, &start);
+
+    if((from && !started) || (started && !putBranch(git, name, &start)) || !useBranch(git, name))
+        return fail(result, "can't make the branch");
+
+    dropMerge(git);
+    return true;
+}
+
+bool tic_git_switch(tic_git* git, const char* name, tic_git_result* result)
+{
+    clear(result);
+
+    git_oid last;
+
+    if(strlen(name) >= TIC_GIT_BRANCH || !lastOf(git, name, &last))
+    {
+        snprintf(result->error, sizeof result->error, "there is no branch %.64s", name);
+        return false;
+    }
+
+    if(!putBranch(git, name, &last) || !useBranch(git, name))
+        return fail(result, "can't change the branch");
+
+    dropMerge(git);
+    return true;
+}
+
+s32 tic_git_lost(tic_git* git, const char* name, bool there)
+{
+    git_oid id;
+    char ref[REF];
+    refOf(ref, there ? There : Here, name);
+
+    return git_reference_name_to_id(&id, git->repo, ref) == 0 ? countOnly(git->repo, &id, "refs/*", ref) : 0;
+}
+
+bool tic_git_delete(tic_git* git, const char* name, tic_git_result* result)
+{
+    clear(result);
+
+    git_oid id;
+
+    if(strcmp(git->branch, name) == 0 || !tipOf(git, Here, name, &id))
+    {
+        snprintf(result->error, sizeof result->error, strcmp(git->branch, name) == 0 ? "%.64s is the branch in use" : "there is no branch %.64s here", name);
+        return false;
+    }
+
+    return dropBranch(git, Here, name) || fail(result, "can't delete the branch");
+}
+
+// Sends one refspec to origin, over a connection of its own.
+static bool sendRef(tic_git* git, char* spec, const git_oid* expected, const char* token, const char* what, tic_git_result* result)
+{
+    Login login;
+    git_remote* remote = originFor(git, token, &login, result);
+
+    if(!remote)
+        return false;
+
+    const git_strarray refspecs = {&spec, 1};
     git_push_options options;
     git_push_options_init(&options, GIT_PUSH_OPTIONS_VERSION);
-
-    Login login = {.token = token, .url = git_remote_url(remote)};
     connectBy(&options.callbacks, &options.proxy_opts, &options.follow_redirects, &login);
+    login.expected = expected;
 
     const int code = git_remote_push(remote, &refspecs, &options);
     bool done = code == 0;
 
     if(!done)
-        failRemote(result, "can't push", code, &login);
+        failRemote(result, what, code, &login);
     else if(login.refused[0])
     {
         done = false;
@@ -993,6 +1431,47 @@ bool tic_git_push(tic_git* git, const char* token, tic_git_result* result)
 
     git_remote_free(remote);
     return done;
+}
+
+bool tic_git_push(tic_git* git, const char* token, tic_git_result* result)
+{
+    static const char What[] = "can't push";
+
+    clear(result);
+
+    // by the name it has there, which another device may have changed
+    Login login;
+    git_remote* remote = originFor(git, token, &login, result);
+    const bool met = remote && meet(git, remote, &login, What, result);
+
+    git_remote_free(remote);
+
+    if(!met)
+        return false;
+
+    char ref[REF], spec[REF * 2];
+    refOf(ref, Here, git->branch);
+    snprintf(spec, sizeof spec, "%s:%s", ref, ref);
+
+    return sendRef(git, spec, NULL, token, What, result);
+}
+
+bool tic_git_delete_there(tic_git* git, const char* name, const char* token, tic_git_result* result)
+{
+    clear(result);
+
+    git_oid id;
+
+    if(!tipOf(git, There, name, &id))
+    {
+        snprintf(result->error, sizeof result->error, "there is no branch %.64s there", name);
+        return false;
+    }
+
+    char ref[REF], spec[REF + 1];
+    snprintf(spec, sizeof spec, ":%s", refOf(ref, Here, name));
+
+    return sendRef(git, spec, &id, token, "can't delete it there", result);
 }
 
 static char* copyBytes(const char* text, s32 size)
@@ -1274,7 +1753,7 @@ static void mergeFile(tic_git* git, Merge* merge, const git_index_entry* ancesto
 // Takes the index of a merge with conflicts, and settles what git could not
 // and the cart's parts can. True when nothing is left to choose: the merge is
 // made.
-static bool startMerge(tic_git* git, git_index* index, const git_oid* ours, const git_oid* theirs, const char* name, const char* email, tic_git_result* result)
+static bool startMerge(tic_git* git, git_index* index, const git_oid* ours, const git_oid* theirs, const char* message, const char* name, const char* email, tic_git_result* result)
 {
     Merge* merge = calloc(1, sizeof *merge);
 
@@ -1289,6 +1768,7 @@ static bool startMerge(tic_git* git, git_index* index, const git_oid* ours, cons
     merge->index = index;
     merge->ours = *ours;
     merge->theirs = *theirs;
+    snprintf(merge->message, sizeof merge->message, "%s", message);
 
     git_index_conflict_iterator* it = NULL;
 
@@ -1406,10 +1886,10 @@ bool tic_git_finish(tic_git* git, const char* name, const char* email, tic_git_r
 
     git_oid head, tree;
 
-    if(git_reference_name_to_id(&head, git->repo, Branch) != 0 || !git_oid_equal(&head, &merge->ours))
+    if(!tipOf(git, Here, git->branch, &head) || !git_oid_equal(&head, &merge->ours))
     {
         dropMerge(git);
-        snprintf(result->error, sizeof result->error, "main has a new commit, pull again");
+        snprintf(result->error, sizeof result->error, "there is a new commit here: start again");
         return false;
     }
 
@@ -1422,7 +1902,7 @@ bool tic_git_finish(tic_git* git, const char* name, const char* email, tic_git_r
     if(done && git_commit_lookup(&local, git->repo, &merge->ours) == 0 && git_commit_lookup(&remote, git->repo, &merge->theirs) == 0 && git_index_write_tree_to(&tree, merge->index, git->repo) == 0)
     {
         const git_commit* parents[] = {local, remote};
-        done = makeCommit(git->repo, &tree, parents, 2, "Merge origin/main", name, email, result);
+        done = makeCommit(git->repo, &tree, parents, 2, merge->message, name, email, result);
     }
     else
         done = fail(result, "can't merge");
@@ -1438,30 +1918,30 @@ bool tic_git_finish(tic_git* git, const char* name, const char* email, tic_git_r
 
 bool tic_git_fetch(tic_git* git, const char* token, tic_git_result* result)
 {
+    static const char What[] = "can't fetch";
+
     clear(result);
 
-    git_remote* remote = NULL;
+    Login login;
+    git_remote* remote = originFor(git, token, &login, result);
+    bool done = remote && meet(git, remote, &login, What, result);
 
-    if(git_remote_lookup(&remote, git->repo, "origin") != 0)
-        return fail(result, "no origin");
+    if(done)
+    {
+        git_fetch_options options;
+        git_fetch_options_init(&options, GIT_FETCH_OPTIONS_VERSION);
+        connectBy(&options.callbacks, &options.proxy_opts, &options.follow_redirects, &login);
 
-    char spec[] = "+refs/heads/main:refs/remotes/origin/main";
-    char* specs[] = {spec};
-    const git_strarray refspecs = {specs, 1};
+        // what is gone there goes before the rest comes: a branch "a" would be
+        // in the way of an "a/b"
+        git_remote_prune(remote, NULL);
 
-    git_fetch_options options;
-    git_fetch_options_init(&options, GIT_FETCH_OPTIONS_VERSION);
-
-    Login login = {.token = token, .url = git_remote_url(remote)};
-    connectBy(&options.callbacks, &options.proxy_opts, &options.follow_redirects, &login);
-
-    const int code = git_remote_fetch(remote, &refspecs, &options, NULL);
-
-    if(code != 0)
-        failRemote(result, "can't fetch", code, &login);
+        const int code = git_remote_fetch(remote, NULL, &options, NULL);
+        done = code == 0 || failRemote(result, What, code, &login);
+    }
 
     git_remote_free(remote);
-    return code == 0;
+    return done;
 }
 
 bool tic_git_pull(tic_git* git, const char* token, const char* name, const char* email, tic_git_result* result)
@@ -1469,70 +1949,91 @@ bool tic_git_pull(tic_git* git, const char* token, const char* name, const char*
     return tic_git_fetch(git, token, result) && tic_git_join(git, name, email, result);
 }
 
-bool tic_git_join(tic_git* git, const char* name, const char* email, tic_git_result* result)
+// A commit into the current branch: a fast-forward, or a commit that has both.
+static bool joinCommit(tic_git* git, const git_oid* theirs, const char* message, const char* name, const char* email, tic_git_result* result)
 {
-    clear(result);
-    dropMerge(git);
-
     // no base, all zeros, when the two sides never met
-    git_oid theirs, ours, base = {{0}};
-
-    if(git_reference_name_to_id(&theirs, git->repo, Tracking) != 0)
-    {
-        // nothing on origin yet
-        result->unchanged = true;
-        return true;
-    }
-
-    git_reference* moved = NULL;
-
-    // nothing here yet, or nothing new here: main moves to origin's
-    if(git_reference_name_to_id(&ours, git->repo, Branch) != 0 || (git_merge_base(&base, git->repo, &ours, &theirs) == 0 && git_oid_equal(&base, &ours)))
-    {
-        if(git_reference_name_to_id(&ours, git->repo, Branch) == 0 && git_oid_equal(&ours, &theirs))
-        {
-            result->unchanged = true;
-            return true;
-        }
-
-        const bool done = git_reference_create(&moved, git->repo, Branch, &theirs, 1, "pull: fast-forward") == 0;
-        git_reference_free(moved);
-        return done || fail(result, "can't move main");
-    }
+    git_oid ours, base = {{0}};
+    const bool started = tipOf(git, Here, git->branch, &ours);
+    const bool met = started && git_merge_base(&base, git->repo, &ours, theirs) == 0;
 
     // nothing new there
-    if(git_oid_equal(&base, &theirs))
+    if(met && git_oid_equal(&base, theirs))
     {
         result->unchanged = true;
         return true;
     }
 
-    git_commit *local = NULL, *remoteCommit = NULL;
+    // nothing here yet, or nothing new here: the branch moves to theirs
+    if(!started || (met && git_oid_equal(&base, &ours)))
+        return putBranch(git, git->branch, theirs) || fail(result, "can't move the branch");
+
+    git_commit *local = NULL, *remote = NULL;
     git_index* index = NULL;
     bool done = false;
 
-    if(git_commit_lookup(&local, git->repo, &ours) == 0 && git_commit_lookup(&remoteCommit, git->repo, &theirs) == 0 && git_merge_commits(&index, git->repo, local, remoteCommit, NULL) == 0)
+    if(git_commit_lookup(&local, git->repo, &ours) == 0 && git_commit_lookup(&remote, git->repo, theirs) == 0 && git_merge_commits(&index, git->repo, local, remote, NULL) == 0)
     {
         if(git_index_has_conflicts(index))
         {
             // takes the index
-            done = startMerge(git, index, &ours, &theirs, name, email, result);
+            done = startMerge(git, index, &ours, theirs, message, name, email, result);
             index = NULL;
         }
         else
         {
             git_oid tree;
-            const git_commit* parents[] = {local, remoteCommit};
+            const git_commit* parents[] = {local, remote};
 
-            done = git_index_write_tree_to(&tree, index, git->repo) == 0 && makeCommit(git->repo, &tree, parents, 2, "Merge origin/main", name, email, result);
+            done = (git_index_write_tree_to(&tree, index, git->repo) == 0 || fail(result, "can't merge")) &&
+                   makeCommit(git->repo, &tree, parents, 2, message, name, email, result);
         }
     }
     else
         fail(result, "can't merge");
 
     git_index_free(index);
-    git_commit_free(remoteCommit);
+    git_commit_free(remote);
     git_commit_free(local);
 
     return done;
+}
+
+bool tic_git_join(tic_git* git, const char* name, const char* email, tic_git_result* result)
+{
+    clear(result);
+    dropMerge(git);
+
+    git_oid theirs;
+
+    if(!tipOf(git, There, git->branch, &theirs))
+    {
+        // the branch is not on origin yet
+        result->unchanged = true;
+        return true;
+    }
+
+    char message[TIC_GIT_BRANCH + 16];
+    snprintf(message, sizeof message, "Merge origin/%s", git->branch);
+
+    return joinCommit(git, &theirs, message, name, email, result);
+}
+
+bool tic_git_merge(tic_git* git, const char* branch, const char* name, const char* email, tic_git_result* result)
+{
+    clear(result);
+    dropMerge(git);
+
+    git_oid theirs;
+
+    if(strlen(branch) >= TIC_GIT_BRANCH || !lastOf(git, branch, &theirs))
+    {
+        snprintf(result->error, sizeof result->error, "there is no branch %.64s", branch);
+        return false;
+    }
+
+    char message[TIC_GIT_BRANCH + 16];
+    snprintf(message, sizeof message, "Merge %s", branch);
+
+    return joinCommit(git, &theirs, message, name, email, result);
 }

@@ -30,9 +30,10 @@
 
 // The git screen: the cart against its repository. CHANGES says what is not
 // committed, by part of the cart, and has PULL, COMMIT and PUSH; HISTORY has
-// the commits and opens an old version; CONFLICTS has what a pull could not
-// join, side by side, to keep one of. A cart without a repository gets the
-// panel that links it.
+// the commits and opens an old version; BRANCHES has the lines of versions
+// there are, to go from one to another and join them; CONFLICTS has what a
+// pull or a merge could not join, side by side, to keep one of. A cart without
+// a repository gets the panel that links it.
 
 typedef struct GitScreen GitScreen;
 
@@ -80,6 +81,7 @@ typedef enum
 {
     GIT_CHANGES,
     GIT_HISTORY,
+    GIT_BRANCHES,
     GIT_CONFLICTS,
 
     GIT_TABS,
@@ -91,6 +93,7 @@ typedef enum
     GIT_LINK,   // the repository's address
     GIT_AUTHOR, // the name and email of the commits
     GIT_TOKEN,  // the server's token
+    GIT_BRANCH, // the name of a new branch
 } GitPanel;
 
 typedef enum
@@ -99,6 +102,8 @@ typedef enum
     GIT_DO_COMMIT,
     GIT_DO_PULL,
     GIT_DO_PUSH,
+    GIT_DO_MERGE,
+    GIT_DO_DELETE,
 } GitAction;
 
 typedef struct
@@ -111,6 +116,7 @@ typedef struct
 enum
 {
     GIT_LIST = 64,
+    GIT_ROWS = 4, // of a question: the dialog shows no more
 };
 
 struct GitScreen
@@ -129,6 +135,7 @@ struct GitScreen
     GitField name;
     GitField email;
     GitField token;
+    GitField label; // a new branch's name
 
     // what the repository said when it was last looked at
     bool stale;
@@ -138,6 +145,10 @@ struct GitScreen
     s32 commits;
     s32 ahead;
     s32 behind;
+    bool there; // the branch in use is on the server too
+    char current[TIC_GIT_BRANCH];
+    tic_git_branch branch[GIT_LIST];
+    s32 branches;
 
     // the cart is a version from the history, not work of its own
     bool old;
@@ -145,6 +156,15 @@ struct GitScreen
 
     // all that is not committed is the "repo:" line a clone wrote
     bool lineOnly;
+
+    // the branch an action is about, while it asks something or is on its way,
+    // and the one of what waits for the panel
+    char target[TIC_GIT_BRANCH];
+    char held[TIC_GIT_BRANCH];
+
+    // the question on the host's dialog, which reads it while it is open
+    char question[GIT_ROWS][64];
+    const char* rows[GIT_ROWS];
 
     // the pull that runs is a clone's
     bool cloning;
@@ -180,6 +200,16 @@ void gitscreen_push(GitScreen*);
 
 void gitscreen_open_version(GitScreen*);
 void gitscreen_finish(GitScreen*);
+
+// The branches, by name. A new one starts from the version that is open, and
+// the cart goes on to it as it is; a switch brings the other branch's cart,
+// and a merge joins its commits to the branch in use. A deletion is of the one
+// here first, and of the server's once there is none here.
+bool gitscreen_create(GitScreen*, const char* branch);
+void gitscreen_switch(GitScreen*, const char* branch);
+void gitscreen_merge(GitScreen*, const char* branch);
+void gitscreen_delete(GitScreen*, const char* branch);
+void gitscreen_show_branches(GitScreen*);
 
 // The repository's cart in this one's place: an empty one linked to the
 // address, and a pull into it. The host asks about the cart there is; the

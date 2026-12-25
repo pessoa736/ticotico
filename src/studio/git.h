@@ -26,7 +26,9 @@
 
 // A cart's own git repository, kept bare and out of sight in the app's
 // folder: the cart goes in and out through cartree.h, as files that exist
-// only in memory. One branch, main, and one remote, origin.
+// only in memory. One remote, origin, and one branch in use at a time, the
+// current one: a new repository starts on main, and takes the name origin has
+// for its own branch when it first hears it.
 
 typedef struct tic_git tic_git;
 
@@ -34,6 +36,7 @@ enum
 {
     TIC_GIT_ERROR = 256,
     TIC_GIT_CONFLICTS = 64,
+    TIC_GIT_BRANCH = 128, // a branch's name
 };
 
 typedef struct
@@ -45,7 +48,7 @@ typedef struct
     bool auth;
     bool denied;
 
-    // the push needs a pull first: origin has commits main does not
+    // a pull comes first: origin has commits this branch does not
     bool behind;
 
     // a commit with nothing new, a pull with nothing to take
@@ -61,19 +64,20 @@ typedef struct
 tic_git* tic_git_open(const char* path, tic_git_result* result);
 void tic_git_close(tic_git* git);
 
-// A copy of the repository at url in path: the way into a project someone
-// else started. Only https:// addresses, unless local is true (tests).
-tic_git* tic_git_clone(const char* url, const char* path, const char* token, bool local, tic_git_result* result);
-
-// Where push and pull go. Only https:// addresses, unless local is true.
+// Where push and pull go. Only https:// addresses, unless local is true
+// (tests).
 bool tic_git_remote(tic_git* git, const char* url, bool local, tic_git_result* result);
 
-// The cart as a new commit on main, by name and email.
+// The cart as a new commit on the current branch, by name and email.
 bool tic_git_commit(tic_git* git, const tic_cartridge* cart, const tic_script* main, const char* message,
                     const char* name, const char* email, tic_git_result* result);
 
-// The cart of the last commit on main. The main file's language is the
-// repository's; main is the one to take when it does not say.
+// Whether the last commit has a cart: what a site makes with a README and a
+// license has commits and none yet.
+bool tic_git_has_cart(tic_git* git);
+
+// The cart of the last commit; false when there is none in it. The main file's
+// language is the repository's; main is the one to take when it does not say.
 bool tic_git_load(tic_git* git, tic_cartridge* cart, const tic_script* main, tic_git_result* result);
 
 // The cart of a commit, by the id tic_git_log gives.
@@ -114,29 +118,69 @@ typedef struct
     s64 time; // seconds since 1970
 } tic_git_entry;
 
-// The commits of main, the last one first; returns how many.
+// The commits of the current branch, the last one first; returns how many.
 s32 tic_git_log(tic_git* git, tic_git_entry* entries, s32 max);
 
-// The commit the cart is exactly the version of, among the last ones; false
-// when it is none of them.
+// The commit the cart is exactly the version of, among the last ones of every
+// branch; false when it is none of them.
 bool tic_git_find(tic_git* git, const tic_cartridge* cart, const tic_script* main, tic_git_entry* entry);
 
-// The commits main has and origin does not, and the other way around, as of
-// the last pull or push.
-void tic_git_distance(tic_git* git, s32* ahead, s32* behind);
+// The commits the current branch has and origin does not, and the other way
+// around, as of the last pull or push. False when origin has no such branch.
+bool tic_git_distance(tic_git* git, s32* ahead, s32* behind);
 
-// main to origin; token, when there is one, is the password over https.
+// The current branch to origin; token, when there is one, is the password
+// over https.
 bool tic_git_push(tic_git* git, const char* token, tic_git_result* result);
 
-// The two halves of a pull: what origin has, which takes the network, and
-// joining it into main, which does not.
+// The two halves of a pull: what origin has, every branch of it, which takes
+// the network, and joining its side of the current branch, which does not.
 bool tic_git_fetch(tic_git* git, const char* token, tic_git_result* result);
 bool tic_git_join(tic_git* git, const char* name, const char* email, tic_git_result* result);
 
-// origin's main into main: a fast-forward, or a merge commit by name and
-// email when both sides changed. Conflicts stop it with the files named, and
-// what clashed waits in tic_git_clashes.
+// Both: a fast-forward, or a merge commit by name and email when both sides
+// changed. Conflicts stop it with the files named, and what clashed waits in
+// tic_git_clashes.
 bool tic_git_pull(tic_git* git, const char* token, const char* name, const char* email, tic_git_result* result);
+
+// The name of the current branch.
+const char* tic_git_current(const tic_git* git);
+
+// A branch: here, on origin as of the last pull or push, or on both.
+typedef struct
+{
+    char name[TIC_GIT_BRANCH];
+    bool current;
+    bool here;
+    bool there;
+    bool first; // the one origin opens with, its default
+    s32 news;   // the commits a merge would bring to the current one
+    s64 time;   // of its last commit, 0 without one
+} tic_git_branch;
+
+// The branches, by name; returns how many, at most max.
+s32 tic_git_branches(tic_git* git, tic_git_branch* branches, s32 max);
+
+// A new branch, which is the current one from then on: from a commit, by the id
+// tic_git_log gives, or with NULL from the last one.
+bool tic_git_create(tic_git* git, const char* name, const char* from, tic_git_result* result);
+
+// Another branch as the current one. One that is only on origin comes here,
+// and one that is only behind origin's catches up with it. What waits in
+// tic_git_clashes is given up.
+bool tic_git_switch(tic_git* git, const char* name, tic_git_result* result);
+
+// Another branch into the current one, as a pull joins origin's.
+bool tic_git_merge(tic_git* git, const char* branch, const char* name, const char* email, tic_git_result* result);
+
+// How many commits go with a branch, here or on origin, when it is deleted:
+// the ones no other branch has.
+s32 tic_git_lost(tic_git* git, const char* name, bool there);
+
+// Takes a branch away from here, or from origin: that takes the network, and
+// is not done when origin's has more than the last pull brought (behind).
+bool tic_git_delete(tic_git* git, const char* name, tic_git_result* result);
+bool tic_git_delete_there(tic_git* git, const char* name, const char* token, tic_git_result* result);
 
 typedef enum
 {

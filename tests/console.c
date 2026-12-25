@@ -2958,6 +2958,74 @@ static void testTabCompleteLongList(void)
     hostFreeEx(host);
 }
 
+// The git command goes to the host as it was typed, once its words are right:
+// the screen is the host's. The space TAB leaves is not part of a name.
+static void testGit(void)
+{
+    static const struct
+    {
+        const char* typed;
+        const char* asked; // NULL when the console says no
+    } Cases[] =
+        {
+            {"git", ""},
+            {"git pull", "pull"},
+            {"git pull ", "pull"},
+            {"git push", "push"},
+            {"git commit x = y, twice", "commit x = y, twice"},
+            {"git clone https://a.b/c?d=e", "clone https://a.b/c?d=e"},
+            {"git branch", "branch"},
+            {"git branch a boss", "branch a boss"},
+            {"git switch main ", "switch main"},
+            {"git merge boss", "merge boss"},
+            {"git pull now", NULL},
+            {"git commit", NULL},
+            {"git clone", NULL},
+            {"git clone a b", NULL},
+            {"git switch", NULL},
+            {"git switch a b", NULL},
+            {"git merge", NULL},
+            {"git stash", NULL},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Cases); i++)
+    {
+        Host* host = hostNew(Cases[i].typed);
+        ConsoleAsk ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+        ask = hostTick(host);
+
+        if(Cases[i].asked)
+        {
+            assert(ask.kind == CONSOLE_ASK_GIT && strcmp(ask.name, Cases[i].asked) == 0);
+            hostAnswer(host, (ConsoleAnswer){0});
+        }
+        else
+            assert(ask.kind == CONSOLE_ASK_NONE && said(host, "invalid parameters") && said(host, "switch <name>"));
+
+        assert(!console_active(host->console) || promptAtInput(host));
+        hostFree(host);
+    }
+
+    // a word TAB ended
+    Host* host = hostNewAt(consoleRoot(), NULL);
+    hostBoot(host);
+
+    tic_sys_clipboard_set("git sw");
+    pressKey(host, tic_key_v, tic_key_ctrl);
+    hostTick(host);
+    pressKey(host, tic_key_tab, 0);
+    hostTick(host);
+    assert(strcmp(host->console->input.text, "git switch ") == 0);
+
+    free(Clipboard);
+    Clipboard = NULL;
+    hostFreeEx(host);
+}
+
 #if defined(TIC_MODULE_EXT)
 // Shared builds register their languages at run time; the menu sorts by name
 // and the default is the lowest id (Lua).
@@ -3050,11 +3118,12 @@ int main(void)
     testFakeLoad();
     testFakeSession();
     testTabCompleteLongList();
+    testGit();
 #if defined(TIC_MODULE_EXT)
     testScriptOrder();
 #endif
 
-    puts("moves ok / confirm ok / load ok / save ok / config ok / export ok / replay ok / run / help fill / help ram / error link / fs ok");
+    puts("moves ok / confirm ok / load ok / save ok / config ok / export ok / replay ok / run / help fill / help ram / error link / fs / git ok");
 
     return 0;
 }

@@ -27,6 +27,7 @@
 #include "studio/system.h"
 #include "tools.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +47,7 @@ enum
     TILE_SCALE = 5,
 };
 
-static const char* const TabNames[GIT_TABS] = {"CHANGES", "HISTORY", "CONFLICTS"};
+static const char* const TabNames[GIT_TABS] = {"CHANGES", "HISTORY", "BRANCHES", "CONFLICTS"};
 
 typedef struct
 {
@@ -66,6 +67,33 @@ static void say(GitScreen* screen, u8 color, const char* text)
 {
     snprintf(screen->status.text, sizeof screen->status.text, "%s", text);
     screen->status.color = color;
+}
+
+// As much of a text as a place has room for, with a "~" for the rest.
+static const char* fit(char* out, size_t size, const char* text, s32 room)
+{
+    const size_t length = strlen(text);
+    size_t count = (size_t)CLAMP(room, 1, (s32)size - 1);
+    const bool cut = length > count;
+
+    // a character of UTF-8 stays whole
+    if(cut)
+        for(count--; count && ((u8)text[count] & 0xc0) == 0x80;)
+            count--;
+    else
+        count = length;
+
+    memcpy(out, text, count);
+    memcpy(out + count, cut ? "~" : "", cut ? 2 : 1);
+    return out;
+}
+
+// What was said of a branch, by its name.
+static void sayBranch(GitScreen* screen, u8 color, const char* format, const char* branch)
+{
+    char name[24], text[96];
+    snprintf(text, sizeof text, format, fit(name, sizeof name, branch, 20));
+    say(screen, color, text);
 }
 
 static tic_git* repo(const GitScreen* screen)
@@ -141,6 +169,7 @@ static void openPanel(GitScreen* screen, GitPanel panel, GitAction after)
     screen->panel = panel;
     screen->after = after;
     screen->focus = 0;
+    memcpy(screen->held, screen->target, sizeof screen->held);
 
     if(panel != GIT_LINK)
         say(screen, tic_color_light_grey, "");
@@ -152,6 +181,7 @@ static void openPanel(GitScreen* screen, GitPanel panel, GitAction after)
     }
 
     memset(screen->token.text, 0, sizeof screen->token.text);
+    screen->label.text[0] = '\0';
 }
 
 static void closePanel(GitScreen* screen)
@@ -181,6 +211,25 @@ static void keepLine(GitScreen* screen)
 
     if(!gitlink_same(gitscreen_repo_line(code, script), url))
         gitscreen_put_repo_line(code, CODE_BYTES, script, url);
+}
+
+// A cart with its repo line and nothing else, as a clone starts.
+static bool blank(const GitScreen* screen)
+{
+    const tic_cartridge* cart = &screen->tic->cart;
+    const tic_palette* palette = &cart->bank0.palette.vbank0;
+    const char* end = strchr(cart->code.data, '\n');
+
+    if(!*gitscreen_repo_line(cart->code.data, screen->view->script) || !end || end[strspn(end, " \r\n")])
+        return false;
+
+    // the studio's colours are no work of anyone's
+    const bool plain = tic_tool_empty(palette, sizeof *palette) ||
+                       (screen->deps.palette && memcmp(palette, screen->deps.palette, sizeof *palette) == 0);
+
+    return plain && tic_tool_empty(&cart->bank0, offsetof(tic_bank, palette)) &&
+           tic_tool_empty(&cart->bank0.palette.vbank1, sizeof cart->bank0.palette.vbank1) &&
+           tic_tool_empty(&cart->banks[1], sizeof cart->banks - sizeof cart->bank0);
 }
 
 // Whether the line keepLine writes is all that is not committed: that is no
@@ -215,8 +264,8 @@ static void look(GitScreen* screen)
         return;
 
     screen->stale = false;
-    screen->changed = screen->commits = screen->ahead = screen->behind = 0;
-    screen->old = screen->lineOnly = false;
+    screen->changed = screen->commits = screen->ahead = screen->behind = screen->branches = 0;
+    screen->old = screen->lineOnly = screen->there = false;
     matchColors(screen);
 
     const char* url = gitscreen_repo_line(screen->tic->cart.code.data, screen->view->script);
@@ -245,14 +294,16 @@ static void look(GitScreen* screen)
 
     screen->changed = tic_git_status(git, &screen->tic->cart, screen->view->script, screen->changes, GIT_LIST);
     screen->commits = tic_git_log(git, screen->log, GIT_LIST);
-    tic_git_distance(git, &screen->ahead, &screen->behind);
+    screen->there = tic_git_distance(git, &screen->ahead, &screen->behind);
+    screen->branches = tic_git_branches(git, screen->branch, GIT_LIST);
+    snprintf(screen->current, sizeof screen->current, "%s", tic_git_current(git));
 
     // a cart saved before a pull, or a version opened from the history: what
     // it lacks was not taken out by anyone
     if(screen->changed && screen->commits)
         screen->old = tic_git_find(git, &screen->tic->cart, screen->view->script, &screen->version);
 
-    screen->lineOnly = screen->commits && !screen->old && lineOnly(screen);
+    screen->lineOnly = blank(screen) || (screen->commits && !screen->old && lineOnly(screen));
 }
 
 // The cart as the repository has it, at a commit or at the last one.
@@ -348,29 +399,16 @@ void gitscreen_commit(GitScreen* screen)
     save(screen);
 }
 
-// A cart with its repo line and nothing else, as a clone starts.
-static bool blank(const GitScreen* screen)
+static void startJob(GitScreen* screen, gitlink_job job, const char* branch)
 {
-    const tic_bank* bank = &screen->tic->cart.bank0;
-    const char* code = screen->tic->cart.code.data;
-    const char* end = strchr(code, '\n');
-
-    return *gitscreen_repo_line(code, screen->view->script) && end && !end[strspn(end, " \r\n")] &&
-           tic_tool_empty(&bank->tiles, sizeof bank->tiles) && tic_tool_empty(&bank->sprites, sizeof bank->sprites) &&
-           tic_tool_empty(&bank->map, sizeof bank->map) && tic_tool_empty(&bank->sfx, sizeof bank->sfx) &&
-           tic_tool_empty(&bank->music, sizeof bank->music);
-}
-
-static void startPull(GitScreen* screen)
-{
-    if(gitlink_start(screen->deps.link, GITLINK_PULL))
+    if(gitlink_start(screen->deps.link, job, branch))
         say(screen, tic_color_light_grey, "");
 }
 
 static void pullConfirmed(void* data, bool yes)
 {
     if(yes)
-        startPull(data);
+        startJob(data, GITLINK_PULL, NULL);
 }
 
 void gitscreen_pull(GitScreen* screen)
@@ -390,15 +428,14 @@ void gitscreen_pull(GitScreen* screen)
         {
             "PULL OVER THIS CART?",
             "",
-            "IT HAS NO COMMIT YET: IF THE",
-            "REPOSITORY HAS A CART, THIS",
-            "ONE IS REPLACED",
+            "IT HAS NO COMMIT YET: A CART IN",
+            "THE REPOSITORY TAKES ITS PLACE",
         };
 
-    if(unsaved(screen) && !blank(screen) && screen->deps.confirm)
+    if(unsaved(screen) && screen->deps.confirm)
         screen->deps.confirm(screen->deps.host, Rows, COUNT_OF(Rows), pullConfirmed, screen);
     else
-        startPull(screen);
+        startJob(screen, GITLINK_PULL, NULL);
 }
 
 bool gitscreen_can_clone(GitScreen* screen, const char* url)
@@ -437,7 +474,7 @@ void gitscreen_clone(GitScreen* screen, const char* url)
 
     // this device may have it from before: that version is here at once, and
     // stays when the network is not
-    if(screen->commits)
+    if(screen->commits && tic_git_has_cart(repo(screen)))
         take(screen, NULL);
 
     gitscreen_pull(screen);
@@ -450,10 +487,10 @@ void gitscreen_push(GitScreen* screen)
 
     if(!screen->commits)
         say(screen, tic_color_orange, "commit first: a PUSH sends commits");
-    else if(!screen->ahead)
+    else if(!screen->ahead && screen->there)
         say(screen, tic_color_light_grey, "every commit is there already");
-    else if(gitlink_start(screen->deps.link, GITLINK_PUSH))
-        say(screen, tic_color_light_grey, "");
+    else
+        startJob(screen, GITLINK_PUSH, NULL);
 }
 
 static void openVersion(void* data, bool yes)
@@ -525,6 +562,26 @@ void gitscreen_finish(GitScreen* screen)
     screen->stale = true;
 }
 
+// Two sides that did not join: over what changed on both, or over an error.
+static void apart(GitScreen* screen, const tic_git_result* result)
+{
+    if(!result->conflicts)
+    {
+        say(screen, tic_color_red, result->error);
+        return;
+    }
+
+    s32 count = 0;
+    tic_git_clashes(repo(screen), &count);
+
+    char text[96];
+    snprintf(text, sizeof text, count == 1 ? "one place changed on both sides" : "%d places changed on both sides", count);
+    say(screen, tic_color_orange, text);
+
+    screen->tab = GIT_CONFLICTS;
+    screen->selected[GIT_CONFLICTS] = screen->scroll[GIT_CONFLICTS] = 0;
+}
+
 // A pull that arrived, joined to the cart as it is now.
 static void join(GitScreen* screen)
 {
@@ -540,40 +597,27 @@ static void join(GitScreen* screen)
     }
 
     tic_git_result result;
-    const bool old = screen->old, cloned = screen->cloning;
+    const bool old = screen->old || blank(screen), cloned = screen->cloning;
     static const char Here[] = "it is here, SAVE in the console makes its .tic";
 
     screen->cloning = false;
 
     if(tic_git_join(repo(screen), gitlink_name(screen->deps.link), gitlink_email(screen->deps.link), &result))
     {
-        if(result.unchanged && !old)
-        {
-            if(cloned && screen->commits)
-                say(screen, tic_color_light_green, Here);
-            else
-                say(screen, tic_color_light_grey, screen->commits ? "nothing new there" : "empty yet: COMMIT and PUSH fill it");
-        }
+        // none there, or only what a site puts in a new repository: a README, a
+        // license. The cart that is here stays
+        if(!tic_git_has_cart(repo(screen)))
+            say(screen, tic_color_light_grey, "empty yet: COMMIT and PUSH fill it");
+        else if(result.unchanged && !old)
+            say(screen, cloned ? tic_color_light_green : tic_color_light_grey, cloned ? Here : "nothing new there");
         else if(take(screen, NULL))
         {
             say(screen, tic_color_light_green, cloned ? Here : "the cart is up to date");
             save(screen);
         }
     }
-    else if(result.conflicts)
-    {
-        s32 count = 0;
-        tic_git_clashes(repo(screen), &count);
-
-        char text[96];
-        snprintf(text, sizeof text, count == 1 ? "one place changed on both sides" : "%d places changed on both sides", count);
-        say(screen, tic_color_orange, text);
-
-        screen->tab = GIT_CONFLICTS;
-        screen->selected[GIT_CONFLICTS] = screen->scroll[GIT_CONFLICTS] = 0;
-    }
     else
-        say(screen, tic_color_red, result.error);
+        apart(screen, &result);
 
     screen->stale = true;
 }
@@ -598,14 +642,17 @@ static void poll(GitScreen* screen)
     {
         if(job == GITLINK_PULL)
             join(screen);
-        else
+        else if(job == GITLINK_PUSH)
             say(screen, tic_color_light_green, "sent");
+        else
+            sayBranch(screen, tic_color_light_green, "%s is gone from the server", screen->target);
     }
     else if(result.auth)
     {
         const bool had = gitlink_has_token(screen->deps.link);
 
-        openPanel(screen, GIT_TOKEN, job == GITLINK_PULL ? GIT_DO_PULL : GIT_DO_PUSH);
+        openPanel(screen, GIT_TOKEN, job == GITLINK_PULL ? GIT_DO_PULL : job == GITLINK_PUSH ? GIT_DO_PUSH
+                                                                                             : GIT_DO_DELETE);
         say(screen, tic_color_orange,
             result.denied ? "this token may not do that there"
             : had         ? "the server did not take the token"
@@ -616,6 +663,228 @@ static void poll(GitScreen* screen)
         screen->cloning = false;
         say(screen, result.behind ? tic_color_orange : tic_color_red,
             result.behind ? "PULL first: there are new commits there" : result.error);
+    }
+}
+
+// --- The branches' actions --------------------------------------------------------
+
+// What the next steps are about. The name may be one of the list's, which is
+// read again.
+static bool aim(GitScreen* screen, const char* branch)
+{
+    char name[TIC_GIT_BRANCH];
+    snprintf(name, sizeof name, "%s", branch);
+
+    if(!ready(screen))
+        return false;
+
+    memcpy(screen->target, name, sizeof name);
+    return true;
+}
+
+static const tic_git_branch* targetOf(const GitScreen* screen)
+{
+    for(s32 i = 0; i < screen->branches; i++)
+        if(strcmp(screen->branch[i].name, screen->target) == 0)
+            return &screen->branch[i];
+
+    return NULL;
+}
+
+// A row of the question, with a text or a number in it.
+static void ask(GitScreen* screen, s32 row, const char* text)
+{
+    snprintf(screen->question[row], sizeof screen->question[row], "%s", text);
+    screen->rows[row] = screen->question[row];
+}
+
+void gitscreen_show_branches(GitScreen* screen)
+{
+    screen->tab = GIT_BRANCHES;
+}
+
+bool gitscreen_create(GitScreen* screen, const char* branch)
+{
+    // a name has no spaces: what is typed with them gets lines
+    char name[TIC_GIT_BRANCH];
+    snprintf(name, sizeof name, "%s", branch);
+
+    for(char* c = name; *c; c++)
+        if(*c == ' ')
+            *c = '-';
+
+    if(!aim(screen, name))
+        return false;
+
+    tic_git_result result;
+
+    if(!tic_git_create(repo(screen), name, screen->old ? screen->version.id : NULL, &result))
+    {
+        say(screen, tic_color_red, result.error);
+        return false;
+    }
+
+    look(screen);
+    screen->tab = GIT_BRANCHES;
+
+    const tic_git_branch* made = targetOf(screen);
+
+    if(made)
+        screen->selected[GIT_BRANCHES] = (s32)(made - screen->branch);
+
+    sayBranch(screen, tic_color_light_green, "on %s now, PUSH sends it", name);
+    return true;
+}
+
+static void switchTo(void* data, bool yes)
+{
+    GitScreen* screen = data;
+
+    if(!yes || !ready(screen))
+        return;
+
+    char before[TIC_GIT_BRANCH];
+    memcpy(before, screen->current, sizeof before);
+
+    tic_git_result result;
+
+    if(!tic_git_switch(repo(screen), screen->target, &result))
+        say(screen, tic_color_red, result.error);
+    else if(!tic_git_has_cart(repo(screen)))
+        sayBranch(screen, tic_color_light_grey, "on %s now, which has no cart yet", screen->target);
+    else if(take(screen, NULL))
+    {
+        sayBranch(screen, tic_color_light_green, "on %s now", screen->target);
+        save(screen);
+    }
+    else
+        // its cart can't be read: back to where this one is
+        tic_git_switch(repo(screen), before, &result);
+
+    screen->stale = true;
+}
+
+void gitscreen_switch(GitScreen* screen, const char* branch)
+{
+    if(!aim(screen, branch))
+        return;
+
+    if(strcmp(screen->target, screen->current) == 0)
+        sayBranch(screen, tic_color_light_grey, "%s is the one in use", screen->target);
+    else if((targetOf(screen) || screen->branches == GIT_LIST) && unsaved(screen) && screen->deps.confirm)
+    {
+        char text[64], name[24];
+        snprintf(text, sizeof text, "SWITCH TO %s?", fit(name, sizeof name, screen->target, 20));
+        ask(screen, 0, text);
+        ask(screen, 1, "");
+        ask(screen, 2, "THE CART HAS CHANGES IN NO");
+        ask(screen, 3, "COMMIT, AND THEY WILL BE LOST");
+        screen->deps.confirm(screen->deps.host, screen->rows, 4, switchTo, screen);
+    }
+    else
+        switchTo(screen, true);
+}
+
+void gitscreen_merge(GitScreen* screen, const char* branch)
+{
+    if(!aim(screen, branch))
+        return;
+
+    if(strcmp(screen->target, screen->current) == 0)
+    {
+        say(screen, tic_color_orange, "choose another branch: it joins the one in use");
+        return;
+    }
+
+    if(unsaved(screen))
+    {
+        say(screen, tic_color_orange, "commit first: a MERGE joins commits");
+        return;
+    }
+
+    if(!*gitlink_name(screen->deps.link))
+    {
+        openPanel(screen, GIT_AUTHOR, GIT_DO_MERGE);
+        return;
+    }
+
+    tic_git_result result;
+
+    if(!tic_git_merge(repo(screen), screen->target, gitlink_name(screen->deps.link), gitlink_email(screen->deps.link), &result))
+        apart(screen, &result);
+    else if(result.unchanged)
+        sayBranch(screen, tic_color_light_grey, "all of %s is here already", screen->target);
+    else if(take(screen, NULL))
+    {
+        sayBranch(screen, tic_color_light_green, "%s is here now, PUSH sends it", screen->target);
+        save(screen);
+    }
+
+    screen->stale = true;
+}
+
+static void deleteTarget(void* data, bool yes)
+{
+    GitScreen* screen = data;
+    const tic_git_branch* branch = yes && ready(screen) ? targetOf(screen) : NULL;
+
+    if(!branch)
+        return;
+
+    if(!branch->here)
+    {
+        startJob(screen, GITLINK_DELETE, screen->target);
+        return;
+    }
+
+    tic_git_result result;
+
+    if(tic_git_delete(repo(screen), screen->target, &result))
+        sayBranch(screen, tic_color_light_green, branch->there ? "%s is only on the server now" : "%s is gone", screen->target);
+    else
+        say(screen, tic_color_red, result.error);
+
+    screen->stale = true;
+}
+
+void gitscreen_delete(GitScreen* screen, const char* branch)
+{
+    if(!aim(screen, branch))
+        return;
+
+    const tic_git_branch* target = targetOf(screen);
+
+    if(!target)
+        sayBranch(screen, tic_color_red, "there is no branch %s", screen->target);
+    else if(target->current)
+        say(screen, tic_color_orange, "SWITCH to another one first: this is in use");
+    else if(!target->here && target->first)
+        say(screen, tic_color_orange, "the server opens with this one: it stays there");
+    else if(screen->deps.confirm)
+    {
+        const s32 lost = tic_git_lost(repo(screen), screen->target, !target->here);
+        char text[64], name[24], host[16];
+        s32 count = 0;
+
+        if(target->here)
+            snprintf(text, sizeof text, "DELETE %s?", fit(name, sizeof name, screen->target, 20));
+        else
+            snprintf(text, sizeof text, "DELETE %s FROM %s?", fit(name, sizeof name, screen->target, 12),
+                     fit(host, sizeof host, gitlink_host(screen->deps.link), 13));
+
+        ask(screen, count++, text);
+        ask(screen, count++, "");
+
+        if(lost)
+        {
+            snprintf(text, sizeof text, lost == 1 ? "%d COMMIT IS IN NO OTHER" : "%d COMMITS ARE IN NO OTHER", lost);
+            ask(screen, count++, text);
+            ask(screen, count++, "BRANCH, AND WILL BE LOST");
+        }
+        else
+            ask(screen, count++, target->here && target->there ? "THE SERVER KEEPS ITS OWN" : "ANOTHER BRANCH HAS ALL OF IT");
+
+        screen->deps.confirm(screen->deps.host, screen->rows, count, deleteTarget, screen);
     }
 }
 
@@ -694,6 +963,7 @@ static GitField* caretField(GitScreen* screen)
         case GIT_LINK: return &screen->url;
         case GIT_AUTHOR: return screen->focus ? &screen->email : &screen->name;
         case GIT_TOKEN: return &screen->token;
+        case GIT_BRANCH: return &screen->label;
         default: return screen->tab == GIT_CHANGES ? &screen->message : NULL;
     }
 }
@@ -799,6 +1069,13 @@ static s32 tiny(GitScreen* screen, const char* text, s32 x, s32 y, u8 color)
 static s32 tinyWidth(const char* text)
 {
     return (s32)strlen(text) * TIC_ALTFONT_WIDTH;
+}
+
+static void upper(char* text)
+{
+    for(char* c = text; *c; c++)
+        if(*c >= 'a' && *c <= 'z')
+            *c -= 'a' - 'A';
 }
 
 // A button, drawn and asked in one place; true when it was pressed.
@@ -1135,6 +1412,118 @@ static void historyTick(GitScreen* screen, const Layout* l)
         gitscreen_open_version(screen);
 }
 
+static void drawBranch(GitScreen* screen, const tic_git_branch* branch, s32 y)
+{
+    tic_mem* tic = screen->tic;
+    char text[TIC_GIT_BRANCH];
+
+    if(branch->current)
+        tic_api_print(tic, "*", MARGIN, y + 2, tic_color_yellow, true, 1, false);
+
+    // from the right: how old it is, what a merge of it brings, and the one
+    // place it is in when it is not in both
+    s32 x = TIC80_WIDTH - MARGIN;
+
+    if(branch->time)
+    {
+        ago(screen->deps.now ? screen->deps.now(screen->deps.host) - branch->time : 0, text, sizeof text);
+        tiny(screen, text, x - tinyWidth(text), y + 2, tic_color_grey);
+    }
+
+    x -= 7 * TIC_ALTFONT_WIDTH;
+
+    if(!branch->current)
+    {
+        snprintf(text, sizeof text, "+%d", branch->news);
+        tiny(screen, text, x - tinyWidth(text), y + 2, branch->news ? tic_color_light_green : tic_color_grey);
+    }
+
+    x -= 5 * TIC_ALTFONT_WIDTH;
+
+    if(!branch->there)
+        snprintf(text, sizeof text, "NOT SENT");
+    else if(!branch->here)
+    {
+        fit(text, sizeof text, gitlink_host(screen->deps.link), 14);
+        upper(text);
+    }
+    else
+        snprintf(text, sizeof text, "%s", branch->first ? "DEFAULT" : "");
+
+    x -= tinyWidth(text);
+    tiny(screen, text, x, y + 2, !branch->there ? tic_color_orange : branch->here ? tic_color_grey
+                                                                                  : tic_color_light_blue);
+
+    const s32 name = MARGIN + 10;
+    fit(text, sizeof text, branch->name, (x - name - 4) / TIC_FONT_WIDTH);
+    tic_api_print(tic, text, name, y + 2, branch->current ? tic_color_yellow : tic_color_white, true, 1, false);
+}
+
+static void branchesTick(GitScreen* screen, const Layout* l)
+{
+    static const char* const Hint[] =
+        {
+            "A BRANCH IS ANOTHER LINE OF VERSIONS OF THE CART: TRY",
+            "SOMETHING IN A NEW ONE, AND MERGE IT IF IT WORKS. A PULL",
+            "BRINGS THE BRANCHES THE OTHER DEVICES SENT.",
+        };
+
+    tic_mem* tic = screen->tic;
+    const s32 buttons = l->footer - 15;
+    const s32 label = buttons - 8;
+    const s32 rows = (label - l->top - 1) / ROW;
+
+    listTick(screen, l->top, screen->branches, rows);
+
+    for(s32 i = 0; i < rows && i + screen->scroll[GIT_BRANCHES] < screen->branches; i++)
+    {
+        const s32 index = i + screen->scroll[GIT_BRANCHES];
+        const s32 y = l->top + i * ROW;
+
+        if(index == screen->selected[GIT_BRANCHES])
+            tic_api_rect(tic, 0, y, TIC80_WIDTH, ROW, tic_color_dark_grey);
+
+        drawBranch(screen, &screen->branch[index], y);
+    }
+
+    drawScroll(screen, l->top, screen->branches, rows);
+
+    if(screen->branches == 1)
+        for(s32 i = 0; i < COUNT_OF(Hint); i++)
+            tiny(screen, Hint[i], MARGIN, l->top + 14 + i * 8, tic_color_grey);
+
+    const bool free = !busy(screen) && screen->branches;
+    const tic_git_branch* branch = &screen->branch[screen->selected[GIT_BRANCHES]];
+    const bool other = free && !branch->current;
+    char text[64], name[24];
+
+    // what the buttons do with the one selected
+    fit(name, sizeof name, screen->current, 20);
+
+    if(!other)
+        snprintf(text, sizeof text, "COMMIT, PULL AND PUSH ARE FOR THE ONE IN USE");
+    else if(branch->news)
+        snprintf(text, sizeof text, branch->news == 1 ? "MERGE BRINGS %d COMMIT TO %s" : "MERGE BRINGS %d COMMITS TO %s", branch->news, name);
+    else
+        snprintf(text, sizeof text, "ALL OF IT IS IN %s ALREADY", name);
+
+    tiny(screen, text, MARGIN, label, tic_color_grey);
+
+    if(button(screen, "SWITCH", MARGIN, buttons, 52, tic_color_blue, other) ||
+       (other && keys(screen) && keyboard_pressed_once(tic, tic_key_return)))
+        gitscreen_switch(screen, branch->name);
+
+    if(button(screen, "MERGE", 60, buttons, 46, tic_color_green, other))
+        gitscreen_merge(screen, branch->name);
+
+    if(button(screen, "NEW", 110, buttons, 34, tic_color_orange, free))
+        openPanel(screen, GIT_BRANCH, GIT_DO_NOTHING);
+
+    if(button(screen, "DELETE", 148, buttons, 52, tic_color_red, other) ||
+       (other && keys(screen) && keyboard_pressed_once(tic, tic_key_delete)))
+        gitscreen_delete(screen, branch->name);
+}
+
 // One side of a clash, in the space the tab has for it.
 static void drawSide(GitScreen* screen, const tic_git_clash* clash, bool mine, tic_rect rect)
 {
@@ -1234,7 +1623,8 @@ static void conflictsTick(GitScreen* screen, const Layout* l)
     if(!count)
     {
         tic_api_print(tic, "Nothing to choose.", MARGIN, l->top + 3, tic_color_grey, false, 1, false);
-        tiny(screen, "WHAT A PULL CAN'T JOIN SHOWS HERE, TO KEEP ONE SIDE.", MARGIN, l->top + 14, tic_color_grey);
+        tiny(screen, "WHAT A PULL OR A MERGE CAN'T JOIN SHOWS HERE, TO KEEP", MARGIN, l->top + 14, tic_color_grey);
+        tiny(screen, "ONE SIDE.", MARGIN, l->top + 22, tic_color_grey);
         return;
     }
 
@@ -1349,12 +1739,15 @@ static void resume(GitScreen* screen)
     const GitAction after = screen->after;
     closePanel(screen);
     say(screen, tic_color_light_grey, "");
+    memcpy(screen->target, screen->held, sizeof screen->target);
 
     switch(after)
     {
         case GIT_DO_COMMIT: gitscreen_commit(screen); break;
         case GIT_DO_PULL: gitscreen_pull(screen); break;
         case GIT_DO_PUSH: gitscreen_push(screen); break;
+        case GIT_DO_MERGE: gitscreen_merge(screen, screen->target); break;
+        case GIT_DO_DELETE: deleteTarget(screen, true); break;
         default: break;
     }
 }
@@ -1406,6 +1799,11 @@ static void acceptPanel(GitScreen* screen)
             }
             else
                 say(screen, tic_color_red, "that is not a token");
+            break;
+
+        case GIT_BRANCH:
+            if(gitscreen_create(screen, screen->label.text))
+                closePanel(screen);
             break;
 
         default: break;
@@ -1468,16 +1866,30 @@ static void panelTick(GitScreen* screen, const Layout* l)
         case GIT_TOKEN:
             snprintf(text, sizeof text, "SIGN IN TO %.24s", gitlink_host(screen->deps.link));
 
-            for(char* c = text; *c; c++)
-                if(*c >= 'a' && *c <= 'z')
-                    *c -= 'a' - 'A';
-
+            upper(text);
             center(screen, text, y, tic_color_white, false);
             center(screen, "PASTE A TOKEN THAT CAN WRITE TO THE REPOSITORY.", y + 12, tic_color_light_grey, true);
             center(screen, "IT STAYS ON THIS DEVICE, FOR THIS SERVER ONLY.", y + 19, tic_color_light_grey, true);
             fields[0] = &screen->token;
             labels[0] = gitlink_has_token(screen->deps.link) ? "NEW TOKEN (EMPTY FORGETS THE ONE KEPT)" : "TOKEN";
             page = screen->deps.openPage ? tokenPage(gitlink_host(screen->deps.link)) : NULL;
+            y += 32;
+            break;
+
+        case GIT_BRANCH:
+            if(screen->old)
+                snprintf(text, sizeof text, "IT STARTS FROM THE VERSION THAT IS OPEN, %.7s,", screen->version.id);
+            else
+            {
+                char name[24];
+                snprintf(text, sizeof text, "IT STARTS FROM THE LAST COMMIT OF %s,", fit(name, sizeof name, screen->current, 14));
+            }
+
+            center(screen, "A NEW BRANCH", y, tic_color_white, false);
+            center(screen, text, y + 12, tic_color_light_grey, true);
+            center(screen, "AND THE CART GOES ON TO IT AS IT IS NOW.", y + 19, tic_color_light_grey, true);
+            fields[0] = &screen->label;
+            labels[0] = "NAME";
             y += 32;
             break;
 
@@ -1568,6 +1980,14 @@ static void drawArrow(tic_mem* tic, s32 x, s32 y, bool up, u8 color)
         tic_api_rect(tic, x + 2 - i, up ? y + i : y + 2 - i, 1 + i * 2, 1, color);
 }
 
+static void setTab(GitScreen* screen, GitTab tab)
+{
+    screen->tab = tab;
+
+    if(!busy(screen))
+        say(screen, tic_color_light_grey, "");
+}
+
 static void barTick(GitScreen* screen, const Layout* l)
 {
     tic_mem* tic = screen->tic;
@@ -1581,36 +2001,38 @@ static void barTick(GitScreen* screen, const Layout* l)
         return;
     }
 
-    const s32 x = MARGIN + tic_api_print(tic, "main", MARGIN, l->bar + 2, tic_color_white, false, 1, false) + 6;
-    char text[64];
-
-    if(strncmp(url, "https://", 8) == 0)
-        url += 8;
-
-    snprintf(text, sizeof text, (s32)strlen(url) > 42 ? "%.41s~" : "%.42s", url);
-    tiny(screen, text, x, l->bar + 3, tic_color_light_grey);
-
-    // the commits to send, and the ones to take
+    // the commits to send, and the ones to take; a branch that is not there
+    // yet is to be sent even with none
     const s32 counts[] = {screen->behind, screen->ahead};
+    const bool some[] = {screen->behind, screen->ahead || (screen->commits && !screen->there)};
     s32 right = TIC80_WIDTH - MARGIN;
+    char text[64];
 
     for(s32 i = 0; i < 2; i++)
     {
         snprintf(text, sizeof text, "%d", counts[i]);
         right -= tinyWidth(text);
-        tiny(screen, text, right, l->bar + 3, counts[i] ? tic_color_white : tic_color_grey);
+        tiny(screen, text, right, l->bar + 3, some[i] ? tic_color_white : tic_color_grey);
         right -= 6;
-        drawArrow(tic, right, l->bar + 4, i, counts[i] ? (i ? tic_color_light_green : tic_color_orange) : tic_color_grey);
+        drawArrow(tic, right, l->bar + 4, i, some[i] ? (i ? tic_color_light_green : tic_color_orange) : tic_color_grey);
         right -= 6;
     }
-}
 
-static void setTab(GitScreen* screen, GitTab tab)
-{
-    screen->tab = tab;
+    // the branch, which opens the list of them, and the address in what is left
+    fit(text, sizeof text, screen->current, 16);
+    const s32 x = MARGIN + tic_api_print(tic, text, 0, -TIC_FONT_HEIGHT * 2, tic_color_black, false, 1, false) + 6;
+    const tic_rect name = {0, l->bar, x - 2, 10};
+    const bool open = screen->panel == GIT_NO_PANEL;
 
-    if(!busy(screen))
-        say(screen, tic_color_light_grey, "");
+    tic_api_print(tic, text, MARGIN, l->bar + 2, open && over(screen, name) ? tic_color_yellow : tic_color_white, false, 1, false);
+
+    if(open && clicked(screen, name))
+        setTab(screen, GIT_BRANCHES);
+
+    if(strncmp(url, "https://", 8) == 0)
+        url += 8;
+
+    tiny(screen, fit(text, sizeof text, url, (right - x) / TIC_ALTFONT_WIDTH), x, l->bar + 3, tic_color_light_grey);
 }
 
 static void tabsTick(GitScreen* screen, const Layout* l)
@@ -1661,7 +2083,9 @@ static void drawFooter(GitScreen* screen, const Layout* l)
     if(busy(screen))
     {
         static const char* const Dots[] = {"", ".", "..", "..."};
-        snprintf(text, sizeof text, "%s %s%s", gitlink_running(screen->deps.link) == GITLINK_PULL ? "pulling from" : "pushing to",
+        const gitlink_job job = gitlink_running(screen->deps.link);
+        snprintf(text, sizeof text, "%s %s%s", job == GITLINK_PULL ? "pulling from" : job == GITLINK_PUSH ? "pushing to"
+                                                                                                          : "deleting on",
                  gitlink_host(screen->deps.link), Dots[screen->ticks / 15 % 4]);
         color = tic_color_light_grey;
     }
@@ -1710,6 +2134,7 @@ void gitscreen_tick(GitScreen* screen)
         {
             case GIT_CHANGES: changesTick(screen, &l); break;
             case GIT_HISTORY: historyTick(screen, &l); break;
+            case GIT_BRANCHES: branchesTick(screen, &l); break;
             default: conflictsTick(screen, &l); break;
         }
 
@@ -1746,6 +2171,7 @@ void initGitScreen(GitScreen* screen, const GitDeps* deps)
         .name = {.max = GITLINK_NAME},
         .email = {.max = GITLINK_NAME},
         .token = {.max = GITLINK_TOKEN, .hidden = true},
+        .label = {.max = 64},
     };
 }
 

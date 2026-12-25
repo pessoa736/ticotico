@@ -2091,6 +2091,23 @@ static void onSurfCommand(Console* console)
 #endif
 
 #if defined(TIC_BUILD_WITH_GIT)
+// What the git command does, and how many words follow each.
+static const struct
+{
+    const char* name;
+    s32 least;
+    s32 most;
+} GitVerbs[] =
+    {
+        {"branch", 0, INT32_MAX},
+        {"clone", 1, 1},
+        {"commit", 1, INT32_MAX},
+        {"merge", 1, 1},
+        {"pull", 0, 0},
+        {"push", 0, 0},
+        {"switch", 1, 1},
+};
+
 static void onGitCommandConfirmed(Console* console, const void* data)
 {
     askStart(console, CONSOLE_ASK_GIT, onMoved);
@@ -2101,15 +2118,20 @@ static void onGitCommand(Console* console)
 {
     // what follows the command, as it was typed: a message has spaces, and an
     // address may have a "="
-    const char* text = console->desc->src + strcspn(console->desc->src, " ");
+    char* text = console->desc->src + strcspn(console->desc->src, " ");
     text += strspn(text, " ");
 
-    const char* verb = console->desc->count ? console->desc->params->key : "";
-    const bool clone = strcmp(verb, "clone") == 0, commit = strcmp(verb, "commit") == 0;
-    const s32 count = console->desc->count;
+    // TAB leaves one after the word it completes
+    for(size_t size = strlen(text); size && text[size - 1] == ' ';)
+        text[--size] = '\0';
 
-    const bool ok = count == 0 || (count == 1 && (strcmp(verb, "pull") == 0 || strcmp(verb, "push") == 0)) ||
-                    (clone && count == 2) || (commit && count > 1);
+    const char* verb = console->desc->count ? console->desc->params->key : "";
+    const s32 words = console->desc->count - 1;
+    bool ok = !*verb;
+
+    for(s32 i = 0; i < COUNT_OF(GitVerbs); i++)
+        if(strcmp(verb, GitVerbs[i].name) == 0)
+            ok = words >= GitVerbs[i].least && words <= GitVerbs[i].most;
 
     if(!ok)
     {
@@ -2122,7 +2144,7 @@ static void onGitCommand(Console* console)
         printError(console, "\ngit needs the editor's screen");
         commandDone(console);
     }
-    else if(clone && console->view->cartChanged)
+    else if(strcmp(verb, "clone") == 0 && console->view->cartChanged)
         confirmCommand(console, LoadWarningRows, COUNT_OF(LoadWarningRows), onGitCommandConfirmed, text);
     else
         onGitCommandConfirmed(console, text);
@@ -2130,10 +2152,9 @@ static void onGitCommand(Console* console)
 
 static void tabCompleteGit(TabCompleteData* data)
 {
-    addTabCompleteOption(data, "clone");
-    addTabCompleteOption(data, "commit");
-    addTabCompleteOption(data, "pull");
-    addTabCompleteOption(data, "push");
+    for(s32 i = 0; i < COUNT_OF(GitVerbs); i++)
+        addTabCompleteOption(data, GitVerbs[i].name);
+
     finishTabComplete(data);
 }
 #endif
@@ -3915,8 +3936,11 @@ static const char HelpUsage[] = "help [<text>"
     macro("git",                                                                        \
         NULL,                                                                           \
         "Open the git screen (ALT+7) and do it there. clone brings the cart of a "      \
-        "repository, commit keeps a version, pull and push bring and send them.",       \
-        "git [clone <https address>, commit <message>, pull, push]",                    \
+        "repository, commit keeps a version, pull and push bring and send them. "       \
+        "branch starts another line of versions, switch goes to one, and merge "        \
+        "joins one to the line in use.",                                                \
+        "git [clone <https address>, commit <message>, pull, push, branch <name>, "     \
+        "switch <name>, merge <name>]",                                                 \
         onGitCommand,                                                                   \
         tabCompleteGit,                                                                 \
         NULL)
@@ -5222,13 +5246,22 @@ static void onHelp_files(Console* console)
               "a name; CTRL+S saves it without a commit. The module of a C\n"
               "cart stays out: a PC compiles it again.\n"
               "\n"
+              "BRANCHES has the lines of versions of the cart. NEW starts one\n"
+              "where you are, to try something in it. SWITCH goes to another,\n"
+              "and its cart comes in place of this one. MERGE joins its commits\n"
+              "to the branch in use, as a PULL does. DELETE takes one out of\n"
+              "this device, and out of the server the second time. COMMIT, PULL\n"
+              "and PUSH are for the branch in use, which is the one the site\n"
+              "opens the repository with until you choose another.\n"
+              "\n"
               "To send, and for a private repository, the server asks for a\n"
               "token: make one on its site, with write access to the contents\n"
               "of that repository only, and paste it. The name, the email and\n"
               "the tokens are in .local/git.txt in the TIC-80 folder, as plain\n"
               "text; they never go in the cart. TOKEN with the field empty\n"
-              "forgets one. \"git clone\", \"git commit\", \"git pull\" and\n"
-              "\"git push\" do it from the console.");
+              "forgets one. \"git clone\", \"git commit\", \"git pull\", \"git push\",\n"
+              "\"git branch\", \"git switch\" and \"git merge\" do it from the\n"
+              "console.");
 }
 
 static void onHelp_vpu(Console* console)
