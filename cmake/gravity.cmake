@@ -37,13 +37,15 @@ if(BUILD_WITH_GRAVITY)
         endif()
     endforeach()
 
-    # need to force git safe directory for nintendo builds
+    # need to force git safe directory for nintendo builds: they run in a
+    # container, on a checkout that another user owns, in a folder that takes
+    # the name of the repository
     if(NINTENDO_SWITCH OR NINTENDO_3DS)
         execute_process(
                 COMMAND ${GIT_EXECUTABLE} config
                 --global
                 --add
-                safe.directory "/__w/TIC-80/TIC-80"
+                safe.directory "${CMAKE_SOURCE_DIR}"
                 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
                 COMMAND_ERROR_IS_FATAL ANY
         )
