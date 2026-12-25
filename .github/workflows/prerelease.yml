@@ -83,6 +83,8 @@ jobs:
           # the ones without PRO
           while read -r artifact name; do
             [ -d "dl/$artifact" ] || gh run download "${{ steps.run.outputs.id }}" -R "$GITHUB_REPOSITORY" -n "$artifact" -D "dl/$artifact"
+            # an artifact forgets that the player may run, and Linux and macOS ask
+            [ ! -f "dl/$artifact/tic80" ] || chmod +x "dl/$artifact/tic80"
             case "$artifact" in
               tic80-android) cp dl/$artifact/tic80.apk "players/$name.apk" ;;
               *) (cd "dl/$artifact" && zip -qr "../../players/$name.zip" .) ;;
