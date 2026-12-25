@@ -1460,7 +1460,12 @@ jobs:
           cd baremetalpi
           make -j$(nproc)
           cd ../../vendor/circle-stdlib/libs/circle/boot/
-          make -j$(nproc)
+          # it downloads the Pi's firmware, and the server refuses a file now and then
+          for wait in 15 60 120 0; do
+            make -j$(nproc) && break
+            [ $wait = 0 ] && exit 1
+            sleep $wait
+          done
 
       - name: Pack
         run: |
@@ -1519,7 +1524,12 @@ jobs:
           cd baremetalpi
           make -j$(nproc)
           cd ../../vendor/circle-stdlib/libs/circle/boot/
-          make -j$(nproc)
+          # it downloads the Pi's firmware, and the server refuses a file now and then
+          for wait in 15 60 120 0; do
+            make -j$(nproc) && break
+            [ $wait = 0 ] && exit 1
+            sleep $wait
+          done
 
       - name: Pack
         run: |
@@ -1579,7 +1589,12 @@ jobs:
           cd baremetalpi
           make -j$(nproc)
           cd ../../vendor/circle-stdlib/libs/circle/boot/
-          make -j$(nproc)
+          # it downloads the Pi's firmware, and the server refuses a file now and then
+          for wait in 15 60 120 0; do
+            make -j$(nproc) && break
+            [ $wait = 0 ] && exit 1
+            sleep $wait
+          done
 
       - name: Pack
         run: |
@@ -1639,7 +1654,12 @@ jobs:
           cd baremetalpi
           make -j$(nproc)
           cd ../../vendor/circle-stdlib/libs/circle/boot/
-          make -j$(nproc)
+          # it downloads the Pi's firmware, and the server refuses a file now and then
+          for wait in 15 60 120 0; do
+            make -j$(nproc) && break
+            [ $wait = 0 ] && exit 1
+            sleep $wait
+          done
 
       - name: Pack
         run: |
