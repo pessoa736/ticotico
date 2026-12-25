@@ -1067,15 +1067,20 @@ static void mergeRows(Merge* merge, Merged* file, const char* base, s32 baseSize
         if(!my && !their)
             continue;
 
+        // a side without the row has it empty
+        was = was ? was : "";
+        my = my ? my : "";
+        their = their ? their : "";
+
         // the row's index, then its data, then a blank line, as cartree.h
         // writes them
         char head[16];
         snprintf(head, sizeof head, "%03d:", row);
         addSegment(merge, file, copyBytes(head, 4), 4, -1);
 
-        const bool same = m == t && (m == 0 || memcmp(my, their, m) == 0);
-        const bool mineKept = m == b && (m == 0 || memcmp(my, was, m) == 0);
-        const bool theirsKept = t == b && (t == 0 || memcmp(their, was, t) == 0);
+        const bool same = m == t && memcmp(my, their, m) == 0;
+        const bool mineKept = m == b && memcmp(my, was, m) == 0;
+        const bool theirsKept = t == b && memcmp(their, was, t) == 0;
 
         if(same || theirsKept)
             addSegment(merge, file, copyBytes(my, m), m, -1);
@@ -1116,7 +1121,7 @@ static void mergeRows(Merge* merge, Merged* file, const char* base, s32 baseSize
             free(right);
         }
         else
-            addClash(merge, file, row, 0, 0, my ? my : "", m, their ? their : "", t);
+            addClash(merge, file, row, 0, 0, my, m, their, t);
 
         addSegment(merge, file, copyBytes("\n\n", 2), 2, -1);
     }

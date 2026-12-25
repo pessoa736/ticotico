@@ -3276,7 +3276,7 @@ static void setSingleFile(Code* code, bool on)
     if(on)
     {
         // the text model reads and writes a whole code chunk
-        if(!code->file.buf && !(code->file.buf = calloc(1, sizeof(tic_code))))
+        if(!code->file.buf && !(code->file.buf = calloc(1, TIC_CODE_SIZE)))
             return;
 
         const s32 offset = (s32)(code->text.cursor.position - code->text.src);

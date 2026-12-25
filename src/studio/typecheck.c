@@ -84,7 +84,7 @@ static char* typeckLoadCompiler(const char* path, size_t* size)
 
     fseek(file, 0, SEEK_END);
     const long length = ftell(file);
-    rewind(file);
+    fseek(file, 0, SEEK_SET);
 
     char* text = length > 0 ? malloc((size_t)length + 1) : NULL;
 
