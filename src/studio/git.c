@@ -1069,7 +1069,7 @@ static void mergeRows(Merge* merge, Merged* file, const char* base, s32 baseSize
 
         // the row's index, then its data, then a blank line, as cartree.h
         // writes them
-        char head[8];
+        char head[16];
         snprintf(head, sizeof head, "%03d:", row);
         addSegment(merge, file, copyBytes(head, 4), 4, -1);
 

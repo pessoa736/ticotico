@@ -87,6 +87,15 @@ void tic_sys_open_path(const char* path)
 }
 
 // The filesystem's site, which nothing here asks for.
+void tic_net_get(tic_net* net, const char* url, net_get_callback callback, void* calldata)
+{
+    (void)net;
+    (void)url;
+    (void)callback;
+    (void)calldata;
+    assert(false);
+}
+
 void tic_net_request(tic_net* net, net_method method, const char* url, const net_header* headers, s32 headersCount, const void* body, s32 bodySize, net_request_callback callback, void* calldata)
 {
     (void)net;
@@ -674,6 +683,7 @@ int main(void)
     testClipboard();
 
     gitlink_close(Link);
+    free(fs);
     tic_core_close(Tic);
     puts("git screen tests passed");
     return 0;
