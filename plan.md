@@ -286,21 +286,23 @@ Uma linha no cabeçalho liga o cart ao repo. Ela vai junto no `.tic`, e para o T
 
 ### A tela de git
 
-A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música (ALT+7). Ela está pronta desde 25 de dezembro. As quatro telas abaixo são do programa rodando, com um servidor de teste no lugar do GitHub, por isso o endereço `localhost`:
+A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música (ALT+7). Ela está pronta desde 25 de dezembro. As seis telas abaixo são do programa rodando, com um servidor de teste no lugar do GitHub, por isso o endereço `localhost`:
 
-![A tela de git: as abas CHANGES, HISTORY e CONFLICTS e o pedido do token](img/git-telas.png)
+![A tela de git: as abas CHANGES, HISTORY, BRANCHES e CONFLICTS, a criação de um branch e o pedido do token](img/git-telas.png)
 
 - **CHANGES:** o que mudou desde o último commit, separado por parte do cart. Um tile alterado aparece como o próprio desenho. Embaixo ficam a mensagem e os botões PULL, COMMIT e PUSH.
 - **HISTORY:** os commits, com autor e idade, e um botão para abrir uma versão antiga.
-- **CONFLICTS:** o que o PULL não conseguiu juntar sozinho. Um tile em conflito aparece lado a lado, o seu e o do outro, e você escolhe um com KEEP. Linhas de código, fileiras do mapa e sons também.
+- **BRANCHES:** cada branch é outra linha de versões do cart, para tentar algo sem mexer no que funciona. A lista mostra os deste aparelho e os do servidor, e quantos commits cada um traria. SWITCH troca o cart pelo do branch, MERGE junta o branch no que está em uso, NEW cria um e DELETE apaga, primeiro daqui e, na segunda vez, do servidor.
+- **CONFLICTS:** o que o PULL ou o MERGE não conseguiu juntar sozinho. Um tile em conflito aparece lado a lado, o seu e o do outro, e você escolhe um com KEEP. Linhas de código, fileiras do mapa e sons também.
 - **Login:** quando o servidor pergunta quem é, você cola um token dele.
 
-Os comandos `git clone`, `git commit`, `git pull` e `git push` continuam no console, como atalho.
+Os comandos `git clone`, `git commit`, `git pull`, `git push`, `git branch`, `git switch` e `git merge` ficam no console, como atalho.
 
-Três escolhas que apareceram ao fazer:
+Quatro escolhas que apareceram ao fazer:
 
 - **COMMIT e PULL também salvam o `.tic`.** Sem isso, o arquivo ficava na versão de antes, e a próxima edição dele desfazia, sem avisar, o que o PULL trouxe.
 - **O PULL pede um commit antes.** Ele junta duas versões guardadas, então nada que você ainda não guardou corre risco.
+- **O branch em uso é o que o site abre.** O GitHub chama o branch de um repo novo de `main`, mas outros servidores, e quem mudou essa opção, usam `master` ou outro nome. O servidor diz qual é em cada PULL e PUSH, e o Ticotico usa esse. No começo ele mandava sempre para a `main`, e num repo que abre na `master` o cart não aparecia na página.
 - **O módulo compilado de um cart em C não vai para o repo**, só a fonte: o PC compila de novo.
 
 Falta o login com código: no GitHub e no GitLab, a tela mostraria um código para digitar em outro aparelho, como o `login` do tic80.com já faz. Esta ainda é uma maquete:

@@ -78,7 +78,7 @@ Achadas no caminho e ainda sem branch lá. São de poucas linhas:
 
 ### 6. Projeto num repo git
 
-A tela de git está pronta, com PULL, COMMIT, PUSH, histórico e conflitos, e serve qualquer servidor `https`: GitHub, GitLab, Codeberg ou um próprio (veja o [CHANGELOG](CHANGELOG.md#projeto-num-repo-git) e as telas no [plano](plan.md#a-tela-de-git)). Por enquanto, quem entra cola um token.
+A tela de git está pronta, com PULL, COMMIT, PUSH, histórico, branches e conflitos, e serve qualquer servidor `https`: GitHub, GitLab, Codeberg ou um próprio (veja o [CHANGELOG](CHANGELOG.md#projeto-num-repo-git) e as telas no [plano](plan.md#a-tela-de-git)). Por enquanto, quem entra cola um token.
 
 O login com código, para não precisar criar um token:
 
@@ -87,7 +87,7 @@ O login com código, para não precisar criar um token:
 
 Conferir fora do computador de teste:
 
-- [ ] Um PC e um celular de verdade no mesmo repo do GitHub. Até aqui, foram dois "aparelhos" no mesmo PC e uma janela do tamanho de um celular, com um servidor `https` de teste
+- [ ] Um PC e um celular de verdade no mesmo repo do GitHub, trocando de branch e juntando. O PUSH com token para o GitHub já funcionou num uso real (25/12); o resto foi com dois "aparelhos" no mesmo PC e uma janela do tamanho de um celular, num servidor `https` de teste
 
 A pasta (opcional). **Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
 

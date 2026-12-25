@@ -76,12 +76,15 @@ O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no
 - Tela de git, a última aba do editor (ALT+7), nas builds para PC e Android:
   - **CHANGES:** o que mudou desde o último commit, por parte do cart, com os tiles desenhados; a mensagem e os botões PULL, COMMIT e PUSH
   - **HISTORY:** os commits, com autor e idade, e OPEN THIS VERSION para abrir uma versão antiga
-  - **CONFLICTS:** o que mudou dos dois lados (tile, fileira do mapa, som, linhas de código), lado a lado, para escolher com KEEP e fechar com FINISH MERGE
+  - **BRANCHES:** os branches deste aparelho e do servidor, com quantos commits cada um traria. SWITCH troca o cart pelo do branch escolhido, MERGE junta os commits dele no que está em uso, NEW cria um a partir do último commit (ou da versão antiga que está aberta) e DELETE apaga, primeiro daqui e, na segunda vez, do servidor
+  - **CONFLICTS:** o que mudou dos dois lados num PULL ou num MERGE (tile, fileira do mapa, som, linhas de código), lado a lado, para escolher com KEEP e fechar com FINISH MERGE
+- O branch em uso começa sendo o que o site abre, `main`, `master` ou outro: o servidor diz qual é em cada PULL e PUSH, e o daqui passa a ter esse nome. Até o `ticotico-2026.12.25-29afe3b` era sempre `main`, e num repo que abre na `master` o cart ficava num branch que a página não mostrava
+- SWITCH pergunta antes de trocar um cart com mudança sem commit, e DELETE diz quantos commits não estão em nenhum outro branch
 - PULL e PUSH rodam numa thread, então o editor não espera a rede. COMMIT, PULL e FINISH MERGE também salvam o `.tic`, quando ele tem nome, para o arquivo nunca ficar atrás do repo
 - O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
 - Login por token colado: só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
-- No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull` e `git push`
-- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado, um conflito com o PC resolvido no botão KEEP e histórico. Teste novo, `git-screen-test`
+- No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull`, `git push`, `git branch <nome>`, `git switch <nome>` e `git merge <nome>`
+- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado, um conflito com o PC resolvido no botão KEEP e histórico. Depois, com branches, nos programas de Linux e de Windows e na janela de celular: criar, trocar, juntar, enviar e apagar, aqui e no servidor. Teste novo, `git-screen-test`
 - `help git`, `help files`, `help hotkeys` e a licença da libgit2 em `help license`
 
 O que há por baixo:
@@ -89,7 +92,7 @@ O que há por baixo:
 - O cart como árvore de arquivos montada só na memória, sem tocar no disco: um arquivo por script e por parte (`assets/tiles.txt`, `map.txt`...), uma linha por fileira, com linha em branco entre elas e `NNN:` até nas fileiras vazias, para dois aparelhos não darem conflito (`src/studio/cartree.c`)
 - Arquivo com marca de conflito é recusado, dizendo qual (o loader da pasta ainda aceita sem avisar e perde os tiles dali para baixo: no teste, sobraram 7 de 181)
 - [libgit2](https://github.com/libgit2/libgit2) 1.9.8 em `vendor/` (`BUILD_GIT`, ligado no PC e no Android; GPLv2 com exceção de linkagem, que permite linkar). HTTPS do sistema no Windows e no macOS, mbedTLS 3.6.8 no Linux e no Android
-- Clone, pull, commit, push e merge, só com endereço `https://` (`src/studio/git.c`); o pull com conflito não mexe no cart e diz quais arquivos
+- Clone, pull, commit, push, merge e branches, só com endereço `https://` (`src/studio/git.c`); o pull com conflito não mexe no cart e diz quais arquivos
 - Teste com repos locais, sem rede, com o cart só em memória: clone, merge de dois tiles, fast-forward e conflito, nas quatro plataformas de PC
 
 ### vVPU
@@ -158,13 +161,16 @@ Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes
 
 - No Linux, ALT com número dentro do editor de código escrevia o número em vez de trocar de aba, e ALT+C não abria o mapa de caracteres. As telas do cartão (ALT+6) e do git (ALT+7) não têm outra tecla
 - No Windows, clone, PUSH e PULL sem token, ou com um token errado, mostravam "status code: 401" em vez de abrir a caixa do token. A versão `2026.12.25-070f28c` ainda tem esse erro (o botão TOKEN contorna). O `git-test` ganhou um servidor próprio que pede login a quem chega, para isso falhar no CI
+- Um PULL de um repo que só tinha README ou licença trocava um cart ainda sem commit por um vazio, e salvava. Agora o cart fica. A versão `2026.12.25-29afe3b` ainda tem esse erro e os dois seguintes
+- `git pull` e `git push` completados com TAB não faziam nada, por causa do espaço que o TAB deixa no fim
+- A pergunta antes de um PULL sobre um cart sem commit tinha uma linha a mais do que cabe, e perdia o título
 - No celular, o teclado da tela some depois de 10 segundos sem toque, e o toque que o traz de volta dava errado: a imagem subia debaixo do dedo. O botão tocado se perdia, e no editor de código o toque virava um arrasto que selecionava um pedaço do texto, pronto para ser apagado pela próxima letra. Se o toque era embaixo, saíam escritas as letras que passavam pelo dedo. Agora o teclado espera o dedo levantar, em todos os editores. Teste novo, `controls-test`
 - A caixa de sugestões lia os nomes dos arquivos do cart depois de eles saírem da memória
 - A cor do código lia até três letras além do fim do texto, com o cart cheio
 - Fechar um cart no player não devolvia a RAM dele
 - O último botão do quarto controle usava uma conta sem resultado definido em C
 
-Menos o do token e o da caixa de sugestões, eles vêm do oficial e estão na lista de [correções para sugerir](ROADMAP.md#2-correções-para-o-oficial).
+Menos os do git e o da caixa de sugestões, eles vêm do oficial e estão na lista de [correções para sugerir](ROADMAP.md#2-correções-para-o-oficial).
 
 ### Help
 
