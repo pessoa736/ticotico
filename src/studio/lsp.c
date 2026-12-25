@@ -44,6 +44,7 @@
 #include <spawn.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 extern char** environ;
@@ -139,18 +140,25 @@ bool lsp_find(const char* folder, char* out, s32 size)
 enum
 {
     LspProblemsPerFile = TYPECK_PROBLEMS,
-    LspUri = 96,
+
+    // file:///tic80/, a number and a name with every byte escaped
+    LspUri = 32 + 3 * TYPECK_FILE,
 };
 
 typedef struct
 {
     bool used;
+    u32 cart; // the one it is a file of
     char name[TYPECK_FILE];
     char uri[LspUri];
     s32 version;
-    char* text; // what the server has
+    char* text; // what the server has; the writer's alone
     s32 count;
     TypeckProblem problems[LspProblemsPerFile];
+
+    // the ones that say a name is not used: shown when the cart asks for them.
+    // The server does not say again what it has said, so they are kept.
+    bool unused[LspProblemsPerFile];
 
 } Doc;
 
@@ -167,7 +175,8 @@ struct Lsp
     char arg[TYPECK_PATH];
     char language[16];
 
-    // the process and its pipes
+    // the process and its pipes: made by the writer, which is the only one to
+    // write to it, and read by the reader
 #if defined(_WIN32)
     HANDLE process;
     HANDLE toServer;
@@ -177,27 +186,41 @@ struct Lsp
     int toServer;
     int fromServer;
 #endif
-    bool alive;
+    bool spawned;
 
     Lock lock;
     Signal signal;
-    Lock writeLock;
-    Signal writeSignal; // unused, a lock comes with its signal
     Thread writer;
     Thread reader;
     bool started;
     bool readerStarted;
-    volatile bool quit;
+
+    // the rest is by `lock`
+    bool running; // there is a process to end
+    bool quit;
+    bool writerEnded;
 
     // the server has answered `initialize`
     bool ready;
 
+    // answers to the server's own requests, on their way to the writer: the
+    // reader does not wait for a server that waits to be read
+    char* outbox;
+    size_t outboxSize;
+
+    // the request waiting for the writer
     bool pending;
     Held request[TYPECK_FILES];
     s32 requestCount;
-    char requestLevels[TYPECK_MESSAGE];
 
-    // what a published diagnostic is shown as: `unused` 0 off, 1 warn, 2 error
+    // grows when another cart comes
+    u32 cart;
+
+    // the language's version, and whether the server has the last one
+    char version[16];
+    bool versionChanged;
+
+    // what an unused name is shown as: 0 not at all, 1 a warning, 2 an error
     s32 unused;
 
     Doc docs[TYPECK_FILES];
@@ -208,6 +231,15 @@ struct Lsp
 };
 
 // --- The process --------------------------------------------------------------
+
+static void nap(s32 ms)
+{
+#if defined(_WIN32)
+    Sleep((DWORD)ms);
+#else
+    nanosleep(&(struct timespec){.tv_nsec = ms * 1000000L}, NULL);
+#endif
+}
 
 static bool spawnServer(Lsp* lsp)
 {
@@ -273,6 +305,14 @@ static bool spawnServer(Lsp* lsp)
         return false;
     }
 
+    // no other program the studio starts gets an end of these: it would hold
+    // the pipe open after both sides are done with it
+    for(s32 i = 0; i < 2; i++)
+    {
+        fcntl(in[i], F_SETFD, FD_CLOEXEC);
+        fcntl(out[i], F_SETFD, FD_CLOEXEC);
+    }
+
     // a server that is gone must not end the studio with a broken pipe
     signal(SIGPIPE, SIG_IGN);
 
@@ -281,14 +321,23 @@ static bool spawnServer(Lsp* lsp)
     posix_spawn_file_actions_adddup2(&actions, in[0], 0);
     posix_spawn_file_actions_adddup2(&actions, out[1], 1);
     posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0);
-    posix_spawn_file_actions_addclose(&actions, in[0]);
-    posix_spawn_file_actions_addclose(&actions, in[1]);
-    posix_spawn_file_actions_addclose(&actions, out[0]);
-    posix_spawn_file_actions_addclose(&actions, out[1]);
+
+    // a group of its own: the program is often a script that starts the real
+    // server, and both have to end. A broken pipe does end the server.
+    sigset_t defaults;
+    sigemptyset(&defaults);
+    sigaddset(&defaults, SIGPIPE);
+
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init(&attributes);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF);
+    posix_spawnattr_setpgroup(&attributes, 0);
+    posix_spawnattr_setsigdefault(&attributes, &defaults);
 
     const char* argv[3] = {lsp->program, lsp->arg[0] ? lsp->arg : NULL, NULL};
-    const int spawned = posix_spawnp(&lsp->pid, lsp->program, &actions, NULL, (char* const*)argv, environ);
+    const int spawned = posix_spawnp(&lsp->pid, lsp->program, &actions, &attributes, (char* const*)argv, environ);
 
+    posix_spawnattr_destroy(&attributes);
     posix_spawn_file_actions_destroy(&actions);
     close(in[0]);
     close(out[1]);
@@ -304,7 +353,12 @@ static bool spawnServer(Lsp* lsp)
     lsp->fromServer = out[0];
 #endif
 
-    lsp->alive = true;
+    lsp->spawned = true;
+
+    lockTake(&lsp->lock);
+    lsp->running = true;
+    lockGive(&lsp->lock);
+
     return true;
 }
 
@@ -359,48 +413,77 @@ static bool ioWrite(Lsp* lsp, const char* data, size_t size)
     return true;
 }
 
-static void closeServer(Lsp* lsp)
+// Ends the process, if there is one: whoever waits on its pipes goes on.
+static void endServer(Lsp* lsp)
 {
-    if(!lsp->alive)
+    lockTake(&lsp->lock);
+    const bool running = lsp->running;
+    lsp->running = false;
+    lockGive(&lsp->lock);
+
+    if(!running)
         return;
 
-    lsp->alive = false;
-
 #if defined(_WIN32)
-    CloseHandle(lsp->toServer);
     TerminateProcess(lsp->process, 0);
     WaitForSingleObject(lsp->process, 2000);
     CloseHandle(lsp->process);
-    CloseHandle(lsp->fromServer);
 #else
-    close(lsp->toServer);
-    kill(lsp->pid, SIGTERM);
+    kill(-lsp->pid, SIGTERM);
 
-    // waited for if the host lets us: with SIGCHLD ignored it is already gone
     int status = 0;
-    waitpid(lsp->pid, &status, 0);
-    close(lsp->fromServer);
+    pid_t gone = 0;
+
+    // a second to end by itself; -1 is a host that takes no notice of its
+    // children, whose server is gone already
+    for(s32 i = 0; i < 100 && (gone = waitpid(lsp->pid, &status, WNOHANG)) == 0; i++)
+        nap(10);
+
+    // and whatever is left of the group
+    kill(-lsp->pid, SIGKILL);
+
+    if(gone == 0)
+        waitpid(lsp->pid, &status, 0);
 #endif
 }
 
 // --- The messages -------------------------------------------------------------
 
-// A body into the server, with its header.
-static bool sendBody(Lsp* lsp, const char* body, size_t size)
+static size_t headerText(char* out, size_t size, size_t length)
 {
-    char header[48];
-    const int length = snprintf(header, sizeof header, "Content-Length: %zu\r\n\r\n", size);
-
-    lockTake(&lsp->writeLock);
-    const bool done = lsp->alive && ioWrite(lsp, header, (size_t)length) && ioWrite(lsp, body, size);
-    lockGive(&lsp->writeLock);
-
-    return done;
+    return (size_t)snprintf(out, size, "Content-Length: %zu\r\n\r\n", length);
 }
 
+// The writer's: a message into the server, which can take its time.
 static bool sendText(Lsp* lsp, const char* body)
 {
-    return sendBody(lsp, body, strlen(body));
+    char header[48];
+    const size_t size = strlen(body);
+    const size_t headerSize = headerText(header, sizeof header, size);
+
+    return ioWrite(lsp, header, headerSize) && ioWrite(lsp, body, size);
+}
+
+// The reader's: a message for the writer to send.
+static void postText(Lsp* lsp, const char* body)
+{
+    char header[48];
+    const size_t size = strlen(body);
+    const size_t headerSize = headerText(header, sizeof header, size);
+
+    lockTake(&lsp->lock);
+    char* outbox = realloc(lsp->outbox, lsp->outboxSize + headerSize + size);
+
+    if(outbox)
+    {
+        memcpy(outbox + lsp->outboxSize, header, headerSize);
+        memcpy(outbox + lsp->outboxSize + headerSize, body, size);
+        lsp->outbox = outbox;
+        lsp->outboxSize += headerSize + size;
+        signalSend(&lsp->signal);
+    }
+
+    lockGive(&lsp->lock);
 }
 
 // A string of JSON, quoted: the text of a cart goes through here.
@@ -423,11 +506,26 @@ static char* quote(const char* text)
     {
         switch(*c)
         {
-            case '"': *at++ = '\\'; *at++ = '"'; break;
-            case '\\': *at++ = '\\'; *at++ = '\\'; break;
-            case '\n': *at++ = '\\'; *at++ = 'n'; break;
-            case '\r': *at++ = '\\'; *at++ = 'r'; break;
-            case '\t': *at++ = '\\'; *at++ = 't'; break;
+            case '"':
+                *at++ = '\\';
+                *at++ = '"';
+                break;
+            case '\\':
+                *at++ = '\\';
+                *at++ = '\\';
+                break;
+            case '\n':
+                *at++ = '\\';
+                *at++ = 'n';
+                break;
+            case '\r':
+                *at++ = '\\';
+                *at++ = 'r';
+                break;
+            case '\t':
+                *at++ = '\\';
+                *at++ = 't';
+                break;
             default:
                 if((u8)*c < 0x20)
                     at += sprintf(at, "\\u%04x", (u8)*c);
@@ -462,40 +560,23 @@ static void sendWithText(Lsp* lsp, const char* before, const char* text, const c
     free(quoted);
 }
 
-static void uriOf(const char* name, char* out, size_t size)
+// A document's address: each cart is a folder of its own, so a file that has
+// the name of another cart's is not taken for it.
+static void uriOf(u32 cart, const char* name, char* out, size_t size)
 {
-    size_t at = (size_t)snprintf(out, size, "file:///tic80/");
+    size_t at = (size_t)snprintf(out, size, "file:///tic80/%u/", cart);
 
-    for(const char* c = name; *c && at + 1 < size; c++)
-        out[at++] = (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '.' || *c == '-' || *c == '_' ? *c : '_';
+    for(const char* c = name; *c && at + 4 < size; c++)
+    {
+        const bool plain = (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '.' || *c == '-' || *c == '_';
+
+        if(plain)
+            out[at++] = *c;
+        else
+            at += (size_t)snprintf(out + at, size - at, "%%%02X", (u8)*c);
+    }
 
     out[at] = 0;
-}
-
-// What LuaLS is told about TIC-80: the language, and the names the API puts in
-// the global scope, so it does not call them undefined.
-static void sendSettings(Lsp* lsp)
-{
-    static char body[16 * 1024];
-    size_t used = (size_t)snprintf(body, sizeof body,
-                                   "{\"jsonrpc\":\"2.0\",\"method\":\"workspace/didChangeConfiguration\",\"params\":{\"settings\":{\"Lua\":{"
-                                   "\"runtime\":{\"version\":\"Lua 5.4\"},\"telemetry\":{\"enable\":false},"
-                                   "\"workspace\":{\"checkThirdParty\":false},\"diagnostics\":{\"globals\":[");
-
-    bool first = true;
-
-#define ADD(name)                                                                                                        \
-    used += (size_t)snprintf(body + used, sizeof body - used, "%s\"%s\"", first ? "" : ",", #name), first = false;
-#define TIC_API_DEF(name, ...) ADD(name)
-    TIC_API_LIST(TIC_API_DEF)
-#undef TIC_API_DEF
-#define TIC_CALLBACK_DEF(name, ...) ADD(name)
-    TIC_CALLBACK_LIST(TIC_CALLBACK_DEF)
-#undef TIC_CALLBACK_DEF
-#undef ADD
-
-    snprintf(body + used, sizeof body - used, "]}}}}}");
-    sendText(lsp, body);
 }
 
 // --- What the server says -----------------------------------------------------
@@ -562,8 +643,13 @@ static void tokenText(const Parsed* p, s32 i, char* out, size_t size)
 
             switch(ch)
             {
-                case 'n': case 'r': case 't': ch = ' '; break;
-                case 'u': c += 4; ch = '?'; break;
+                case 'n':
+                case 'r':
+                case 't': ch = ' '; break;
+                case 'u':
+                    c += 4;
+                    ch = '?';
+                    break;
                 default: break;
             }
         }
@@ -579,10 +665,37 @@ static s32 tokenInt(const Parsed* p, s32 i)
     return i < 0 ? 0 : atoi(p->json + p->tokens[i].start);
 }
 
+// The document of an address, which a server can write in a way of its own,
+// with other folders before the cart's and other characters escaped: the
+// cart's number and the file's name tell which it is.
 static Doc* docOfUri(Lsp* lsp, const char* uri)
 {
+    const char* slash = strrchr(uri, '/');
+
+    if(!slash)
+        return NULL;
+
+    char name[LspUri];
+    size_t at = 0;
+
+    for(const char* c = slash + 1; *c && at + 1 < sizeof name; c++)
+    {
+        const bool escaped = *c == '%' && isxdigit((u8)c[1]) && isxdigit((u8)c[2]);
+        name[at++] = escaped ? (char)strtoul((char[]){c[1], c[2], 0}, NULL, 16) : *c;
+        c += escaped ? 2 : 0;
+    }
+
+    name[at] = 0;
+
+    const char* number = slash;
+
+    while(number > uri && isdigit((u8)number[-1]))
+        number--;
+
+    const u32 cart = (u32)strtoul(number, NULL, 10);
+
     for(s32 i = 0; i < TYPECK_FILES; i++)
-        if(lsp->docs[i].used && !strcmp(lsp->docs[i].uri, uri))
+        if(lsp->docs[i].used && lsp->docs[i].cart == cart && !strcmp(lsp->docs[i].name, name))
             return &lsp->docs[i];
 
     return NULL;
@@ -601,46 +714,104 @@ static void publish(Lsp* lsp, const Parsed* p, s32 params)
     if(doc && list >= 0 && p->tokens[list].type == JSMN_ARRAY)
     {
         doc->count = 0;
-        s32 i = list + 1;
 
-        for(s32 n = 0; n < p->tokens[list].size; n++)
-        {
-            const s32 item = i;
-            i = skip(p, i);
-
-            const s32 start = member(p, member(p, item, "range"), "start");
-            char code[48];
-            tokenText(p, member(p, item, "code"), code, sizeof code);
-
-            const s32 severity = tokenInt(p, member(p, item, "severity"));
-            const bool unused = !strncmp(code, "unused", 6);
-
-            // an error and a warning are shown; a hint is, for an unused name, when asked
-            bool error = severity == 1;
-            bool show = severity == 1 || severity == 2;
-
-            if(unused)
+        // the errors and the warnings, and then, of the hints, the unused
+        // names: most carts do not ask for them, and they take no one's place
+        for(s32 pass = 0; pass < 2; pass++)
+            for(s32 n = 0, item = list + 1; n < p->tokens[list].size; n++, item = skip(p, item))
             {
-                show = lsp->unused != 0;
-                error = lsp->unused == 2;
+                char code[48];
+                tokenText(p, member(p, item, "code"), code, sizeof code);
+
+                const s32 severity = tokenInt(p, member(p, item, "severity"));
+                const bool unused = !strncmp(code, "unused", 6);
+
+                if(unused != (pass == 1) || (!unused && severity != 1 && severity != 2) || doc->count >= LspProblemsPerFile)
+                    continue;
+
+                const s32 start = member(p, member(p, item, "range"), "start");
+
+                doc->unused[doc->count] = unused;
+                TypeckProblem* problem = &doc->problems[doc->count++];
+                copyText(problem->file, sizeof problem->file, doc->name);
+                problem->line = tokenInt(p, member(p, start, "line")) + 1;
+                problem->column = tokenInt(p, member(p, start, "character")) + 1;
+                problem->error = severity == 1;
+                tokenText(p, member(p, item, "message"), problem->message, sizeof problem->message);
             }
-
-            if(!show || doc->count >= LspProblemsPerFile)
-                continue;
-
-            TypeckProblem* problem = &doc->problems[doc->count++];
-            copyText(problem->file, sizeof problem->file, doc->name);
-            problem->line = tokenInt(p, member(p, start, "line")) + 1;
-            problem->column = tokenInt(p, member(p, start, "character")) + 1;
-            problem->error = error;
-            tokenText(p, member(p, item, "message"), problem->message, sizeof problem->message);
-        }
 
         lsp->state = TypeckIdle;
         lsp->generation++;
     }
 
     lockGive(&lsp->lock);
+}
+
+// What the server is told about the cart: the Lua it runs on, the library a
+// cart does not have (luaapi_open), and the names the API puts in the global
+// scope, which it would call undefined. These are the settings of LuaLS, under
+// "Lua".
+static char* settingsText(Lsp* lsp)
+{
+    static const char Globals[] = "\"vec\""
+#define TIC_API_DEF(name, ...) ",\"" #name "\""
+        TIC_API_LIST(TIC_API_DEF)
+#undef TIC_API_DEF
+#define TIC_CALLBACK_DEF(name, ...) ",\"" #name "\""
+            TIC_CALLBACK_LIST(TIC_CALLBACK_DEF)
+#undef TIC_CALLBACK_DEF
+        ;
+
+    const size_t size = sizeof Globals + 256;
+    char* text = malloc(size);
+
+    if(text)
+    {
+        lockTake(&lsp->lock);
+        snprintf(text, size,
+                 "{\"runtime\":{\"version\":\"%s\",\"builtin\":{\"utf8\":\"disable\"}},\"telemetry\":{\"enable\":false},"
+                 "\"workspace\":{\"checkThirdParty\":false},\"diagnostics\":{\"globals\":[%s]}}",
+                 lsp->version, Globals);
+        lockGive(&lsp->lock);
+    }
+
+    return text;
+}
+
+// The server asks for its settings by section and takes an answer for each, in
+// their order: the ones above for "Lua", nothing for what it asks of an editor.
+static void answerSettings(Lsp* lsp, const Parsed* p, const char* id)
+{
+    enum
+    {
+        // LuaLS asks for five
+        MaxItems = 32,
+    };
+
+    const s32 items = member(p, member(p, 0, "params"), "items");
+    const s32 count = items >= 0 && p->tokens[items].type == JSMN_ARRAY ? MIN(p->tokens[items].size, MaxItems) : 0;
+
+    char* settings = settingsText(lsp);
+    const size_t size = 64 + strlen(id) + (size_t)count * ((settings ? strlen(settings) : 0) + sizeof ",null");
+    char* body = malloc(size);
+
+    if(settings && body)
+    {
+        size_t used = (size_t)snprintf(body, size, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":[", id);
+
+        for(s32 n = 0, i = items + 1; n < count; n++, i = skip(p, i))
+        {
+            char section[64];
+            tokenText(p, member(p, i, "section"), section, sizeof section);
+            used += (size_t)snprintf(body + used, size - used, "%s%s", n ? "," : "", strcmp(section, "Lua") ? "null" : settings);
+        }
+
+        snprintf(body + used, size - used, "]}");
+        postText(lsp, body);
+    }
+
+    free(settings);
+    free(body);
 }
 
 static void handle(Lsp* lsp, const char* json, s32 size)
@@ -686,12 +857,21 @@ static void handle(Lsp* lsp, const char* json, s32 size)
             publish(lsp, &p, member(&p, 0, "params"));
         else if(method >= 0 && id >= 0)
         {
-            // a request of the server's: answered with nothing, so it goes on
-            char reply[96];
-            char number[24];
-            tokenText(&p, id, number, sizeof number);
-            snprintf(reply, sizeof reply, p.tokens[id].type == JSMN_STRING ? "{\"jsonrpc\":\"2.0\",\"id\":\"%s\",\"result\":null}" : "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":null}", number);
-            sendText(lsp, reply);
+            // a request of the server's, whose id goes back as it came: a
+            // number, or a string with its quotes
+            const s32 quotes = tokens[id].type == JSMN_STRING ? 1 : 0;
+            char number[64];
+            snprintf(number, sizeof number, "%.*s", tokens[id].end - tokens[id].start + 2 * quotes, json + tokens[id].start - quotes);
+
+            if(!strcmp(name, "workspace/configuration"))
+                answerSettings(lsp, &p, number);
+            else
+            {
+                // answered with nothing, so it goes on
+                char reply[128];
+                snprintf(reply, sizeof reply, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":null}", number);
+                postText(lsp, reply);
+            }
         }
         else if(method < 0 && id >= 0 && tokenInt(&p, id) == 1)
         {
@@ -704,6 +884,28 @@ static void handle(Lsp* lsp, const char* json, s32 size)
     }
 
     free(tokens);
+}
+
+// The end of it, unless it was asked for: the program's name and what it did.
+static void fail(Lsp* lsp, const char* what)
+{
+    const char* program = lsp->program;
+
+    for(const char* c = program; *c; c++)
+        if(*c == '/' || *c == '\\')
+            program = c + 1;
+
+    lockTake(&lsp->lock);
+
+    if(!lsp->quit && lsp->state != TypeckFailed)
+    {
+        lsp->state = TypeckFailed;
+        lsp->generation++;
+        snprintf(lsp->failure, sizeof lsp->failure, "%.*s %s", (int)sizeof lsp->failure - 32, program, what);
+    }
+
+    signalSend(&lsp->signal);
+    lockGive(&lsp->lock);
 }
 
 // The Content-Length in a header, 0 when it has none.
@@ -746,12 +948,7 @@ static THREAD_RESULT readLoop(void* data)
                 break;
             }
 
-        s32 length = -1;
-
-        if(headerEnd >= 0)
-        {
-            length = contentLength(buffer, headerEnd);
-        }
+        const s32 length = headerEnd >= 0 ? contentLength(buffer, headerEnd) : -1;
 
         if(headerEnd >= 0 && length >= 0 && have >= headerEnd + length)
         {
@@ -763,16 +960,18 @@ static THREAD_RESULT readLoop(void* data)
 
         const s32 got = ioRead(lsp, chunk, sizeof chunk);
 
-        if(got <= 0 || lsp->quit)
+        if(got <= 0)
             break;
 
-        if(have + got + 1 > capacity)
+        if(!buffer || have + got > capacity)
         {
-            capacity = (have + got + 1) * 2;
-            buffer = realloc(buffer, (size_t)capacity);
+            capacity = (have + got) * 2;
+            char* bigger = realloc(buffer, (size_t)capacity);
 
-            if(!buffer)
+            if(!bigger)
                 break;
+
+            buffer = bigger;
         }
 
         memcpy(buffer + have, chunk, (size_t)got);
@@ -782,55 +981,65 @@ static THREAD_RESULT readLoop(void* data)
     free(buffer);
 
     // the server went: whatever was waiting for it will not come
-    lockTake(&lsp->lock);
-
-    if(!lsp->quit && lsp->state != TypeckFailed)
-    {
-        lsp->state = TypeckFailed;
-        lsp->generation++;
-        copyText(lsp->failure, sizeof lsp->failure, "the language server stopped");
-    }
-
-    signalSend(&lsp->signal);
-    lockGive(&lsp->lock);
-
+    fail(lsp, "stopped");
     return THREAD_RETURN;
 }
 
 // --- The writer ---------------------------------------------------------------
 
-static void fail(Lsp* lsp, const char* what)
+// The whole text of a document, new to the server or changed.
+static void sendDoc(Lsp* lsp, Doc* doc, const char* text)
 {
-    lockTake(&lsp->lock);
-    lsp->state = TypeckFailed;
-    lsp->generation++;
-    copyText(lsp->failure, sizeof lsp->failure, what);
-    lockGive(&lsp->lock);
+    char before[LspUri + 220];
+
+    if(!doc->version)
+    {
+        doc->version = 1;
+        snprintf(before, sizeof before,
+                 "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"languageId\":\"%s\",\"version\":1,\"text\":",
+                 doc->uri, lsp->language);
+        sendWithText(lsp, before, text, "}}}");
+    }
+    else
+    {
+        snprintf(before, sizeof before,
+                 "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"version\":%d},\"contentChanges\":[{\"text\":",
+                 doc->uri, ++doc->version);
+        sendWithText(lsp, before, text, "}]}}");
+    }
+
+    free(doc->text);
+    doc->text = dupText(text);
 }
 
 static void closeDoc(Lsp* lsp, Doc* doc)
 {
+    // a server can keep a file after it is closed, and with it the names it
+    // gives the others: it is left with nothing in it
+    sendDoc(lsp, doc, "");
+
     char body[LspUri + 160];
     snprintf(body, sizeof body, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":{\"uri\":\"%s\"}}}", doc->uri);
     sendText(lsp, body);
 
-    lockTake(&lsp->lock);
     free(doc->text);
+
+    lockTake(&lsp->lock);
     *doc = (Doc){0};
     lockGive(&lsp->lock);
 }
 
-// The documents of a request into the server: new ones opened, changed ones
-// sent whole, the ones that are not in it any more closed.
-static void syncDocs(Lsp* lsp, const Held* files, s32 count)
+// The documents of a request into the server: the ones that are not in it any
+// more closed, new ones opened, changed ones sent whole.
+static void syncDocs(Lsp* lsp, u32 cart, const Held* files, s32 count)
 {
     for(s32 d = 0; d < TYPECK_FILES; d++)
     {
         Doc* doc = &lsp->docs[d];
         bool wanted = false;
 
-        for(s32 i = 0; doc->used && i < count; i++)
-            wanted |= !strcmp(files[i].name, doc->name);
+        for(s32 i = 0; i < count; i++)
+            wanted |= doc->cart == cart && !strcmp(files[i].name, doc->name);
 
         if(doc->used && !wanted)
             closeDoc(lsp, doc);
@@ -839,93 +1048,65 @@ static void syncDocs(Lsp* lsp, const Held* files, s32 count)
     for(s32 i = 0; i < count; i++)
     {
         Doc* doc = NULL;
+        Doc* spare = NULL;
 
         for(s32 d = 0; d < TYPECK_FILES; d++)
-            if(lsp->docs[d].used && !strcmp(lsp->docs[d].name, files[i].name))
+            if(!lsp->docs[d].used)
+                spare = &lsp->docs[d];
+            else if(!strcmp(lsp->docs[d].name, files[i].name))
                 doc = &lsp->docs[d];
 
-        char before[LspUri + 220];
+        if(!doc && !(doc = spare))
+            continue;
 
-        if(!doc)
+        if(!doc->used)
         {
-            for(s32 d = 0; d < TYPECK_FILES && !doc; d++)
-                if(!lsp->docs[d].used)
-                    doc = &lsp->docs[d];
-
-            if(!doc)
-                continue;
-
             lockTake(&lsp->lock);
             doc->used = true;
-            doc->version = 1;
+            doc->cart = cart;
             copyText(doc->name, sizeof doc->name, files[i].name);
-            uriOf(doc->name, doc->uri, sizeof doc->uri);
-            doc->text = malloc(strlen(files[i].text) + 1);
-
-            if(doc->text)
-                strcpy(doc->text, files[i].text);
-
+            uriOf(cart, doc->name, doc->uri, sizeof doc->uri);
             lockGive(&lsp->lock);
-
-            snprintf(before, sizeof before,
-                     "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"languageId\":\"%s\",\"version\":1,\"text\":",
-                     doc->uri, lsp->language);
-            sendWithText(lsp, before, files[i].text, "}}}");
         }
-        else if(!doc->text || strcmp(doc->text, files[i].text))
-        {
-            free(doc->text);
-            doc->text = malloc(strlen(files[i].text) + 1);
 
-            if(doc->text)
-                strcpy(doc->text, files[i].text);
-
-            snprintf(before, sizeof before,
-                     "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"version\":%d},\"contentChanges\":[{\"text\":",
-                     doc->uri, ++doc->version);
-            sendWithText(lsp, before, files[i].text, "}]}}");
-        }
+        if(!doc->text || strcmp(doc->text, files[i].text))
+            sendDoc(lsp, doc, files[i].text);
     }
 }
 
-static THREAD_RESULT writeLoop(void* data)
+static void talk(Lsp* lsp)
 {
-    Lsp* lsp = data;
-
     if(!spawnServer(lsp))
     {
-        fail(lsp, "the language server would not start");
-        return THREAD_RETURN;
+        fail(lsp, "would not start");
+        return;
     }
 
     lsp->readerStarted = threadStart(&lsp->reader, readLoop, lsp);
 
-    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":null,"
-                  "\"capabilities\":{\"textDocument\":{\"publishDiagnostics\":{}}}}}");
+    // The server asks for its settings only from a client that says it answers
+    // (`configuration`). The columns are asked for in bytes, as the editor
+    // counts them, the standard way and the one of before it.
+    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"clientInfo\":{\"name\":\"TIC-80\"},\"rootUri\":null,"
+                  "\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-8\",\"utf-16\"]},\"offsetEncoding\":[\"utf-8\",\"utf-16\"],"
+                  "\"workspace\":{\"configuration\":true},\"textDocument\":{\"publishDiagnostics\":{}}}}}");
 
     lockTake(&lsp->lock);
 
     while(!lsp->ready && !lsp->quit && lsp->state != TypeckFailed)
         signalWait(&lsp->signal, &lsp->lock);
 
-    const bool go = lsp->ready && !lsp->quit;
+    const bool ready = lsp->ready;
     lockGive(&lsp->lock);
 
-    if(go)
-    {
+    if(ready)
         sendText(lsp, "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}");
-        sendSettings(lsp);
-    }
 
-    while(go)
+    for(;;)
     {
-        Held files[TYPECK_FILES];
-        s32 count;
-        char levels[TYPECK_MESSAGE];
-
         lockTake(&lsp->lock);
 
-        while(!lsp->pending && !lsp->quit && lsp->state != TypeckFailed)
+        while(!lsp->pending && !lsp->outbox && !lsp->quit && lsp->state != TypeckFailed)
             signalWait(&lsp->signal, &lsp->lock);
 
         if(lsp->quit || lsp->state == TypeckFailed)
@@ -934,33 +1115,41 @@ static THREAD_RESULT writeLoop(void* data)
             break;
         }
 
-        memcpy(files, lsp->request, sizeof files);
-        memset(lsp->request, 0, sizeof lsp->request);
-        count = lsp->requestCount;
-        lsp->requestCount = 0;
-        lsp->pending = false;
-        copyText(levels, sizeof levels, lsp->requestLevels);
+        char* outbox = lsp->outbox;
+        const size_t outboxSize = lsp->outboxSize;
+        lsp->outbox = NULL;
+        lsp->outboxSize = 0;
 
-        // the level of an unused name: asked for in the cart's `check:` line
-        lsp->unused = 0;
+        Held files[TYPECK_FILES];
+        const s32 count = lsp->requestCount;
+        const bool pending = lsp->pending;
+        const bool versionChanged = pending && lsp->versionChanged;
+        const u32 cart = lsp->cart;
 
-        for(const char* at = strstr(levels, "unused"); at; at = NULL)
+        if(pending)
         {
-            const char* value = strchr(at, '=');
-
-            if(value)
-            {
-                while(*++value == ' ')
-                    ;
-
-                lsp->unused = !strncmp(value, "warn", 4) ? 1 : !strncmp(value, "error", 5) ? 2 : 0;
-            }
+            memcpy(files, lsp->request, sizeof files);
+            memset(lsp->request, 0, sizeof lsp->request);
+            lsp->requestCount = 0;
+            lsp->versionChanged = false;
+            lsp->pending = false;
         }
 
-        lsp->state = TypeckWorking;
         lockGive(&lsp->lock);
 
-        syncDocs(lsp, files, count);
+        if(outbox)
+            ioWrite(lsp, outbox, outboxSize);
+
+        free(outbox);
+
+        if(!pending)
+            continue;
+
+        // it asks for the settings again
+        if(versionChanged)
+            sendText(lsp, "{\"jsonrpc\":\"2.0\",\"method\":\"workspace/didChangeConfiguration\",\"params\":{\"settings\":null}}");
+
+        syncDocs(lsp, cart, files, count);
 
         for(s32 i = 0; i < count; i++)
         {
@@ -969,13 +1158,28 @@ static THREAD_RESULT writeLoop(void* data)
         }
     }
 
-    if(lsp->alive)
-    {
-        sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\"}");
-        sendText(lsp, "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}");
-    }
+    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\"}");
+    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}");
+}
+
+static THREAD_RESULT writeLoop(void* data)
+{
+    Lsp* lsp = data;
+    talk(lsp);
+
+    lockTake(&lsp->lock);
+    lsp->writerEnded = true;
+    lockGive(&lsp->lock);
 
     return THREAD_RETURN;
+}
+
+static bool writerEnded(Lsp* lsp)
+{
+    lockTake(&lsp->lock);
+    const bool ended = lsp->writerEnded;
+    lockGive(&lsp->lock);
+    return ended;
 }
 
 // --- The API ------------------------------------------------------------------
@@ -997,7 +1201,6 @@ Lsp* lsp_new(const char* program, const char* arg, const char* language)
     copyText(lsp->language, sizeof lsp->language, language ? language : "lua");
 
     lockInit(&lsp->lock, &lsp->signal);
-    lockInit(&lsp->writeLock, &lsp->writeSignal);
 
     return lsp;
 }
@@ -1014,12 +1217,41 @@ void lsp_free(Lsp* lsp)
 
     if(lsp->started)
     {
+        // the writer says goodbye on its way out; a server that does not read
+        // any more would hold it there, and ending the server lets it go
+        for(s32 i = 0; i < 50 && !writerEnded(lsp); i++)
+            nap(10);
+
+        endServer(lsp);
         threadJoin(lsp->writer);
-        closeServer(lsp);
+
+        // one that was still starting above
+        endServer(lsp);
     }
 
+    if(lsp->spawned)
+    {
+#if defined(_WIN32)
+        CloseHandle(lsp->toServer);
+#else
+        close(lsp->toServer);
+#endif
+    }
+
+    // the pipe is let go of once nothing reads it
     if(lsp->readerStarted)
         threadJoin(lsp->reader);
+
+    if(lsp->spawned)
+    {
+#if defined(_WIN32)
+        CloseHandle(lsp->fromServer);
+#else
+        close(lsp->fromServer);
+#endif
+    }
+
+    free(lsp->outbox);
 
     for(s32 i = 0; i < TYPECK_FILES; i++)
     {
@@ -1029,11 +1261,51 @@ void lsp_free(Lsp* lsp)
     }
 
     lockFree(&lsp->lock, &lsp->signal);
-    lockFree(&lsp->writeLock, &lsp->writeSignal);
     free(lsp);
 }
 
-void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels)
+// The request the writer has not taken, if there is one.
+static void dropRequest(Lsp* lsp)
+{
+    for(s32 i = 0; i < TYPECK_FILES; i++)
+    {
+        free(lsp->request[i].name);
+        free(lsp->request[i].text);
+        lsp->request[i] = (Held){0};
+    }
+
+    lsp->requestCount = 0;
+    lsp->pending = false;
+}
+
+void lsp_forget(Lsp* lsp)
+{
+    if(!lsp)
+        return;
+
+    lockTake(&lsp->lock);
+    dropRequest(lsp);
+    lsp->cart++;
+    lockGive(&lsp->lock);
+}
+
+// The level of an unused name in the cart's `check:` line.
+static s32 unusedLevel(const char* levels)
+{
+    const char* at = levels ? strstr(levels, "unused") : NULL;
+    const char* value = at ? strchr(at, '=') : NULL;
+
+    if(!value)
+        return 0;
+
+    while(*++value == ' ')
+        ;
+
+    return !strncmp(value, "warn", 4) ? 1 : !strncmp(value, "error", 5) ? 2
+                                                                        : 0;
+}
+
+void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels, const char* version)
 {
     if(!lsp || count <= 0)
         return;
@@ -1042,13 +1314,7 @@ void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* level
         count = TYPECK_FILES;
 
     lockTake(&lsp->lock);
-
-    for(s32 i = 0; i < TYPECK_FILES; i++)
-    {
-        free(lsp->request[i].name);
-        free(lsp->request[i].text);
-        lsp->request[i].name = lsp->request[i].text = NULL;
-    }
+    dropRequest(lsp);
 
     for(s32 i = 0; i < count; i++)
     {
@@ -1056,11 +1322,17 @@ void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* level
         lsp->request[i].text = dupText(files[i].text);
     }
 
-    copyText(lsp->requestLevels, sizeof lsp->requestLevels, levels ? levels : "");
+    if(strcmp(lsp->version, version))
+    {
+        copyText(lsp->version, sizeof lsp->version, version);
+        lsp->versionChanged = lsp->started;
+    }
+
+    lsp->unused = unusedLevel(levels);
     lsp->requestCount = count;
     lsp->pending = true;
 
-    if(lsp->state != TypeckFailed)
+    if(lsp->state == TypeckOff)
         lsp->state = TypeckWorking;
 
     if(!lsp->started)
@@ -1070,7 +1342,7 @@ void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* level
     lockGive(&lsp->lock);
 }
 
-void lsp_take(Lsp* lsp, TypeckResult* out)
+void lsp_take(Lsp* lsp, const char* file, TypeckResult* out)
 {
     memset(out, 0, sizeof *out);
 
@@ -1083,8 +1355,25 @@ void lsp_take(Lsp* lsp, TypeckResult* out)
     copyText(out->failure, sizeof out->failure, lsp->failure);
 
     for(s32 d = 0; d < TYPECK_FILES; d++)
-        for(s32 i = 0; lsp->docs[d].used && i < lsp->docs[d].count && out->count < TYPECK_PROBLEMS; i++)
-            out->problems[out->count++] = lsp->docs[d].problems[i];
+    {
+        const Doc* doc = &lsp->docs[d];
+
+        if(!doc->used || doc->cart != lsp->cart || (file && strcmp(doc->name, file)))
+            continue;
+
+        for(s32 i = 0; i < doc->count && out->count < TYPECK_PROBLEMS; i++)
+        {
+            if(doc->unused[i] && !lsp->unused)
+                continue;
+
+            out->problems[out->count] = doc->problems[i];
+
+            if(doc->unused[i])
+                out->problems[out->count].error = lsp->unused == 2;
+
+            out->count++;
+        }
+    }
 
     lockGive(&lsp->lock);
 }
@@ -1120,17 +1409,24 @@ void lsp_free(Lsp* lsp)
     (void)lsp;
 }
 
-void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels)
+void lsp_forget(Lsp* lsp)
+{
+    (void)lsp;
+}
+
+void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels, const char* version)
 {
     (void)lsp;
     (void)files;
     (void)count;
     (void)levels;
+    (void)version;
 }
 
-void lsp_take(Lsp* lsp, TypeckResult* out)
+void lsp_take(Lsp* lsp, const char* file, TypeckResult* out)
 {
     (void)lsp;
+    (void)file;
     memset(out, 0, sizeof *out);
 }
 

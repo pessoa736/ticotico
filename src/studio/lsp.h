@@ -46,13 +46,21 @@ bool lsp_find(const char* folder, char* out, s32 size);
 typedef struct Lsp Lsp;
 Lsp* lsp_new(const char* program, const char* arg, const char* language);
 
-// Closes the server: asks it to stop, then ends it.
+// Closes the server: asks it to stop, then ends it. A server that does not
+// answer costs a second or two, and no more.
 void lsp_free(Lsp* lsp);
 
-// The files of the cart, and the levels of its `check:` line (typeck_levels),
-// or NULL. A request still waiting for the thread is replaced. Never blocks.
-void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels);
+// The files of the cart, the levels of its `check:` line (typeck_levels), or
+// NULL, and the version of the language as the server calls it ("Lua 5.3"). A
+// request still waiting for the thread is replaced. Never blocks.
+void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels, const char* version);
 
-// The problems published so far, in the checker's result: the state is Working
-// until the server has answered, Failed if it could not start.
-void lsp_take(Lsp* lsp, TypeckResult* out);
+// Another cart comes: what was said about the last one goes at once, and its
+// files with the next request.
+void lsp_forget(Lsp* lsp);
+
+// The problems the server has published for a file of the cart, or for all of
+// them with NULL, in the checker's result. A server says nothing of a file with
+// no problem, so the state is Working until it says something of any, and
+// Failed when it would not start or stopped: `failure` tells which.
+void lsp_take(Lsp* lsp, const char* file, TypeckResult* out);

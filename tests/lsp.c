@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -28,39 +29,48 @@ static void nap(void)
 
 // --- The tests ----------------------------------------------------------------
 
-static bool waitFor(Lsp* lsp, bool (*done)(const TypeckResult*), TypeckResult* out)
+static const char Version[] = "Lua 5.3";
+
+// Looks until a file has this many problems and the first one is on this line
+// with this message, for half a minute.
+static TypeckResult waitFor(Lsp* lsp, const char* file, s32 count, s32 line, const char* message)
 {
-    for(s32 i = 0; i < 1500; i++)
+    TypeckResult r;
+
+    for(s32 i = 0; i < 1500; i++, nap())
     {
-        lsp_take(lsp, out);
+        lsp_take(lsp, file, &r);
 
-        if(done(out))
-            return true;
-
-        nap();
+        if(r.state == TypeckIdle && r.count == count && (!count || (r.problems[0].line == line && !strcmp(r.problems[0].message, message))))
+            return r;
     }
 
-    return false;
+    printf("%s: %d problems, the first \"%s\" on line %d; %s\n", file ? file : "all", r.count, r.problems[0].message, r.problems[0].line, r.failure);
+    assert(!"the answer did not come");
+    return r;
 }
 
-static bool hasTwo(const TypeckResult* r)
+static TypeckResult waitFailed(Lsp* lsp)
 {
-    return r->state == TypeckIdle && r->count == 2;
+    TypeckResult r;
+
+    for(s32 i = 0; i < 1500; i++, nap())
+    {
+        lsp_take(lsp, NULL, &r);
+
+        if(r.state == TypeckFailed)
+            return r;
+    }
+
+    assert(!"it did not fail");
+    return r;
 }
 
-static bool hasNone(const TypeckResult* r)
+static Lsp* openServer(const char* arg)
 {
-    return r->state == TypeckIdle && r->count == 0 && r->generation > 1;
-}
-
-static bool hasOne(const TypeckResult* r)
-{
-    return r->state == TypeckIdle && r->count == 1;
-}
-
-static bool failed(const TypeckResult* r)
-{
-    return r->state == TypeckFailed;
+    Lsp* lsp = lsp_new(LSP_FAKE_SERVER, arg, "lua");
+    assert(lsp);
+    return lsp;
 }
 
 static void testSupport(void)
@@ -73,128 +83,224 @@ static void testSupport(void)
 
 static void testServer(void)
 {
-    Lsp* lsp = lsp_new(LSP_FAKE_SERVER, NULL, "lua");
-    assert(lsp);
+    Lsp* lsp = openServer(NULL);
 
     TypeckResult r;
-    lsp_take(lsp, &r);
+    lsp_take(lsp, NULL, &r);
     assert(r.state == TypeckOff && r.count == 0);
 
     // two files, a problem in each; a quote and a newline in the text travel whole
     const TypeckFile two[] = {
-        {"main.lua", "local a = \"q\"\nBAD line\nok\n"},
+        {"main.lua", "local a = \"q\"\n  BAD line\nok\n"},
         {"util.lua", "WARN\nfine\n"},
     };
-    lsp_request(lsp, two, 2, NULL);
-    assert(waitFor(lsp, hasTwo, &r));
+    lsp_request(lsp, two, 2, NULL, Version);
 
-    bool main = false, util = false;
+    r = waitFor(lsp, "main.lua", 1, 2, "bad here");
+    assert(r.problems[0].column == 3 && r.problems[0].error && !strcmp(r.problems[0].file, "main.lua"));
 
-    for(s32 i = 0; i < r.count; i++)
-    {
-        const TypeckProblem* p = &r.problems[i];
+    r = waitFor(lsp, "util.lua", 1, 1, "warn here");
+    assert(r.problems[0].column == 1 && !r.problems[0].error);
 
-        if(!strcmp(p->file, "main.lua"))
-            main = p->line == 2 && p->column == 1 && p->error && strstr(p->message, "bad");
-
-        if(!strcmp(p->file, "util.lua"))
-            util = p->line == 1 && p->column == 1 && !p->error;
-    }
-
-    assert(main && util);
+    lsp_take(lsp, NULL, &r);
+    assert(r.count == 2);
+    lsp_take(lsp, "other.lua", &r);
+    assert(r.count == 0);
     printf("lsp problems ok\n");
 
     // an edit goes whole; the old problem is gone, a new one is there
     const TypeckFile edit[] = {
-        {"main.lua", "local a = 1\nok\nBAD again\n"},
+        {"main.lua", "local a = 1\nok\nBAD again\nFILES\n"},
         {"util.lua", "WARN\nfine\n"},
     };
-    lsp_request(lsp, edit, 2, NULL);
+    lsp_request(lsp, edit, 2, NULL, Version);
 
-    for(s32 i = 0; i < 1500; i++)
-    {
-        lsp_take(lsp, &r);
-
-        if(r.count == 2 && r.problems[0].line == 3)
-            break;
-
-        nap();
-    }
-
-    assert(r.count == 2);
-
-    bool moved = false;
-
-    for(s32 i = 0; i < r.count; i++)
-        moved |= !strcmp(r.problems[i].file, "main.lua") && r.problems[i].line == 3;
-
-    assert(moved);
+    r = waitFor(lsp, "main.lua", 2, 3, "bad here");
+    assert(!strcmp(r.problems[1].message, "2 files"));
     printf("lsp change ok\n");
 
-    // a file that is not in the request any more is closed, and its problems go
-    const TypeckFile one[] = {{"main.lua", "fine\n"}};
-    lsp_request(lsp, one, 1, NULL);
-    assert(waitFor(lsp, hasNone, &r));
+    // a file that is not in the request any more is closed: its problems go,
+    // and so does what the server had of it
+    const TypeckFile one[] = {{"main.lua", "FILES\n"}};
+    lsp_request(lsp, one, 1, NULL, Version);
+    waitFor(lsp, NULL, 1, 1, "1 files");
     printf("lsp close ok\n");
 
-    // a hint is shown as a warning when the cart asks for the unused names
-    const TypeckFile unused[] = {{"main.lua", "UNUSED local\n"}};
-    lsp_request(lsp, unused, 1, NULL);
+    // a hint is shown when the cart asks for the unused names, as it asks. The
+    // server says it once, so the level alone brings it out
+    const TypeckFile unused[] = {{"main.lua", "UNUSED local\nWARN\n"}};
+    lsp_request(lsp, unused, 1, NULL, Version);
+    waitFor(lsp, NULL, 1, 2, "warn here");
 
-    for(s32 i = 0; i < 100; i++)
-    {
-        nap();
-        lsp_take(lsp, &r);
-    }
+    lsp_request(lsp, unused, 1, "implicit-any=off, unused=warn", Version);
+    r = waitFor(lsp, NULL, 2, 2, "warn here");
+    assert(r.problems[1].line == 1 && !r.problems[1].error);
 
-    assert(r.count == 0);
+    lsp_request(lsp, unused, 1, "unused=error", Version);
+    r = waitFor(lsp, NULL, 2, 2, "warn here");
+    assert(r.problems[1].line == 1 && r.problems[1].error && !r.problems[0].error);
 
-    lsp_request(lsp, unused, 1, "implicit-any=off, unused=warn");
-    const TypeckFile changed[] = {{"main.lua", "UNUSED local again\n"}};
-    lsp_request(lsp, changed, 1, "implicit-any=off, unused=warn");
-    assert(waitFor(lsp, hasOne, &r));
-    assert(!r.problems[0].error);
-
-    lsp_request(lsp, (const TypeckFile[]){{"main.lua", "UNUSED once more\n"}}, 1, "unused=error");
-    for(s32 i = 0; i < 1500; i++)
-    {
-        lsp_take(lsp, &r);
-
-        if(r.count == 1 && r.problems[0].error)
-            break;
-
-        nap();
-    }
-
-    assert(r.count == 1 && r.problems[0].error);
+    lsp_request(lsp, unused, 1, "unused=off", Version);
+    waitFor(lsp, NULL, 1, 2, "warn here");
     printf("lsp levels ok\n");
+
+    // however many there are, they do not leave a warning out
+    char many[16 * TYPECK_PROBLEMS] = "";
+
+    for(s32 i = 0; i < TYPECK_PROBLEMS; i++)
+        strcat(many, "UNUSED\n");
+
+    strcat(many, "WARN\n");
+    lsp_request(lsp, &(TypeckFile){"main.lua", many}, 1, "unused=warn", Version);
+    waitFor(lsp, NULL, TYPECK_PROBLEMS, TYPECK_PROBLEMS + 1, "warn here");
+    printf("lsp many ok\n");
 
     // closing does not wait for anything
     lsp_free(lsp);
     printf("lsp free ok\n");
 }
 
-static void testMissing(void)
+// All the files of the largest cart go.
+static void testFiles(void)
 {
-    Lsp* lsp = lsp_new("/no/such/place/lua-language-server", NULL, "lua");
-    assert(lsp);
+    Lsp* lsp = openServer(NULL);
 
-    const TypeckFile files[] = {{"main.lua", "x = 1\n"}};
-    lsp_request(lsp, files, 1, NULL);
+    char names[TYPECK_FILES][TYPECK_FILE];
+    TypeckFile files[TYPECK_FILES];
 
-    TypeckResult r;
-    assert(waitFor(lsp, failed, &r));
-    assert(r.failure[0]);
+    for(s32 i = 0; i < TYPECK_FILES; i++)
+    {
+        snprintf(names[i], sizeof names[i], "file%d.lua", i);
+        files[i] = (TypeckFile){names[i], "FILES\n"};
+    }
+
+    char all[32];
+    snprintf(all, sizeof all, "%d files", TYPECK_FILES);
+
+    lsp_request(lsp, files, TYPECK_FILES, NULL, Version);
+    waitFor(lsp, names[TYPECK_FILES - 1], 1, 1, all);
 
     lsp_free(lsp);
-    printf("lsp missing ok\n");
+    printf("lsp files ok\n");
+}
+
+// The server asks for its settings: the names of the API, which it would call
+// undefined, and the version of the cart's Lua, which can change.
+static void testSettings(void)
+{
+    Lsp* lsp = openServer(NULL);
+
+    const TypeckFile files[] = {
+        {"main.lua", "cls(0)\nVERSION\n"},
+        {"a level, \xc3\xa9.lua", "WARN\n"}, // the name goes there and back
+    };
+    lsp_request(lsp, files, 2, NULL, "Lua 5.5");
+    waitFor(lsp, "main.lua", 1, 2, "Lua 5.5");
+    waitFor(lsp, files[1].name, 1, 1, "warn here");
+
+    lsp_request(lsp, files, 2, NULL, Version);
+    waitFor(lsp, "main.lua", 1, 2, Version);
+
+    lsp_free(lsp);
+    printf("lsp settings ok\n");
+}
+
+// Another cart: what was said about the last one goes at once. The same cart
+// again has its problems again, which the server would not repeat.
+static void testCarts(void)
+{
+    Lsp* lsp = openServer(NULL);
+
+    const TypeckFile cart[] = {
+        {"main.lua", "BAD\nFILES\n"},
+        {"util.lua", "x\n"},
+    };
+    lsp_request(lsp, cart, 2, NULL, Version);
+    waitFor(lsp, NULL, 2, 1, "bad here");
+
+    TypeckResult r;
+
+    for(s32 i = 0; i < 3; i++)
+    {
+        lsp_forget(lsp);
+        lsp_take(lsp, NULL, &r);
+        assert(r.count == 0);
+
+        lsp_request(lsp, cart, 2, NULL, Version);
+        r = waitFor(lsp, NULL, 2, 1, "bad here");
+        assert(!strcmp(r.problems[1].message, "2 files"));
+    }
+
+    // a cart asked about just before the other came does not come back
+    lsp_request(lsp, &(TypeckFile){"main.lua", "x\nBAD\n"}, 1, NULL, Version);
+    lsp_forget(lsp);
+    lsp_request(lsp, &(TypeckFile){"main.lua", "x\ny\nWARN\n"}, 1, NULL, Version);
+    waitFor(lsp, NULL, 1, 3, "warn here");
+
+    lsp_free(lsp);
+    printf("lsp carts ok\n");
+}
+
+// A server that hangs does not hang the studio: a text bigger than a pipe waits
+// for it, and closing ends both.
+static void testDeaf(void)
+{
+    enum
+    {
+        Size = 1024 * 1024,
+    };
+
+    char* text = malloc(Size + 1);
+    assert(text);
+    memset(text, '-', Size);
+    text[Size] = 0;
+
+    Lsp* lsp = openServer("deaf");
+    lsp_request(lsp, &(TypeckFile){"main.lua", text}, 1, NULL, Version);
+
+    for(s32 i = 0; i < 25; i++)
+        nap();
+
+    const time_t start = time(NULL);
+    lsp_free(lsp);
+    assert(time(NULL) - start < 20);
+
+    free(text);
+    printf("lsp deaf ok\n");
+}
+
+// What went wrong is told, with the program's name.
+static void testFailures(void)
+{
+    const TypeckFile files[] = {{"main.lua", "x = 1\n"}};
+
+    Lsp* lsp = lsp_new("/no/such/place/lua-language-server", NULL, "lua");
+    assert(lsp);
+    lsp_request(lsp, files, 1, NULL, Version);
+    TypeckResult r = waitFailed(lsp);
+    assert(!strcmp(r.failure, "lua-language-server would not start"));
+    lsp_free(lsp);
+
+    lsp = openServer("gone");
+    lsp_request(lsp, files, 1, NULL, Version);
+    r = waitFailed(lsp);
+    assert(strstr(r.failure, "lsp-fake-server") == r.failure && strstr(r.failure, " stopped"));
+    lsp_free(lsp);
+
+    // one that nothing was asked of was not started
+    lsp_free(openServer(NULL));
+    printf("lsp failures ok\n");
 }
 
 int main(void)
 {
     testSupport();
     testServer();
-    testMissing();
+    testFiles();
+    testSettings();
+    testCarts();
+    testDeaf();
+    testFailures();
     printf("lsp ok\n");
     return 0;
 }

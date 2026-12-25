@@ -615,8 +615,17 @@ static void setSuggestTheme(void)
 {
     // the default theme of config.js
     View.theme = (CodeTheme){
-        .BG = 15, .FG = 12, .STRING = 4, .NUMBER = 11, .KEYWORD = 3, .API = 5, .COMMENT = 14, .SIGN = 13, .TYPE = 11,
-        .select = 14, .cursor = 2,
+        .BG = 15,
+        .FG = 12,
+        .STRING = 4,
+        .NUMBER = 11,
+        .KEYWORD = 3,
+        .API = 5,
+        .COMMENT = 14,
+        .SIGN = 13,
+        .TYPE = 11,
+        .select = 14,
+        .cursor = 2,
     };
 }
 
@@ -885,6 +894,29 @@ static void testSuggestFiles(void)
 
 static u8 pixelAt(s32 x, s32 y);
 
+// Frames, for up to a minute, while the checker works on its thread.
+static bool checkFrame(s32 frames)
+{
+    press(Tic, tic_key_unknown);
+    frame();
+
+    if(frames % 8 == 0)
+        nap(20);
+
+    return frames < 24000;
+}
+
+// Frames until the line has a problem with this message; returns how many.
+static s32 waitProblem(s32 line, const char* message)
+{
+    s32 frames = 0;
+
+    for(const TypeckProblem* problem = NULL; !problem || !strstr(problem->message, message); problem = codeCheckProblem(&Code_, line))
+        assert(checkFrame(frames++));
+
+    return frames;
+}
+
 // The type checker behind the editor: TypeScript, a pause, and the problem on
 // its line. It needs the compiler's file, as typecheck-test does.
 static void testCheck(void)
@@ -911,19 +943,8 @@ static void testCheck(void)
     View.options.check = true;
     View.options.compiler = compiler;
 
-    s32 frames = 0;
-    for(; frames < 3000 && !codeCheckProblem(&Code_, 0); frames++)
-    {
-        frame();
-
-        if(frames % 8 == 0)
-            nap(20);
-    }
-
-    const TypeckProblem* problem = codeCheckProblem(&Code_, 0);
-    assert(problem && problem->error && strstr(problem->message, "not assignable"));
-    assert(!codeCheckProblem(&Code_, 1));
-    assert(frames > 40); // not before the pause
+    assert(waitProblem(0, "not assignable") > 40); // not before the pause
+    assert(codeCheckProblem(&Code_, 0)->error && !codeCheckProblem(&Code_, 1));
 
     // drawn: a bar in the gutter, and the word `x` (column 7) underlined
     frame();
@@ -943,15 +964,11 @@ static void testCheck(void)
 
     // and its own answer arrives, with nothing to report
     const u32 before = Code_.check.result.generation;
-    for(frames = 0; frames < 3000 && !(Code_.check.shown && Code_.check.result.generation != before); frames++)
-    {
-        frame();
 
-        if(frames % 8 == 0)
-            nap(20);
-    }
+    for(s32 i = 0; !Code_.check.shown || Code_.check.result.generation == before; i++)
+        assert(checkFrame(i));
 
-    assert(Code_.check.shown && Code_.check.result.count == 0);
+    assert(Code_.check.result.count == 0);
 
     // turned off, the checker goes
     View.options.check = false;
@@ -969,47 +986,77 @@ static void testCheck(void)
 
 // The same, for a Lua cart: the language server is the test's own, which says
 // "bad" for a line with BAD in it (see tests/lsp_fake_server.c).
+#if defined(LSP_FAKE_SERVER)
+static void setupLua(const char* code, const char* server)
+{
+    static const tic_script Lua =
+        {
+            .name = "lua",
+            .fileExtension = ".lua",
+            .singleComment = "--",
+            .stdStringStartEnd = "\"'",
+            .lang_isalnum = isAlnum,
+        };
+
+    setup(code);
+    View.options.script = &Lua;
+    View.options.check = true;
+    View.options.luals = server;
+}
+
+// The colour behind the bottom row's text.
+static u8 bottomColor(void)
+{
+    return pixelAt(TIC80_WIDTH / 2, TIC80_HEIGHT - STUDIO_TEXT_HEIGHT);
+}
+
 static void testCheckLua(void)
 {
-#if defined(LSP_FAKE_SERVER)
     if(!lsp_supported())
     {
         puts("check lua skipped (no language server client)");
         return;
     }
 
-    static const tic_script Lua =
-        {
-            .name = "lua",
-            .singleComment = "--",
-            .stdStringStartEnd = "\"'",
-            .lang_isalnum = isAlnum,
-        };
+    static const char Cart[] = "local a = 1\nBAD line\n";
+    setupLua(Cart, LSP_FAKE_SERVER);
 
-    setup("local a = 1\nBAD line\n");
-    View.options.script = &Lua;
-    View.options.check = true;
-    View.options.luals = LSP_FAKE_SERVER;
-
-    s32 frames = 0;
-    for(; frames < 3000 && !codeCheckProblem(&Code_, 1); frames++)
-    {
-        frame();
-
-        if(frames % 8 == 0)
-            nap(20);
-    }
-
-    const TypeckProblem* problem = codeCheckProblem(&Code_, 1);
-    assert(problem && problem->error && strstr(problem->message, "bad"));
-    assert(!codeCheckProblem(&Code_, 0));
+    assert(waitProblem(1, "bad") > 40); // not before the pause
+    assert(codeCheckProblem(&Code_, 1)->error && !codeCheckProblem(&Code_, 0));
     assert(Code_.check.ls && !Code_.check.tc);
-    assert(frames > 40); // not before the pause
 
-    // drawn: a red bar in the gutter on the second line
+    // drawn: a red bar in the gutter on the second line, and the message over
+    // the status bar while the caret is there
     frame();
     assert(pixelAt(0, View.editorTop + STUDIO_TEXT_HEIGHT) == tic_color_red);
     assert(pixelAt(0, View.editorTop) != tic_color_red);
+    assert(bottomColor() == tic_color_white);
+    keyFrame(tic_key_down);
+    assert(bottomColor() == tic_color_red);
+    keyFrame(tic_key_up);
+    assert(bottomColor() == tic_color_white);
+
+    // the same cart again: its problems too, which the server says once
+    setupLua(Cart, LSP_FAKE_SERVER);
+    frame();
+    assert(!codeCheckProblem(&Code_, 1));
+    waitProblem(1, "bad");
+
+    // a cart of files: the marks are the open file's
+    setupLua("BAD\n-- @@@ file: util.lua\nx\nWARN\n-- @@@ file: notes.txt\nBAD\n", LSP_FAKE_SERVER);
+    View.options.singleFile = true;
+    waitProblem(0, "bad");
+    assert(codeOpenFile(&Code_, "util.lua"));
+    frame();
+    assert(!codeCheckProblem(&Code_, 0));
+    assert(waitProblem(1, "warn") < 40); // it was known already
+    assert(codeOpenFile(&Code_, "notes.txt"));
+
+    for(s32 i = 0; i < 100; i++)
+    {
+        checkFrame(i);
+        assert(!codeCheckProblem(&Code_, 0) && !codeCheckProblem(&Code_, 1));
+    }
 
     // no server, no checker
     View.options.luals = NULL;
@@ -1024,17 +1071,34 @@ static void testCheckLua(void)
     frame();
     assert(!Code_.check.ls);
 
+    // a server that does not start says so for a while, and the next cart
+    // gets one that does
+    setupLua(Cart, "/no/such/place/lua-language-server");
+
+    for(s32 i = 0; !Code_.check.failedTick; i++)
+        assert(checkFrame(i));
+
+    frame();
+    assert(bottomColor() == tic_color_orange);
+    idleFrames(8 * TIC80_FRAMERATE);
+    assert(bottomColor() == tic_color_white);
+
+    setupLua(Cart, LSP_FAKE_SERVER);
+    waitProblem(1, "bad");
+
     // a language with no checker is not checked
-    View.options.check = true;
     View.options.script = &Script;
     frame();
     assert(!Code_.check.ls);
 
     puts("check lua ok");
-#else
-    puts("check lua skipped (no fake server)");
-#endif
 }
+#else
+static void testCheckLua(void)
+{
+    puts("check lua skipped (no fake server)");
+}
+#endif
 
 static void testSyntax(void)
 {

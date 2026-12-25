@@ -260,9 +260,9 @@ struct Code
     {
         Suggest model;
         bool open;
-        bool built;      // the index has been read once
-        bool member;     // the word follows a dot
-        bool force;      // opened by hand, with no letters typed yet
+        bool built;  // the index has been read once
+        bool member; // the word follows a dot
+        bool force;  // opened by hand, with no letters typed yet
         s32 selected;
         s32 scroll;
         s32 wordStart;   // where the word begins, from the start of the text
@@ -289,6 +289,7 @@ struct Code
         u32 minGeneration;      // the answers from this one on are this cart's
         bool shown;             // there is an answer for the open file
         char name[TYPECK_FILE]; // the open file's name in the request
+        u32 failedTick;         // when the checker failed, 0 if it did not
         TypeckResult result;
 
     } check;

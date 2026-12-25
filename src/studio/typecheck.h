@@ -48,8 +48,9 @@ enum
     TYPECK_MESSAGE = 160,
     TYPECK_PATH = 512,
 
-    // The most files one request carries.
-    TYPECK_FILES = 16,
+    // The most files one request carries: as many as a cart has
+    // (CARTFILES_MAX), since one left out is a name the others do not find.
+    TYPECK_FILES = 64,
 };
 
 typedef enum

@@ -180,6 +180,7 @@ static inline s32 getGutterWidth(Code* code)
 }
 
 const TypeckProblem* codeCheckProblem(const Code* code, s32 line);
+static const char* checkFailure(const Code* code);
 
 // Where a line's problem is underlined: from its column across the word that
 // starts there, at least one cell. Returns the problem, or NULL with no span.
@@ -241,27 +242,85 @@ static void drawStatus(Code* code)
     }
 
     tic_api_print(code->tic, code->status.line, 0, statusY, code->view->theme.BG, true, 1, false);
-
-    // the problem on the caret's line, in what the bar has left
-    s32 caretX, caretY;
-    codeGetPos(code, &caretX, &caretY);
-    const TypeckProblem* problem = codeCheckProblem(code, caretY);
-
-    if(problem)
-    {
-        const s32 left = ((s32)strlen(code->status.line) + 1) * TIC_FONT_WIDTH;
-        const s32 room = (TIC80_WIDTH - (s32)strlen(code->status.size) * TIC_FONT_WIDTH - left) / TIC_FONT_WIDTH - 1;
-
-        if(room > 3)
-        {
-            char text[TYPECK_MESSAGE];
-            snprintf(text, sizeof text, "%.*s", room, problem->message);
-            tic_api_print(code->tic, text, left, statusY, problem->error ? tic_color_red : tic_color_orange, true, 1, false);
-        }
-    }
-
     tic_api_print(code->tic, code->status.size, TIC80_WIDTH - (s32)strlen(code->status.size) * TIC_FONT_WIDTH,
                   statusY, code->view->theme.BG, true, 1, false);
+}
+
+// Breaks a text into lines of `cols` characters at most, at a blank if the
+// second half of the line has one, each in `stride` bytes of `lines`. Returns
+// how many; a text that needs more than `max` ends in two dots.
+static s32 wrapText(const char* text, s32 cols, char* lines, s32 stride, s32 max)
+{
+    s32 count = 0;
+
+    while(*text && count < max)
+    {
+        s32 size = (s32)strlen(text);
+
+        if(size > cols)
+        {
+            size = cols;
+
+            for(s32 i = cols; i > cols / 2; i--)
+                if(text[i] == ' ')
+                {
+                    size = i;
+                    break;
+                }
+        }
+
+        char* line = lines + stride * count++;
+        memcpy(line, text, (size_t)size);
+        line[size] = '\0';
+        text += size;
+
+        while(*text == ' ')
+            text++;
+    }
+
+    if(*text && count)
+    {
+        char* last = lines + stride * (count - 1);
+        snprintf(last + MAX(0, (s32)strlen(last) - 2), 3, "..");
+    }
+
+    return count;
+}
+
+// The problem on the caret's line, or for a while why nothing is checked: the
+// message takes the status bar, and lines above it when it is long.
+static void drawProblem(Code* code)
+{
+    enum
+    {
+        Rows = 3,
+        Cols = TIC80_WIDTH / TIC_ALTFONT_WIDTH,
+    };
+
+    s32 caretX, caretY;
+    codeGetPos(code, &caretX, &caretY);
+
+    const TypeckProblem* problem = codeCheckProblem(code, caretY);
+    const char* message = problem ? problem->message : checkFailure(code);
+
+    // the names to choose from are read first, and a battle's clock
+    if(!message || code->suggest.open || code->view->battle)
+        return;
+
+    const bool small = (s32)strlen(message) * TIC_FONT_WIDTH > TIC80_WIDTH;
+    char lines[Rows][Cols + 1];
+    const s32 count = wrapText(message, TIC80_WIDTH / (small ? TIC_ALTFONT_WIDTH : TIC_FONT_WIDTH), lines[0], sizeof lines[0], Rows);
+    const s32 height = count * STUDIO_TEXT_HEIGHT;
+
+    // at the top when it would cover the line it is about
+    const s32 caretBottom = code->view->editorTop + (caretY - code->scroll.y + 1) * STUDIO_TEXT_HEIGHT;
+    const s32 y = TIC80_HEIGHT - height >= caretBottom ? TIC80_HEIGHT - height : code->view->editorTop;
+    const bool error = problem && problem->error;
+
+    tic_api_rect(code->tic, 0, y, TIC80_WIDTH, height, error ? tic_color_red : tic_color_orange);
+
+    for(s32 i = 0; i < count; i++)
+        tic_api_print(code->tic, lines[i], 0, y + 1 + i * STUDIO_TEXT_HEIGHT, error ? tic_color_white : tic_color_black, true, 1, small);
 }
 
 static void updateEditor(Code* code);
@@ -1812,7 +1871,7 @@ static void drawSuggest(Code* code)
     const s32 rows = MIN(model->size, SUGGEST_ROWS);
     const SuggestItem* chosen = &model->list[code->suggest.selected];
     const char* footer = chosen->detail ? chosen->detail : chosen->file[0] ? chosen->file
-                                                                            : NULL;
+                                                                           : NULL;
     char from[SUGGEST_FILE_NAME + 8];
 
     if(!chosen->detail && footer)
@@ -1829,43 +1888,14 @@ static void drawSuggest(Code* code)
 
     cols = MIN(cols + 6, SuggestMaxCols);
 
-    // the footer takes two lines at most, broken at a blank
-    char lines[2][SuggestMaxCols + 1] = {{0}, {0}};
+    // the footer takes two lines at most
+    char lines[2][SuggestMaxCols + 1];
     s32 lineCount = 0;
 
     if(footer)
     {
         cols = MAX(cols, MIN((s32)strlen(footer), SuggestMaxCols));
-
-        const char* rest = footer;
-
-        while(*rest && lineCount < 2)
-        {
-            s32 size = (s32)strlen(rest);
-
-            if(size > cols)
-            {
-                size = cols;
-
-                for(s32 i = cols; i > cols / 2; i--)
-                    if(rest[i] == ' ')
-                    {
-                        size = i;
-                        break;
-                    }
-            }
-
-            memcpy(lines[lineCount], rest, (size_t)size);
-            lines[lineCount++][size] = '\0';
-            rest += size;
-
-            while(*rest == ' ')
-                rest++;
-        }
-
-        // more text than two lines hold ends in two dots
-        if(*rest)
-            snprintf(lines[1] + MAX(0, (s32)strlen(lines[1]) - 2), 3, "..");
+        lineCount = wrapText(footer, cols, lines[0], sizeof lines[0], 2);
     }
 
     const s32 w = cols * width + 2;
@@ -2537,6 +2567,7 @@ static void textEditTick(Code* code)
 
     drawCode(code, true);
     drawStatus(code);
+    drawProblem(code);
 }
 
 // The popup's bar counts glyphs: one code point, one cell.
@@ -3431,6 +3462,9 @@ enum
 
     // The answer is looked for this often.
     CheckTakeTicks = 6,
+
+    // Why the checker gave up is shown this long.
+    CheckFailureTicks = 6 * TIC80_FRAMERATE,
 };
 
 static u32 hashText(u32 hash, const char* text, size_t size)
@@ -3460,6 +3494,13 @@ const TypeckProblem* codeCheckProblem(const Code* code, s32 line)
     return found;
 }
 
+// Why nothing is checked, just after the checker gave up.
+static const char* checkFailure(const Code* code)
+{
+    const u32 tick = code->check.failedTick;
+    return tick && code->tickCounter - tick < CheckFailureTicks ? code->check.result.failure : NULL;
+}
+
 static void checkClose(Code* code)
 {
     typeck_free(code->check.tc);
@@ -3471,6 +3512,7 @@ static void checkClose(Code* code)
     code->check.sent = 0;
     code->check.generation = 0;
     code->check.minGeneration = 0;
+    code->check.failedTick = 0;
 }
 
 // A file's name for the checker: its own, with the extension when it has none.
@@ -3501,10 +3543,7 @@ static void checkSubmit(Code* code)
             checkName(list[i].name, extension, names[count], sizeof names[count]);
 
             if(i == code->file.index)
-            {
                 texts[count] = strdup(code->text.src);
-                snprintf(code->check.name, sizeof code->check.name, "%s", names[count]);
-            }
             else
             {
                 const s32 size = list[i].end - list[i].start;
@@ -3523,7 +3562,6 @@ static void checkSubmit(Code* code)
     else
     {
         checkName("main", extension, names[0], sizeof names[0]);
-        snprintf(code->check.name, sizeof code->check.name, "%s", names[0]);
         texts[0] = strdup(code->text.src);
         count = 1;
     }
@@ -3539,7 +3577,7 @@ static void checkSubmit(Code* code)
     typeck_levels(count ? texts[0] : NULL, levels, sizeof levels);
 
     if(code->check.ls)
-        lsp_request(code->check.ls, files, count, levels);
+        lsp_request(code->check.ls, files, count, levels, strcmp(code->view->options.script->name, "lua55") ? "Lua 5.3" : "Lua 5.5");
     else
         typeck_request(code->check.tc, files, count, levels);
 
@@ -3556,7 +3594,8 @@ static void checkTick(Code* code)
     // what is checked: a TypeScript cart by the compiler, a Lua one by the
     // language server, in its files one at a time or in a single one; the
     // whole code with its "@@@ file:" lines is not a program
-    const char* program = typescript ? options->compiler : lua ? options->luals : NULL;
+    const char* program = typescript ? options->compiler : lua ? options->luals
+                                                               : NULL;
     const bool supported = typescript ? typeck_supported() : lua && lsp_supported();
     bool wanted = options->check && program && *program && supported && code->mode == TEXT_EDIT_MODE;
 
@@ -3596,8 +3635,10 @@ static void checkTick(Code* code)
 
     if(code->tickCounter % CheckLookTicks == 0)
     {
+        // the open file, and the others as they come and go
         u32 hash = hashText(2166136261u, code->text.src, strlen(code->text.src));
         hash = hashText(hash, (const char*)&code->file.index, sizeof code->file.index);
+        hash = hashText(hash, (const char*)&code->file.total, sizeof code->file.total);
 
         if(hash != code->check.hash)
         {
@@ -3611,14 +3652,22 @@ static void checkTick(Code* code)
         }
     }
 
+    // the marks are the open file's, whichever was when they were asked for
+    checkName(code->file.on ? code->file.name : "main", code->check.ls ? ".lua" : ".ts", code->check.name, sizeof code->check.name);
+
     if(code->tickCounter % CheckTakeTicks == 0)
     {
         TypeckResult* result = &code->check.result;
 
         if(code->check.ls)
-            lsp_take(code->check.ls, result);
+            lsp_take(code->check.ls, code->check.name, result);
         else
             typeck_take(code->check.tc, result);
+
+        if(result->state != TypeckFailed)
+            code->check.failedTick = 0;
+        else if(!code->check.failedTick)
+            code->check.failedTick = MAX(code->tickCounter, 1);
 
         // an answer for the text that was handed over, once there is one
         code->check.shown = result->generation > code->check.minGeneration && result->state != TypeckMissing && result->state != TypeckFailed;
@@ -3878,20 +3927,34 @@ void initCode(Code* code, const CodeDeps* deps)
 
     picker_init(&code->picker);
 
+    TypeckResult last;
+
+    // a server that went is started again with the next cart
+    if(server)
+    {
+        lsp_take(server, NULL, &last);
+
+        if(last.state == TypeckFailed)
+        {
+            lsp_free(server);
+            server = NULL;
+        }
+    }
+
     if(checker || server)
     {
-        // answers made for the last cart are not this cart's
-        TypeckResult last;
-
-        if(server)
-            lsp_take(server, &last);
-        else
-            typeck_take(checker, &last);
-
         code->check.tc = checker;
         code->check.ls = server;
         snprintf(code->check.path, sizeof code->check.path, "%s", checkerPath);
-        code->check.minGeneration = last.generation;
+
+        // answers made for the last cart are not this cart's
+        lsp_forget(server);
+
+        if(checker)
+        {
+            typeck_take(checker, &last);
+            code->check.minGeneration = last.generation;
+        }
     }
 
     text_init(&code->text, src->data, (TextOptions){0}, textHistoryEnabled, code);
