@@ -731,19 +731,19 @@ static void testTypes(void)
                "const t = a ? B : C;\n"
                "const o = { k: MAX_SPEED };\n");
 
-    assert(syntaxOf("Point", Buffer) == SyntaxType_TYPE);          // the declaration
-    assert(syntaxOf("number", Buffer) == SyntaxType_TYPE);         // a builtin
-    assert(syntaxOf("Mode", Buffer) == SyntaxType_TYPE);           // enum
-    assert(syntaxOf("Enemy", Buffer) == SyntaxType_TYPE);          // class
+    assert(syntaxOf("Point", Buffer) == SyntaxType_TYPE);  // the declaration
+    assert(syntaxOf("number", Buffer) == SyntaxType_TYPE); // a builtin
+    assert(syntaxOf("Mode", Buffer) == SyntaxType_TYPE);   // enum
+    assert(syntaxOf("Enemy", Buffer) == SyntaxType_TYPE);  // class
     assert(syntaxOf("Point", strstr(Buffer, "let p")) == SyntaxType_TYPE);
     assert(syntaxOf("string", Buffer) == SyntaxType_TYPE);
-    assert(syntaxOf("Foo", Buffer) == SyntaxType_TYPE);            // after `:`, undeclared
-    assert(syntaxOf("Bar", Buffer) == SyntaxType_TYPE);            // after `?:`
+    assert(syntaxOf("Foo", Buffer) == SyntaxType_TYPE); // after `:`, undeclared
+    assert(syntaxOf("Bar", Buffer) == SyntaxType_TYPE); // after `?:`
     assert(syntaxOf("void", strstr(Buffer, "function")) == SyntaxType_TYPE);
     assert(syntaxOf("B :", strstr(Buffer, "const t")) != SyntaxType_TYPE); // a ternary
     assert(syntaxOf("C;", strstr(Buffer, "const t")) != SyntaxType_TYPE);
-    assert(syntaxOf("MAX_SPEED", Buffer) != SyntaxType_TYPE);      // a constant, in an object
-    assert(syntaxOf("const", Buffer) == SyntaxType_KEYWORD);       // nothing else moved
+    assert(syntaxOf("MAX_SPEED", Buffer) != SyntaxType_TYPE); // a constant, in an object
+    assert(syntaxOf("const", Buffer) == SyntaxType_KEYWORD);  // nothing else moved
     assert(syntaxOf("1", strstr(Buffer, "let p")) == SyntaxType_NUMBER);
 
     // TypeScript: not a member, not a call, not a key
@@ -767,7 +767,7 @@ static void testTypes(void)
     assert(syntaxOf("Foo", Buffer) == SyntaxType_TYPE);
     assert(syntaxOf("Array", Buffer) == SyntaxType_TYPE);
     assert(syntaxOf("string", Buffer) == SyntaxType_TYPE);
-    assert(syntaxOf("xs ", Buffer) == SyntaxType_COMMENT);          // the name stays a comment
+    assert(syntaxOf("xs ", Buffer) == SyntaxType_COMMENT); // the name stays a comment
     assert(syntaxOf("the list", Buffer) == SyntaxType_COMMENT);
     assert(syntaxOf("@type", Buffer) == SyntaxType_COMMENT);
     assert(syntaxOf("Enemy {}", Buffer) == SyntaxType_TYPE);
@@ -781,13 +781,13 @@ static void testTypes(void)
                "local function hit(e, n) end\n"
                "---@type table<string, Enemy[]>\nlocal all = {}\n"
                "local number = 1\n");
-    assert(syntaxOf("Enemy", Buffer) == SyntaxType_TYPE);           // the @class
+    assert(syntaxOf("Enemy", Buffer) == SyntaxType_TYPE); // the @class
     assert(syntaxOf("Base", Buffer) == SyntaxType_TYPE);
-    assert(syntaxOf("number", Buffer) == SyntaxType_TYPE);          // @field type
+    assert(syntaxOf("number", Buffer) == SyntaxType_TYPE); // @field type
     assert(syntaxOf("hp", Buffer) == SyntaxType_COMMENT);
     assert(syntaxOf("name", Buffer) == SyntaxType_COMMENT);
     assert(syntaxOf("string", Buffer) == SyntaxType_TYPE);
-    assert(syntaxOf("Enemy = {}", Buffer) == SyntaxType_TYPE);      // the code uses the declared class
+    assert(syntaxOf("Enemy = {}", Buffer) == SyntaxType_TYPE); // the code uses the declared class
     assert(syntaxOf("e ", strstr(Buffer, "@param")) == SyntaxType_COMMENT);
     assert(syntaxOf("nil", Buffer) == SyntaxType_TYPE);
     assert(syntaxOf("the count", Buffer) == SyntaxType_COMMENT);

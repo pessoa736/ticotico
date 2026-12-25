@@ -158,4 +158,3 @@ static inline char* dupText(const char* text)
 
     return copy;
 }
-

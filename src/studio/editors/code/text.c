@@ -519,15 +519,68 @@ static TypeLang typeLangOf(const tic_script* config)
 }
 
 static const char* const TsTypes[] = {
-    "any", "unknown", "never", "void", "number", "string", "boolean", "object", "symbol", "bigint",
-    "null", "undefined", "Array", "Promise", "Record", "Partial", "Required", "Readonly", "Pick", "Omit",
-    "Map", "Set", "Uint8Array", "Uint16Array", "Uint32Array", "Int8Array", "Int16Array", "Int32Array",
-    "Float32Array", "Float64Array", "Date", "RegExp", "Error", "Function", "Object", "ReadonlyArray",
+    "any",
+    "unknown",
+    "never",
+    "void",
+    "number",
+    "string",
+    "boolean",
+    "object",
+    "symbol",
+    "bigint",
+    "null",
+    "undefined",
+    "Array",
+    "Promise",
+    "Record",
+    "Partial",
+    "Required",
+    "Readonly",
+    "Pick",
+    "Omit",
+    "Map",
+    "Set",
+    "Uint8Array",
+    "Uint16Array",
+    "Uint32Array",
+    "Int8Array",
+    "Int16Array",
+    "Int32Array",
+    "Float32Array",
+    "Float64Array",
+    "Date",
+    "RegExp",
+    "Error",
+    "Function",
+    "Object",
+    "ReadonlyArray",
 };
 
 static const char* const CTypes[] = {
-    "int", "char", "short", "long", "float", "double", "void", "signed", "unsigned", "bool", "_Bool",
-    "size_t", "ptrdiff_t", "intptr_t", "uintptr_t", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64",
+    "int",
+    "char",
+    "short",
+    "long",
+    "float",
+    "double",
+    "void",
+    "signed",
+    "unsigned",
+    "bool",
+    "_Bool",
+    "size_t",
+    "ptrdiff_t",
+    "intptr_t",
+    "uintptr_t",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "s8",
+    "s16",
+    "s32",
+    "s64",
     "Vec",
 };
 
@@ -864,8 +917,12 @@ static void collectDeclaredTypes(TypeLang lang, const tic_script* config, const 
     static const char* const JsDecl[] = {"class"};
     static const char* const CDecl[] = {"struct", "union", "enum"};
 
-    const char* const* decl = lang == TypeLang_TS ? TsDecl : lang == TypeLang_JS ? JsDecl : lang == TypeLang_C ? CDecl : NULL;
-    const s32 declCount = lang == TypeLang_TS ? COUNT_OF(TsDecl) : lang == TypeLang_JS ? COUNT_OF(JsDecl) : lang == TypeLang_C ? COUNT_OF(CDecl) : 0;
+    const char* const* decl = lang == TypeLang_TS ? TsDecl : lang == TypeLang_JS ? JsDecl
+                                                         : lang == TypeLang_C    ? CDecl
+                                                                                 : NULL;
+    const s32 declCount = lang == TypeLang_TS ? COUNT_OF(TsDecl) : lang == TypeLang_JS ? COUNT_OF(JsDecl)
+                                                               : lang == TypeLang_C    ? COUNT_OF(CDecl)
+                                                                                       : 0;
 
     for(const char* pos = start; *pos; pos++)
     {
