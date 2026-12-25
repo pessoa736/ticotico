@@ -786,6 +786,8 @@ void tic_core_close(tic_mem* memory)
     tic_core_draw_cache_free(core);
 #endif
 
+    // memory->ram may have been a wasm cart's memory: the core's own is this one
+    free(memory->base_ram);
     free(core);
 }
 

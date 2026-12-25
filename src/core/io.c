@@ -208,7 +208,7 @@ void tic_core_tick_io(tic_mem* tic)
     // process gamepad
     for(s32 i = 0; i < COUNT_OF(core->state.gamepads.holds); i++)
     {
-        u32 mask = 1 << i;
+        u32 mask = 1u << i;
         u32 prevDown = core->state.gamepads.previous.data & mask;
         u32 down = tic->ram->input.gamepads.data & mask;
 
