@@ -123,7 +123,8 @@ jobs:
             Windows and macOS ask before opening them.
           - Android: the APK installs next to the official app (its id is
             com.nesbox.tic.fork). Its key changes with each build, so an update
-            needs the old one uninstalled.
+            needs the old one uninstalled, and that deletes the carts kept in
+            it: copy them out first. They are in the Files app, under TIC-80.
           - macOS arm64: built on an Intel machine for Apple Silicon and never run
             on one before the release. If it does not open, say so in an issue.
           - html: the web player, for a site of your own.
