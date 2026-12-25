@@ -8,9 +8,10 @@ on:
   # A branch with no pull request yet still builds on demand, through the
   # dispatch below, and the release path comes in through `workflow_call`.
   push:
-    # fork: this fork's branch builds on every push, and a build that passes
-    # with a new feature in it becomes a pre-release (fork-release.yml).
-    branches: [main, fork]
+    # master is this repository's main: it builds on every push, and a build
+    # that passes with a new feature in it becomes a pre-release
+    # (prerelease.yml).
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -133,10 +134,10 @@ jobs:
           cmake -G "Visual Studio 17 2022" -DCMAKE_BUILD_TYPE=Release -DBUILD_PRO=On -DBUILD_WITH_ALL=ON ..
           cmake --build . --config Release --parallel
 
-      # This fork keeps its PRO build out of the releases: a day as an
+      # Ticotico keeps its PRO build out of the releases: a day as an
       # artifact, to be copied into a private Drive by hand.
       - name: Deploy Pro
-        if: github.ref == 'refs/heads/fork'
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
@@ -306,10 +307,10 @@ jobs:
           cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_PRO=On -DBUILD_WITH_ALL=ON ..
           cmake --build . --parallel
 
-      # This fork keeps its PRO build out of the releases: a day as an
+      # Ticotico keeps its PRO build out of the releases: a day as an
       # artifact, to be copied into a private Drive by hand.
       - name: Deploy Pro
-        if: github.ref == 'refs/heads/fork'
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
@@ -472,10 +473,10 @@ jobs:
           cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_PRO=On -DBUILD_WITH_ALL=ON ..
           cmake --build . --parallel
 
-      # This fork keeps its PRO build out of the releases: a day as an
+      # Ticotico keeps its PRO build out of the releases: a day as an
       # artifact, to be copied into a private Drive by hand.
       - name: Deploy Pro
-        if: github.ref == 'refs/heads/fork'
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
@@ -751,10 +752,10 @@ jobs:
           cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DBUILD_PRO=On -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel 3
 
-      # This fork keeps its PRO build out of the releases: a day as an
+      # Ticotico keeps its PRO build out of the releases: a day as an
       # artifact, to be copied into a private Drive by hand.
       - name: Deploy Pro
-        if: github.ref == 'refs/heads/fork'
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
@@ -844,7 +845,7 @@ jobs:
           cmake --build . --config Release --parallel 3
 
   # === MacOS arm64, built on the Intel runner ===
-  # The fork's release takes its Apple Silicon player from here: GitHub's
+  # The pre-release takes its Apple Silicon player from here: GitHub's
   # macOS arm64 runners are often out of capacity and the job above was
   # cancelled for days. This is a cross build (-arch arm64 on an x86_64 host),
   # so nothing built here is run: the tests of that platform are the ones of
@@ -955,10 +956,10 @@ jobs:
           cmake -G Ninja $launcher -DCMAKE_BUILD_TYPE=Release -DBUILD_PRO=On -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel
 
-      # This fork keeps its PRO build out of the releases: a day as an
+      # Ticotico keeps its PRO build out of the releases: a day as an
       # artifact, to be copied into a private Drive by hand.
       - name: Deploy Pro
-        if: github.ref == 'refs/heads/fork'
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
@@ -2008,15 +2009,15 @@ jobs:
           name: "tic80-html-webgpu"
           path: build/players-webgpu/*
 
-  # === This fork's features, on every desktop platform ===
-  # checks.yml runs the tests on Linux x64 only. The fork's features (Lua 5.5,
-  # TypeScript, several files in one cart, the cart as a tree) run here on
+  # === What Ticotico adds to TIC-80, on every desktop platform ===
+  # checks.yml runs the tests on Linux x64 only. What is new here (Lua 5.5,
+  # TypeScript, several files in one cart, the git screen) runs here on
   # each desktop platform the players ship for, and a release waits for them.
   # The consoles, the Pi and the web build them above; they have no runner
   # that runs the tests. On macOS they run on Intel: the arm64 runners often
   # have no room, and a test job that never starts holds back the release.
-  fork-tests:
-    if: github.ref == 'refs/heads/fork'
+  desktop-tests:
+    if: github.ref == 'refs/heads/master'
     strategy:
       fail-fast: false
       matrix:
@@ -2085,18 +2086,18 @@ jobs:
           ctest --test-dir build-tests -C Release --output-on-failure \
             -R '^(lua-test|lua55-test|js-test|ts-test|multi-test|cartree-test|cartfiles-test|card-test|ccompile-test|vpu-test|code-text-test|code-suggest-test|typecheck-test|lsp-test|code-editor-test|git-test|git-screen-test|api-conformance)$'
 
-  # === This fork's pre-release ===
-  # Every platform built: a push to fork with a new feature in it publishes
-  # the players (fork-release.yml).
+  # === The pre-release ===
+  # Every platform built: a push to master with a new feature in it publishes
+  # the players (prerelease.yml).
   # sdl-macos and macos-arm64 are not waited for: no player of the release
   # comes from them (the Apple Silicon one is the cross build of
   # macos-arm64-cross), and GitHub's macOS arm64 runners are often out of
   # capacity, which cancelled them again and again and kept the release from
   # going out.
-  fork-release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fork'
-    needs: [fork-tests, windows, linux, linux-arm64, linux-arm64-gles, nintendo-3ds, nintendo-switch, macos-arm64-cross, macos, sdl-windows, sdl-linux, sdl-android, android, rpi-baremetal, rpi2-baremetal, rpi3-baremetal, rpi4-baremetal, html, html-webgpu]
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [desktop-tests, windows, linux, linux-arm64, linux-arm64-gles, nintendo-3ds, nintendo-switch, macos-arm64-cross, macos, sdl-windows, sdl-linux, sdl-android, android, rpi-baremetal, rpi2-baremetal, rpi3-baremetal, rpi4-baremetal, html, html-webgpu]
     permissions:
       contents: write
       actions: read
-    uses: ./.github/workflows/fork-release.yml
+    uses: ./.github/workflows/prerelease.yml

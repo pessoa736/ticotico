@@ -1,16 +1,14 @@
-name: Fork release
+name: Pre-release
 
-# Publishes this fork's players as a pre-release each time a Build of the fork
-# branch passes with a new feature in it: a commit since the last fork-* tag
-# whose subject starts with "feat" (feat: ..., feat(...): ...) or merges a
-# feat/ branch. build.yml calls it as its last job, on a push to fork, once
-# every platform has built. The players are the free ones, without PRO: the
-# PRO builds go to a private Drive, by hand.
+# Publishes the players as a pre-release each time a Build of master passes
+# with a new feature in it: a commit since the last ticotico-* tag whose
+# subject starts with "feat" (feat: ..., feat(...): ...) or merges a feat/
+# branch. build.yml calls it as its last job, on a push to master, once every
+# platform has built. The players are the free ones, without PRO: the PRO
+# builds go to a private Drive, by hand.
 #
-# It can also run from the Actions tab (Fork release, Run workflow), which
-# publishes the last Build of fork that passed whatever its commits are.
-# (A workflow_run trigger would be simpler, but it only fires for workflows
-# on the default branch, and this fork's default branch is the official main.)
+# It can also run from the Actions tab (Pre-release, Run workflow), which
+# publishes the last Build of master that passed whatever its commits are.
 
 on:
   workflow_call:
@@ -21,7 +19,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: fork-release
+  group: prerelease
   cancel-in-progress: false
 
 jobs:
@@ -38,15 +36,15 @@ jobs:
             id=${{ github.run_id }}
             sha=${{ github.sha }}
           else
-            gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch fork --status success \
+            gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch master --status success \
               --limit 1 --json databaseId,headSha > run.json
             id=$(jq -r '.[0].databaseId // empty' run.json)
             sha=$(jq -r '.[0].headSha // empty' run.json)
-            [ -n "$id" ] || { echo "no Build of the fork branch has passed yet" >&2; exit 1; }
+            [ -n "$id" ] || { echo "no Build of master has passed yet" >&2; exit 1; }
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "tag=fork-$(date -u +%Y.%m.%d)-${sha:0:7}" >> "$GITHUB_OUTPUT"
+          echo "tag=ticotico-$(date -u +%Y.%m.%d)-${sha:0:7}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
         with:
@@ -57,10 +55,11 @@ jobs:
         id: feats
         run: |
           git fetch --tags --quiet origin
-          last=$(git describe --tags --abbrev=0 --match 'fork-*' HEAD 2>/dev/null || true)
-          # the first release counts from the official main this fork follows
+          last=$(git describe --tags --abbrev=0 --match 'ticotico-*' HEAD 2>/dev/null || true)
+          # the first release counts from where the fork branch of
+          # pessoa736/TIC-80, with its last pre-release, became this repository
           range=${last:+$last..HEAD}
-          range=${range:-origin/main..HEAD}
+          range=${range:-8f0a4a7ed..HEAD}
           git log --format=%s "$range" | grep -E '^(feat[(:!]|Merge (branch .)?feat/)' | awk '!seen[$0]++' > feats.txt || true
           echo "since ${last:-the start}: $(wc -l < feats.txt) features"
           cat feats.txt
@@ -89,13 +88,13 @@ jobs:
               *) (cd "dl/$artifact" && zip -qr "../../players/$name.zip" .) ;;
             esac
           done <<'LIST'
-          tic80-windows-export tic80-fork-windows
-          tic80-linux-export tic80-fork-linux
-          tic80-linux-arm64-export tic80-fork-linux-arm64
-          tic80-macos-export tic80-fork-macos-intel
-          tic80-macos-arm64-cross-export tic80-fork-macos-arm64
-          tic80-html tic80-fork-html
-          tic80-android tic80-fork-android
+          tic80-windows-export ticotico-windows
+          tic80-linux-export ticotico-linux
+          tic80-linux-arm64-export ticotico-linux-arm64
+          tic80-macos-export ticotico-macos-intel
+          tic80-macos-arm64-cross-export ticotico-macos-arm64
+          tic80-html ticotico-html
+          tic80-android ticotico-android
           LIST
           ls -la players
 
@@ -105,7 +104,7 @@ jobs:
           tag=${{ steps.run.outputs.tag }}
           sha=${{ steps.run.outputs.sha }}
           {
-            echo "Players of this fork of TIC-80, from commit $sha of the fork branch."
+            echo "Players of Ticotico, a fantasy computer based on [TIC-80](https://github.com/nesbox/TIC-80), from commit $sha."
             echo
             if [ -s feats.txt ]; then
               echo "New since the last release:"
@@ -129,4 +128,4 @@ jobs:
           NOTES
           } > notes.md
           gh release create "$tag" players/* -R "$GITHUB_REPOSITORY" --target "$sha" \
-            --prerelease --title "TIC-80 fork $tag" --notes-file notes.md
+            --prerelease --title "Ticotico ${tag#ticotico-}" --notes-file notes.md
