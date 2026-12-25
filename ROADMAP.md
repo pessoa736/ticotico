@@ -178,6 +178,7 @@ Decidido em 25 de dezembro: o projeto se chama Ticotico e se apresenta como uma 
 - [ ] Ícone, tela de abertura e mascote (você escolhe; a sugestão é um tico-tico em pixel art)
 - [ ] README do `master`: o que é, o que muda do TIC-80, "baseado no TIC-80" e a licença MIT com o aviso de copyright do original
 - [ ] Nome na janela, no console, nos executáveis e no Android (hoje o id é `com.nesbox.tic.fork`)
+- [ ] Uma chave fixa para assinar o app do Android, junto com o id novo. Hoje cada Build usa uma chave descartável, então atualizar pede desinstalar a versão antiga, e isso apaga os carts guardados no celular
 
 **Pronto quando** quem abre o programa vê Ticotico e sabe que ele vem do TIC-80.
 
