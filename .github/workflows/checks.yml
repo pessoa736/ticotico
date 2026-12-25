@@ -14,7 +14,8 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    # master is this repository's main
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -44,7 +45,7 @@ jobs:
           set -euo pipefail
 
           # What to measure against: the branch a pull request targets, the
-          # commit a push landed on, main for a manual run.
+          # commit a push landed on, master for a manual run.
           case "${{ github.event_name }}" in
             pull_request)
               git fetch --no-tags origin "${{ github.base_ref }}"
@@ -54,8 +55,8 @@ jobs:
               base="${{ github.event.before }}"
               ;;
             *)
-              git fetch --no-tags origin main
-              base="origin/main"
+              git fetch --no-tags origin master
+              base="origin/master"
               ;;
           esac
 
@@ -239,6 +240,8 @@ jobs:
   # web build takes its row through Emscripten and node, the same drawing code
   # the html player runs.
   bench:
+    # Not on a push: its report is for whoever reviews a change, before it lands.
+    if: github.event_name != 'push'
     name: bench (${{ matrix.name }})
     strategy:
       fail-fast: false
@@ -318,8 +321,8 @@ jobs:
               base="${{ github.event.before }}"
               ;;
             *)
-              git fetch --no-tags origin main
-              base=origin/main
+              git fetch --no-tags origin master
+              base=origin/master
               ;;
           esac
 
