@@ -66,7 +66,7 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 - Os players de Linux e de macOS saem do zip prontos para abrir. Até o `fork-2026.12.25-8f0a4a7`, era preciso dar a permissão com `chmod +x tic80`
 - Todo push no `master` também roda o workflow **Checks** do oficial: formatação, `clang-tidy` e os testes todos
 - O pre-release não espera o `sdl-macos` nem o runner arm64 do GitHub, que no TIC-80 ficavam sem máquina muitas vezes (nas duas primeiras Builds do Ticotico, os dois rodaram); o jogador de Mac arm64 sai de uma build cruzada no runner Intel e é publicado sem teste num Mac de Apple Silicon
-- Publicado como `ticotico-...`: [`2026.12.25-070f28c`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-070f28c), com a tela de git e o LuaLS. O jogador de Linux foi baixado e aberto: commit, push e histórico funcionam nele
+- Publicados como `ticotico-...`: [`2026.12.25-29afe3b`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-29afe3b), com a tela de git, o LuaLS e os consertos do token no Windows e do toque no celular, e [`2026.12.25-070f28c`](https://github.com/pessoa736/ticotico/releases/tag/ticotico-2026.12.25-070f28c), o primeiro, sem esses dois consertos. Três jogadores do `29afe3b` foram baixados e abertos: no de Linux e no de Windows (pelo Wine), clone, commit e push com token funcionam; no da web, num celular simulado, o primeiro toque acerta o botão
 - Publicados ainda como `fork-...`: `2026.12.21-520ff7d`, `-c0ad697` e `-feb2e25`, `2026.12.22-e1c498b`, e `2026.12.25-24f9a4c`, `-90ca9fd`, `-12a032e` e `-8f0a4a7`
 
 ### Projeto num repo git
@@ -81,7 +81,7 @@ O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no
 - O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
 - Login por token colado: só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
 - No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull` e `git push`
-- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado e histórico. Teste novo, `git-screen-test`
+- Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado, um conflito com o PC resolvido no botão KEEP e histórico. Teste novo, `git-screen-test`
 - `help git`, `help files`, `help hotkeys` e a licença da libgit2 em `help license`
 
 O que há por baixo:
