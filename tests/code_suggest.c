@@ -355,6 +355,81 @@ static void testSpeed(void)
     puts("speed ok");
 }
 
+// The text from where `word` is made, asked from the `|` in the first file.
+static const char* made(const tic_script* script, const char* open, const char* other, const char* word, bool member)
+{
+    static char text[1024];
+
+    const char* bar = strchr(open, '|');
+    const s32 caret = (s32)(bar - open);
+
+    snprintf(text, sizeof text, "%.*s%s", caret, open, bar + 1);
+
+    const SuggestSource sources[] =
+        {
+            {.text = text, .size = (s32)strlen(text)},
+            {.name = "other", .script = script, .text = other, .size = other ? (s32)strlen(other) : 0},
+        };
+
+    s32 source, offset;
+
+    if(!suggest_define(script, sources, other ? 2 : 1, word, (s32)strlen(word), member, caret, &source, &offset))
+        return NULL;
+
+    return (source ? other : text) + offset;
+}
+
+static bool madeAt(const char* at, const char* text)
+{
+    return at && strncmp(at, text, strlen(text)) == 0;
+}
+
+static void testDefine(void)
+{
+    // a function, before or after the call, in every form
+    assert(madeAt(made(&Lua, "jump()|\nfunction jump() end\n", NULL, "jump", false), "jump() end"));
+    assert(madeAt(made(&Lua, "local function jump() end\njump()|", NULL, "jump", false), "jump() end"));
+    assert(madeAt(made(&Lua, "jump = function() end\njump()|", NULL, "jump", false), "jump = function"));
+    assert(madeAt(made(&Lua, "function p:jump() end\np:jump()|", NULL, "jump", true), "jump() end"));
+
+    // a variable: the first place that gives it a value
+    assert(madeAt(made(&Lua, "print(x)\nx=1\nx=2|", NULL, "x", false), "x=1"));
+    assert(!made(&Lua, "print(x) if x==1 then end|", NULL, "x", false));
+
+    // of the locals, the nearest above, and a parameter is one
+    assert(madeAt(made(&Lua, "local x=1\nlocal x=2\nx|\nlocal x=3", NULL, "x", false), "x=2"));
+    assert(madeAt(made(&Lua, "x=0\nfunction f(a, x) x| end", NULL, "x", false), "x) x"));
+    assert(madeAt(made(&Lua, "for i, item in pairs(t) do item| end", NULL, "item", false), "item in"));
+    assert(madeAt(made(&Lua, "local a, b = 1, 2\nb|", NULL, "b", false), "b = 1"));
+    assert(madeAt(made(&Lua, "f(x)\nx=1|", NULL, "x", false), "x=1"));
+
+    // a member is not the variable of the same name
+    assert(madeAt(made(&Lua, "p.x=1\nx=2\np.x|", NULL, "x", true), "x=1"));
+    assert(madeAt(made(&Lua, "p.x=1\nx=2\nx|", NULL, "x", false), "x=2"));
+
+    // comments and strings make nothing
+    assert(madeAt(made(&Lua, "-- x=0\ns='x=1'\nx=2|", NULL, "x", false), "x=2"));
+
+    // another file: its functions and globals, not its locals, and a function
+    // there wins over a value here
+    assert(madeAt(made(&Lua, "jump()|", "local y\nfunction jump() end", "jump", false), "jump() end"));
+    assert(madeAt(made(&Lua, "print(score)|", "score = 10", "score", false), "score = 10"));
+    assert(!made(&Lua, "print(score)|", "local score = 10", "score", false));
+    assert(madeAt(made(&Lua, "function go() end go()|", "function go(n) end", "go", false), "go() end"));
+
+    // classes, methods, arrows and C
+    assert(madeAt(made(&Ts, "new Foe()|\nclass Foe {}", NULL, "Foe", false), "Foe {}"));
+    assert(madeAt(made(&Ts, "class A { hit(n) { } }\na.hit(1)|", NULL, "hit", true), "hit(n)"));
+    assert(madeAt(made(&Ts, "const hit = (n) => n\nhit(1)|", NULL, "hit", false), "hit = "));
+    assert(madeAt(made(&Ts, "hit(1)|\nvoid hit(int n)\n{\n}", NULL, "hit", false), "hit(int n)"));
+    assert(madeAt(made(&Ts, "#define SPEED 2\nSPEED|", NULL, "SPEED", false), "SPEED 2"));
+
+    assert(suggest_api(&Lua, "spr", 3) && strncmp(suggest_api(&Lua, "spr", 3), "spr(", 4) == 0);
+    assert(!suggest_api(&Lua, "sprx", 4));
+
+    puts("define ok");
+}
+
 int main(void)
 {
     suggest_init(&S);
@@ -368,6 +443,7 @@ int main(void)
     testRanking();
     testIndexReuse();
     testLimits();
+    testDefine();
     testSpeed();
 
     suggest_free(&S);

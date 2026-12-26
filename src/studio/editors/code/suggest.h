@@ -131,6 +131,17 @@ u64 suggest_key(const struct tic_script* script, const SuggestSource* sources, s
 // Reads the names of every source into the index, unless it is already current.
 void suggest_index(Suggest* suggest, const struct tic_script* script, const SuggestSource* sources, s32 count);
 
+// Where `word` is made: the file it is in (a place in `sources`) and the offset
+// there. `caret` is where it was asked from in the first source, the open file:
+// a local or a parameter is the nearest one above it. A function or a type wins
+// over a variable, and the open file over the others. False when no file makes
+// it, an API name included.
+bool suggest_define(const struct tic_script* script, const SuggestSource* sources, s32 count, const char* word, s32 size, bool member,
+                    s32 caret, s32* source, s32* offset);
+
+// The signature of an API function, or NULL.
+const char* suggest_api(const struct tic_script* script, const char* name, s32 size);
+
 // The best names for `word` into the list, and how many. `member` is the word
 // of a member access, after a dot: only the names seen after one.
 s32 suggest_query(Suggest* suggest, const struct tic_script* script, const char* word, s32 size, bool member);

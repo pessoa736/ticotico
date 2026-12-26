@@ -192,7 +192,17 @@ struct Code
         char size[STUDIO_TEXT_BUFFER_WIDTH];
         tic_color color;
         int lineCount;
+        char message[STUDIO_TEXT_BUFFER_WIDTH + 1]; // in place of the line, for a moment
+        s32 messageTicks;
     } status;
+
+    // Where the caret was before it went to where a name is made.
+    struct
+    {
+        bool on;
+        s32 offset;
+        char file[CARTFILES_NAME];
+    } back;
 
     u32 tickCounter;
 
@@ -366,6 +376,7 @@ void codeCartChanged(Code*);
 
 void codeFind(Code*);
 void codeReplace(Code*);
+void codeDefinition(Code*);
 void codeGoto(Code*);
 void codeBookmarks(Code*);
 void codeOutline(Code*);

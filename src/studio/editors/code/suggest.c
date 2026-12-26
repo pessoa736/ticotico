@@ -125,12 +125,39 @@ static const char* skipBlank(const char* pos, const char* end)
     return pos;
 }
 
+// How sure a place is to be the one that makes a name.
+typedef enum
+{
+    DefineNone,
+    DefineAssigned, // name = ...
+    DefineLocal,    // local name, let name, for name, a parameter
+    DefineMethod,   // name(...) {
+    DefineNamed,    // function name, class name, #define name, name = function
+
+} Define;
+
+// The search for the place that makes one name.
+typedef struct
+{
+    const char* word;
+    s32 size;
+    bool member;
+    s32 caret; // in the open file, or -1
+
+    Define best;
+    s32 source;
+    s32 offset;
+
+} Seek;
+
 typedef struct
 {
     Suggest* suggest;
     const tic_script* script;
     s32 file;
     s16* table; // the names by hash, an index into the entries or -1
+
+    Seek* seek; // looking for one name, and no index is made
 
 } Scan;
 
@@ -242,8 +269,39 @@ static bool functionAfterEquals(const char* pos, const char* end)
     return false;
 }
 
+static void seekName(Scan* scan, const char* text, const char* name, s32 size, Define define, bool member)
+{
+    Seek* seek = scan->seek;
+
+    if(define == DefineNone || size != seek->size || memcmp(name, seek->word, size) != 0)
+        return;
+
+    // `a.x = 1` does not make the variable x, nor `local x` the member
+    if((define == DefineAssigned && member != seek->member) || (define == DefineLocal && seek->member))
+        return;
+
+    const s32 offset = (s32)(name - text);
+
+    if(define == DefineLocal)
+    {
+        // of the locals, the last one above the caret; one below it, or in
+        // another file, is another variable
+        if(scan->file != 0 || (seek->caret >= 0 && offset > seek->caret))
+            return;
+    }
+    else if(define == seek->best)
+        return;
+
+    if(define >= seek->best)
+    {
+        seek->best = define;
+        seek->source = scan->file;
+        seek->offset = offset;
+    }
+}
+
 // The names an annotation comment declares: `@class Name`, `@alias Name`, `@enum Name`, `@typedef {T} Name`.
-static void scanComment(Scan* scan, const char* pos, const char* end)
+static void scanComment(Scan* scan, const char* text, const char* pos, const char* end)
 {
     static const char* const Tags[] = {"@class", "@alias", "@enum", "@typedef", "@interface"};
 
@@ -268,7 +326,12 @@ static void scanComment(Scan* scan, const char* pos, const char* end)
             while(stop < end && (identChar(scan->script, *stop) || *stop == '.'))
                 stop++;
 
-            if(stop > name && identStart(*name))
+            if(stop == name || !identStart(*name))
+                continue;
+
+            if(scan->seek)
+                seekName(scan, text, name, (s32)(stop - name), DefineNamed, false);
+            else
                 addName(scan, name, (s32)(stop - name), SuggestType, false);
         }
     }
@@ -296,6 +359,41 @@ static bool isTypeKeyword(const char* word, s32 size)
     return false;
 }
 
+static bool isDeclareKeyword(const char* word, s32 size)
+{
+    static const char* const Words[] = {"local", "let", "const", "var", "global", "for", "my"};
+
+    for(s32 i = 0; i < (s32)COUNT_OF(Words); i++)
+        if((s32)strlen(Words[i]) == size && memcmp(Words[i], word, size) == 0)
+            return true;
+
+    return false;
+}
+
+// Whether a `{` follows the parentheses that open at `pos`: a method, or a C
+// function.
+static bool bodyAfterParens(const char* pos, const char* end)
+{
+    s32 depth = 0;
+
+    for(; pos < end; pos++)
+    {
+        if(*pos == '(')
+            depth++;
+        else if(*pos == ')' && --depth == 0)
+        {
+            for(pos++; pos < end && isspace((u8)*pos); pos++)
+                ;
+
+            return pos < end && *pos == '{';
+        }
+        else if(*pos == ';')
+            break;
+    }
+
+    return false;
+}
+
 static void scanSource(Scan* scan, const SuggestSource* source)
 {
     const tic_script* script = scan->script;
@@ -309,6 +407,13 @@ static void scanSource(Scan* scan, const SuggestSource* source)
     // after `function`, a name is a function; after `class`, a type
     bool pendingFunc = false;
     bool pendingType = false;
+
+    // after `local`, the names up to the `=` are new, and so are the ones in
+    // the parentheses of a function
+    bool declared = false;
+    bool params = false;
+    bool named = false; // the last word was a function's name, or its keyword
+    bool macro = false; // the last word was `#define`
 
     const char* pos = text;
 
@@ -326,7 +431,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
         {
             const char* close = findToken(pos + strlen(script->blockCommentStart), end, script->blockCommentEnd);
 
-            scanComment(scan, pos, close);
+            scanComment(scan, text, pos, close);
             pos = close < end ? close + strlen(script->blockCommentEnd) : end;
             continue;
         }
@@ -335,7 +440,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
         {
             const char* close = findToken(pos + strlen(script->blockCommentStart2), end, script->blockCommentEnd2);
 
-            scanComment(scan, pos, close);
+            scanComment(scan, text, pos, close);
             pos = close < end ? close + strlen(script->blockCommentEnd2) : end;
             continue;
         }
@@ -355,7 +460,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             while(close < end && *close != '\n')
                 close++;
 
-            scanComment(scan, pos, close);
+            scanComment(scan, text, pos, close);
             pos = close;
             continue;
         }
@@ -389,6 +494,14 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             if(c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '.' && c != ':')
                 pendingFunc = pendingType = false;
 
+            if(c == '(')
+                params = named, named = false;
+            else if(c == ')')
+                params = false;
+
+            if(c != ' ' && c != '\t' && c != ',')
+                declared = false;
+
             pos++;
             continue;
         }
@@ -420,6 +533,8 @@ static void scanSource(Scan* scan, const SuggestSource* source)
         {
             pendingFunc = isFunctionKeyword(word, size);
             pendingType = isTypeKeyword(word, size);
+            declared = isDeclareKeyword(word, size);
+            named = pendingFunc;
             continue;
         }
 
@@ -430,10 +545,14 @@ static void scanSource(Scan* scan, const SuggestSource* source)
         }
 
         SuggestKind kind = SuggestVar;
+        Define define = DefineNone;
+
+        named = false;
 
         if(pendingType)
         {
             kind = SuggestType;
+            define = DefineNamed;
             pendingType = false;
         }
         else if(pendingFunc)
@@ -444,15 +563,39 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             else
             {
                 kind = SuggestFunc;
+                define = DefineNamed;
+                named = true;
                 pendingFunc = false;
             }
         }
         else if(next == '(')
             kind = SuggestFunc;
         else if(next == '=' && after + 1 < end && after[1] != '=' && functionAfterEquals(after + 1, end))
+        {
             kind = SuggestFunc;
+            define = DefineNamed;
+        }
 
-        addName(scan, word, size, kind, member);
+        if(!scan->seek)
+        {
+            addName(scan, word, size, kind, member);
+            continue;
+        }
+
+        if(define == DefineNone)
+        {
+            if(macro)
+                define = DefineNamed;
+            else if(declared || (params && (prev == '(' || prev == ',')))
+                define = DefineLocal;
+            else if(next == '(' && !member && bodyAfterParens(after, end))
+                define = DefineMethod;
+            else if(next == '=' && after + 1 < end && after[1] != '=')
+                define = DefineAssigned;
+        }
+
+        macro = prev == '#' && size == (s32)STRLEN("define") && memcmp(word, "define", size) == 0;
+        seekName(scan, text, word, size, define, member);
     }
 }
 
@@ -545,6 +688,39 @@ void suggest_index(Suggest* suggest, const tic_script* script, const SuggestSour
     }
 
     free(table);
+}
+
+bool suggest_define(const tic_script* script, const SuggestSource* sources, s32 count, const char* word, s32 size, bool member,
+                    s32 caret, s32* source, s32* offset)
+{
+    Seek seek = {.word = word, .size = size, .member = member, .caret = caret};
+
+    if(size <= 0)
+        return false;
+
+    for(s32 i = 0; i < count; i++)
+    {
+        Scan scan = {.script = sources[i].script ? sources[i].script : script, .file = i, .seek = &seek};
+
+        scanSource(&scan, &sources[i]);
+    }
+
+    *source = seek.source;
+    *offset = seek.offset;
+
+    return seek.best != DefineNone;
+}
+
+const char* suggest_api(const tic_script* script, const char* name, s32 size)
+{
+    if(!isApiName(script, name, size))
+        return NULL;
+
+    for(s32 i = 0; i < (s32)COUNT_OF(ApiNames); i++)
+        if((s32)strlen(ApiNames[i].name) == size && memcmp(ApiNames[i].name, name, size) == 0)
+            return ApiNames[i].detail;
+
+    return NULL;
 }
 
 // --- Asking -----------------------------------------------------------------------

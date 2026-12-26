@@ -213,6 +213,7 @@ static const struct HotkeysRowCodeEditor
         {"CTRL+F", "Find."},
         {"CTRL+H", "Find and replace. TAB changes the field, UP/DOWN go through the matches, ENTER replaces one and SHIFT+ENTER all. With lines selected, only in them."},
         {"CTRL+G", "Go to line."},
+        {"ALT+D/CTRL+CLICK", "Go to where the name under the caret is made, in any file of the cart. ALT+D again goes back."},
         {"CTRL+P/N", "Move to previous/next line."},
         {"ALT/CTRL+LEFT", "Move to previous word."},
         {"ALT/CTRL+RIGHT", "Move to next word."},

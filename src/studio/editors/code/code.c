@@ -241,6 +241,13 @@ static void drawStatus(Code* code)
         tic_api_rect(code->tic, 0, y, TIC80_WIDTH, height, code->status.color);
     }
 
+    if(code->status.messageTicks > 0)
+    {
+        code->status.messageTicks--;
+        tic_api_print(code->tic, code->status.message, 0, statusY, code->view->theme.BG, true, 1, false);
+        return;
+    }
+
     tic_api_print(code->tic, code->status.line, 0, statusY, code->view->theme.BG, true, 1, false);
     tic_api_print(code->tic, code->status.size, TIC80_WIDTH - (s32)strlen(code->status.size) * TIC_FONT_WIDTH,
                   statusY, code->view->theme.BG, true, 1, false);
@@ -803,6 +810,7 @@ static void updateEditor(Code* code)
 
     code->cursor.delay = TEXT_CURSOR_DELAY;
 
+    code->status.messageTicks = 0;
     code->status.lineCount = getLinesCount(&code->text);
     if(code->file.on)
         snprintf(code->status.line, sizeof code->status.line, "%.20s %i/%i:%i", code->file.name, line + 1, code->status.lineCount + 1, column + 1);
@@ -1646,6 +1654,113 @@ static bool suggestMember(Code* code, const char* start)
     return *op == '>' && before == '-' && op - 1 > src && (isalnum_(&code->text, op[-2]) || op[-2] == ')' || op[-2] == ']');
 }
 
+// The cart's files for the index: the open one in full, the others as they are
+// in the cart, with their names in `files`. Returns how many.
+static s32 suggestSources(Code* code, SuggestSource sources[1 + CARTFILES_MAX], CartFile files[CARTFILES_MAX])
+{
+    s32 count = 0;
+
+    sources[count++] = (SuggestSource){.text = code->text.src, .size = (s32)strlen(code->text.src)};
+
+    if(code->file.on)
+    {
+        const s32 total = listFiles(code, files);
+        const char* cart = cartCode(code);
+
+        for(s32 i = 0; i < total && count <= CARTFILES_MAX; i++)
+            if(i != code->file.index && files[i].script)
+                sources[count++] = (SuggestSource){
+                    .name = files[i].name,
+                    .script = files[i].script,
+                    .text = cart + files[i].start,
+                    .size = files[i].end - files[i].start,
+                };
+    }
+
+    return count;
+}
+
+static void caretTo(Code* code, s32 offset)
+{
+    code->text.cursor.position = text_snap(code->text.src, code->text.src + MIN(offset, (s32)strlen(code->text.src)));
+    code->text.cursor.selection = NULL;
+    code->cursor.delay = 0;
+
+    updateColumn(&code->text);
+    centerScroll(code);
+    updateEditor(code);
+}
+
+static void statusMessage(Code* code, const char* text)
+{
+    snprintf(code->status.message, sizeof code->status.message, "%s", text);
+    code->status.messageTicks = 4 * TIC80_FRAMERATE;
+}
+
+// The caret goes to where the word under it is made, in any file of the cart.
+// Asked again there, it goes back to where it came from.
+void codeDefinition(Code* code)
+{
+    Text* text = &code->text;
+    const char* start = text->cursor.position;
+    const char* end = start;
+
+    while(start > text->src && isalnum_(text, start[-1]))
+        start--;
+
+    while(*end && isalnum_(text, *end))
+        end++;
+
+    const s32 size = (s32)(end - start);
+
+    if(size == 0)
+        return;
+
+    SuggestSource sources[1 + CARTFILES_MAX];
+    CartFile files[CARTFILES_MAX];
+    const s32 count = suggestSources(code, sources, files);
+    const s32 caret = (s32)(text->cursor.position - text->src);
+    const s32 word = (s32)(start - text->src);
+    s32 source = 0;
+    s32 offset = 0;
+
+    suggestClose(code);
+
+    if(!suggest_define(text->options.script, sources, count, start, size, suggestMember(code, start), caret, &source, &offset))
+    {
+        char message[sizeof code->status.message];
+        const char* api = suggest_api(text->options.script, start, size);
+
+        if(api)
+            snprintf(message, sizeof message, "%s", api);
+        else
+            snprintf(message, sizeof message, "%.*s: no definition", MIN(size, 20), start);
+
+        statusMessage(code, message);
+        return;
+    }
+
+    if(source == 0 && offset == word)
+    {
+        if(!code->back.on)
+            return;
+
+        code->back.on = false;
+
+        if(!code->file.on || codeOpenFile(code, code->back.file))
+            caretTo(code, code->back.offset);
+
+        return;
+    }
+
+    code->back.on = true;
+    code->back.offset = caret;
+    snprintf(code->back.file, sizeof code->back.file, "%s", code->file.name);
+
+    if(source == 0 || codeOpenFile(code, sources[source].name))
+        caretTo(code, offset);
+}
+
 // Looks at the word before the caret and opens, updates or closes the box.
 static void suggestRefresh(Code* code, bool force)
 {
@@ -1683,33 +1798,12 @@ static void suggestRefresh(Code* code, bool force)
         return;
     }
 
-    // the files: the open one in full, the others as they are in the cart, with
-    // their names in `files`
     SuggestSource sources[1 + CARTFILES_MAX];
     CartFile files[CARTFILES_MAX];
-    s32 count = 0;
+    const s32 count = suggestSources(code, sources, files);
 
-    sources[count++] = (SuggestSource){
-        .text = text->src,
-        .size = (s32)strlen(text->src),
-        .skipStart = offset,
-        .skipEnd = offset + size,
-    };
-
-    if(code->file.on)
-    {
-        const s32 total = listFiles(code, files);
-        const char* cart = cartCode(code);
-
-        for(s32 i = 0; i < total && count < (s32)COUNT_OF(sources); i++)
-            if(i != code->file.index && files[i].script)
-                sources[count++] = (SuggestSource){
-                    .name = files[i].name,
-                    .script = files[i].script,
-                    .text = cart + files[i].start,
-                    .size = files[i].end - files[i].start,
-                };
-    }
+    sources[0].skipStart = offset;
+    sources[0].skipEnd = offset + size;
 
     // the index is read again when the text changed and a moment has passed
     if(!code->suggest.built || code->tickCounter - code->suggest.builtTick >= SuggestRebuildTicks)
@@ -2096,6 +2190,11 @@ static bool viClipboardNewline(void* host)
     return clipboardHasNewline();
 }
 
+static void viDefinition(void* host)
+{
+    codeDefinition(host);
+}
+
 static void processKeyboard(Code* code)
 {
     tic_mem* tic = code->tic;
@@ -2107,6 +2206,14 @@ static void processKeyboard(Code* code)
        !keyboard_text_typed(tic))
     {
         codePicker(code);
+        return;
+    }
+
+    // Emacs has its own key for it, and ALT+D there deletes a word.
+    if(!code->view->frame.captured && keyPressed(code, emacsMode ? tic_key_period : tic_key_d) && tic_api_key(tic, tic_key_alt) &&
+       !tic_api_key(tic, tic_key_shift) && !keyboard_text_typed(tic))
+    {
+        codeDefinition(code);
         return;
     }
 
@@ -2140,6 +2247,7 @@ static void processKeyboard(Code* code)
                 .viewToggle = viViewToggle,
                 .clipboard = viClipboard,
                 .clipboardNewline = viClipboardNewline,
+                .definition = viDefinition,
             };
 
         code_vi_tick(&code->text, &vi);
@@ -2501,7 +2609,20 @@ static void processMouse(Code* code)
             }
             else
             {
-                if(mouseDblClicked(code, &rect, tic_mouse_left))
+                if(tic_api_key(tic, tic_key_ctrl) && (mouseDown(code, &rect, tic_mouse_left) || code->deps.mouse[tic_mouse_left].click))
+                {
+                    // CTRL+click: to where the name under the pointer is made
+                    if(mouseClicked(code, &rect, tic_mouse_left))
+                    {
+                        setCursorPositionVisual(code, (tic_api_mouse(tic).x - rect.x) / getFontWidth(code) + code->scroll.x,
+                                                (tic_api_mouse(tic).y - rect.y) / STUDIO_TEXT_HEIGHT + code->scroll.y);
+                        code->text.cursor.selection = NULL;
+                        codeDefinition(code);
+                    }
+
+                    code->cursor.mouseDownPosition = NULL;
+                }
+                else if(mouseDblClicked(code, &rect, tic_mouse_left))
                 {
                     code->text.cursor.selection = leftWordPos(&code->text);
                     code->text.cursor.position = rightWordPos(&code->text);

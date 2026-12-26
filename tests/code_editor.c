@@ -892,6 +892,72 @@ static void testSuggestFiles(void)
     puts("suggest files ok");
 }
 
+// ALT+D and CTRL+click: to where the name under the caret is made, in another
+// file of the cart too, and back.
+static void testDefinition(void)
+{
+    static const char Cart[] = "speed = 2\nspr(1)\nmake(speed)\n-- @@@ file: enemy.zz\nx = 1\nmake = 5\n";
+
+    setup(Cart);
+    View.options.singleFile = true;
+    frame();
+    assert(strcmp(codeOpenFileName(&Code_), "main") == 0);
+
+    // in the open file
+    Code_.text.cursor.position = strstr(Code_.text.src, "speed)") + 2;
+    modFrame(tic_key_alt, tic_key_d);
+    assert(Code_.text.cursor.position == Code_.text.src);
+    idleFrames(1);
+
+    // again, back to the word it came from
+    modFrame(tic_key_alt, tic_key_d);
+    assert(Code_.text.cursor.position == strstr(Code_.text.src, "speed)") + 2);
+    idleFrames(1);
+
+    // in the other file, and back
+    Code_.text.cursor.position = strstr(Code_.text.src, "make(");
+    modFrame(tic_key_alt, tic_key_d);
+    assert(strcmp(codeOpenFileName(&Code_), "enemy.zz") == 0);
+    assert(Code_.text.cursor.position == strstr(Code_.text.src, "make = 5"));
+    idleFrames(1);
+    modFrame(tic_key_alt, tic_key_d);
+    assert(strcmp(codeOpenFileName(&Code_), "main") == 0);
+    assert(Code_.text.cursor.position == strstr(Code_.text.src, "make("));
+    idleFrames(1);
+
+    // nowhere: the caret stays, and the status bar says the API's parameters
+    char* spr = strstr(Code_.text.src, "spr(");
+    Code_.text.cursor.position = spr;
+    modFrame(tic_key_alt, tic_key_d);
+    assert(Code_.text.cursor.position == spr);
+    assert(Code_.status.messageTicks > 0 && strncmp(Code_.status.message, "spr(", 4) == 0);
+    idleFrames(1);
+
+    // CTRL+click on the third line's `speed`
+    press(Tic, tic_key_unknown);
+    alsoDown(Tic, tic_key_ctrl);
+    Tic->ram->input.mouse.x = TIC80_OFFSET_LEFT + 7 * TIC_FONT_WIDTH;
+    Tic->ram->input.mouse.y = TIC80_OFFSET_TOP + View.editorTop + 2 * STUDIO_TEXT_HEIGHT + 2;
+    {
+        const s32 x = 7 * TIC_FONT_WIDTH;
+        const s32 y = View.editorTop + 2 * STUDIO_TEXT_HEIGHT + 2;
+
+        clickFrame(x, y);
+    }
+    assert(Code_.text.cursor.position == Code_.text.src);
+    assert(!Code_.text.cursor.selection);
+
+    // the whole code in one text
+    setup(Cart);
+    View.options.singleFile = false;
+    frame();
+    Code_.text.cursor.position = strstr(Code_.text.src, "make(");
+    modFrame(tic_key_alt, tic_key_d);
+    assert(Code_.text.cursor.position == strstr(Code_.text.src, "make = 5"));
+
+    puts("definition ok");
+}
+
 static u8 pixelAt(s32 x, s32 y);
 
 // Frames, for up to a minute, while the checker works on its thread.
@@ -2692,6 +2758,7 @@ int main(void)
     testSuggest();
     testSuggestMouse();
     testSuggestFiles();
+    testDefinition();
     testJustSwitched();
     testUtf8Display();
     testMinimapGeometry();

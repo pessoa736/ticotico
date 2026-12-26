@@ -118,6 +118,7 @@ enum
     CodeActionFind = 100,
     CodeActionReplace,
     CodeActionGoto,
+    CodeActionDefinition,
     CodeActionBookmarks,
     CodeActionOutline,
     CodeActionFont,
@@ -244,6 +245,7 @@ static void menubarCodeAction(void* data, s32 id)
         case CodeActionFind: codeFind(code); break;
         case CodeActionReplace: codeReplace(code); break;
         case CodeActionGoto: codeGoto(code); break;
+        case CodeActionDefinition: codeDefinition(code); break;
         case CodeActionBookmarks: codeBookmarks(code); break;
         case CodeActionOutline: codeOutline(code); break;
         case CodeActionFont: studioCodeViewToggle(studio, CodeViewFont); break;
@@ -760,6 +762,18 @@ static MenuBarItem MenubarBanks[] =
 #undef BANK_ITEM
 #endif
 
+static MenuBarItem MenubarCodeView[] =
+    {
+        MENU_TOGGLE("TINY FONT", "ALT+F", menubarCodeAction, CodeActionFont),
+        MENU_TOGGLE_ICON("SHADOW", "ALT+S", menubarCodeAction, CodeActionShadow, tic_icon_shadow),
+        MENU_TOGGLE_ICON("LINES", "ALT+L", menubarCodeAction, CodeActionLineNumbers, tic_icon_line_numbers),
+        MENU_TOGGLE("SIDEBAR", NULL, menubarCodeAction, CodeActionSidebar),
+        MENU_TOGGLE("STATUSBAR", NULL, menubarCodeAction, CodeActionStatusbar),
+        MENU_TOGGLE("MINIMAP", NULL, menubarCodeAction, CodeActionMinimap),
+};
+
+static const MenuBarCategory MenubarCodeViewMenu = MENU_CATEGORY("VIEW", MenubarCodeView);
+
 static MenuBarItem MenubarCodeApp[] =
     {
         MENU_ITEM_ICON("FIND", "CTRL+F", menubarCodeAction, CodeActionFind, tic_icon_find),
@@ -767,14 +781,10 @@ static MenuBarItem MenubarCodeApp[] =
         MENU_ITEM_ICON("GOTO", "CTRL+G", menubarCodeAction, CodeActionGoto, tic_icon_goto),
         MENU_ITEM_ICON("BOOKMARKS", "CTRL+B", menubarCodeAction, CodeActionBookmarks, tic_icon_bookmark),
         MENU_ITEM_ICON("OUTLINE", "CTRL+O", menubarCodeAction, CodeActionOutline, tic_icon_outline),
+        MENU_ITEM("DEFINITION", "ALT+D", menubarCodeAction, CodeActionDefinition),
         MENU_ITEM("CHARMAP", "ALT+C", menubarCodeAction, CodeActionPicker),
         MENU_SEPARATOR,
-        MENU_TOGGLE("TINY FONT", "ALT+F", menubarCodeAction, CodeActionFont),
-        MENU_TOGGLE_ICON("SHADOW", "ALT+S", menubarCodeAction, CodeActionShadow, tic_icon_shadow),
-        MENU_TOGGLE_ICON("LINES", "ALT+L", menubarCodeAction, CodeActionLineNumbers, tic_icon_line_numbers),
-        MENU_TOGGLE("SIDEBAR", NULL, menubarCodeAction, CodeActionSidebar),
-        MENU_TOGGLE("STATUSBAR", NULL, menubarCodeAction, CodeActionStatusbar),
-        MENU_TOGGLE("MINIMAP", NULL, menubarCodeAction, CodeActionMinimap),
+        MENU_SUBMENU("VIEW", &MenubarCodeViewMenu),
         MENU_TOGGLE("ALL FILES", NULL, menubarCodeAction, CodeActionAllFiles),
         MENU_TOGGLE("SUGGEST", NULL, menubarCodeAction, CodeActionSuggest),
         MENU_TOGGLE("CHECK", NULL, menubarCodeAction, CodeActionCheck),
@@ -1229,15 +1239,15 @@ void studiomenu_sync_editor(Studio* studio, Menubar* bar, EditorMode mode, void*
 
             // These two are VI-only: in the standard keybind ALT+F moves a
             // word and ALT+S does nothing.
-            menubarAccel(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionFont, vi ? "ALT+F" : NULL);
-            menubarAccel(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionShadow, vi ? "ALT+S" : NULL);
+            menubarAccel(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionFont, vi ? "ALT+F" : NULL);
+            menubarAccel(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionShadow, vi ? "ALT+S" : NULL);
 
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionFont, code->altFont);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionShadow, code->shadowText);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionLineNumbers, code->lineNumbers);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionSidebar, code->showGutter);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionStatusbar, code->showStatusbar);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionMinimap, code->showMinimap);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionFont, code->altFont);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionShadow, code->shadowText);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionLineNumbers, code->lineNumbers);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionSidebar, code->showGutter);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionStatusbar, code->showStatusbar);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionMinimap, code->showMinimap);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionAllFiles, !code->file.on);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionSuggest, studio_config_get(studio)->data.options.codeSuggest);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionCheck, studio_config_get(studio)->data.options.codeCheck);
