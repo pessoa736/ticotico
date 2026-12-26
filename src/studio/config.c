@@ -362,6 +362,9 @@ static void loadOptions(Config* config)
 
                 if(json_has("openLast", 0))
                     options->openLast = json_bool("openLast", 0);
+
+                if(json_has("clockMeter", 0))
+                    options->clockMeter = json_bool("clockMeter", 0);
 #endif
             }
         }
@@ -419,7 +422,8 @@ static void saveOptions(Config* config)
             "\"codeCheck\":%s, "
             "\"autohide\":%s, "
             "\"compactBar\":%s, "
-            "\"openLast\":%s"
+            "\"openLast\":%s, "
+            "\"clockMeter\":%s"
 #endif
             " }",
 #if defined(CRT_SHADER_SUPPORT)
@@ -455,7 +459,8 @@ static void saveOptions(Config* config)
             bool2str(options->codeCheck),
             bool2str(options->autohide),
             bool2str(options->compactBar),
-            bool2str(options->openLast)
+            bool2str(options->openLast),
+            bool2str(options->clockMeter)
 #endif
     );
 

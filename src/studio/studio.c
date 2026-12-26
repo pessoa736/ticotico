@@ -33,6 +33,7 @@
 #include "menubar.h"
 #include "studiomenu.h"
 #include "recent.h"
+#include "meter.h"
 
 static void drawStudioMenubar(Studio* studio);
 #endif
@@ -88,6 +89,7 @@ static MapView mapFrame(Studio* studio);
 #include "screens/menu.h"
 #include "screens/mainmenu.h"
 
+#include "core/core.h"
 #include "fs.h"
 #include "typecheck.h"
 #include "lsp.h"
@@ -356,6 +358,7 @@ struct Studio
 
 #if defined(BUILD_EDITORS)
     Recent recent;
+    Meter meter;
 #endif
 
     // The cart service's inputs, kept here so a queued load-by-hash outlives
@@ -950,6 +953,41 @@ Boot* getBoot(Studio* studio)
 // just happen to be 7.
 #define POPUP_HEIGHT (TIC_FONT_HEIGHT + 1)
 
+// The frame's cycles are all counted here: the blit ran its scanlines.
+static void drawMeter(Studio* studio)
+{
+    tic_mem* tic = studio->tic;
+    const tic_core* core = (const tic_core*)tic;
+
+    if(studio->mode != TIC_RUN_MODE)
+        return;
+
+    meter_frame(&studio->meter, &(MeterFrame){
+                                    .used = core->clock.used,
+                                    .budget = core->clock.budget,
+                                    .vpuUsed = core->clock.vpuUsed,
+                                    .vpuBudget = core->clock.vpuBudget,
+                                    .skipped = core->clock.skipped,
+                                });
+
+    if(!getConfig(studio)->options.clockMeter)
+        return;
+
+    meter_draw(&studio->meter, tic->product.screen, &studio->systemFont.alt,
+               &getConfig(studio)->cart->bank0.palette.vbank0);
+
+#if defined(BUILD_RENDER_CACHE)
+    // the next picture is drawn whole, with no meter left in it
+    tic_core_invalidate(tic);
+#endif
+}
+
+static void switchClockMeter(Studio* studio)
+{
+    studio->config->data.options.clockMeter = !studio->config->data.options.clockMeter;
+    studio->config->saveOptions(studio->config);
+}
+
 static void drawPopup(Studio* studio)
 {
     if(studio->anim.movie != &studio->anim.idle)
@@ -1107,6 +1145,10 @@ static void initRunMode(Studio* studio)
     };
 
     run_init(studio->run, &deps);
+
+#if defined(BUILD_EDITORS)
+    meter_reset(&studio->meter);
+#endif
 }
 
 #if defined(BUILD_EDITORS)
@@ -3142,6 +3184,9 @@ static void processShortcuts(Studio* studio)
         // studio has no use for them there.
         if((studio->runState.owner != RUN_FROM_PLAYER && !showGameMenu(studio)) || studio->mode != TIC_RUN_MODE)
         {
+            if(studio->mode == TIC_RUN_MODE && keyboard_pressed_once(studio->tic, tic_key_f10))
+                switchClockMeter(studio);
+
             if(keyboard_pressed_once(studio->tic, Apps[TIC_CODE_MODE].hotkey))
             {
                 if(studio->mode != TIC_CODE_MODE)
@@ -3931,6 +3976,7 @@ void studio_tick(Studio* studio, tic80_input input)
         if(isRecordFrame(studio))
             recordFrame(studio, tic->product.screen);
 
+        drawMeter(studio);
         drawPopup(studio);
 #endif
     }

@@ -173,7 +173,7 @@ static const struct HotkeysRowGeneral
         {"F7", "Assign cover image while in game."},
         {"F8", "Take a screenshot."},
         {"F9", "Start/stop GIF video recording."},
-        {"F10", "Focus the menu bar."},
+        {"F10", "Focus the menu bar, or show the clock meter while in game."},
         {"F11/ALT+ENTER", "Fullscreen/window mode."},
         {
             "CTRL+Q",

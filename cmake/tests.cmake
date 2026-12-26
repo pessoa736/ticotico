@@ -90,6 +90,15 @@ if(BUILD_TESTS)
     target_link_libraries(menubar-test PRIVATE tic80core)
     tic80_add_test(menubar-test)
 
+    # The clock meter is numbers in and pixels out.
+    add_executable(meter-test
+        ${CMAKE_SOURCE_DIR}/tests/meter.c
+        ${CMAKE_SOURCE_DIR}/src/studio/meter.c
+    )
+
+    target_link_libraries(meter-test PRIVATE tic80core)
+    tic80_add_test(meter-test)
+
     # The gamepad header is compiled with its test backend here: the slot
     # policy, the deadzone and the stick are exercised with no pad plugged in,
     # and on every platform — the platform backends above it need none of this.

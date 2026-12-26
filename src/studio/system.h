@@ -199,6 +199,7 @@ extern "C"
             bool autohide;
             bool compactBar;
             bool openLast; // start with the last cart open
+            bool clockMeter;
 #endif
         } options;
 

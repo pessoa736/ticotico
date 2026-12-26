@@ -83,6 +83,7 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/studiomenu.c
     ${TIC80_SRC}/studio/lines.c
     ${TIC80_SRC}/studio/recent.c
+    ${TIC80_SRC}/studio/meter.c
     ${TIC80_SRC}/studio/export.c
     ${TIC80_SRC}/studio/rom.c
     ${TIC80_SRC}/studio/config.c

@@ -510,6 +510,7 @@ enum
     OptionAutohide,
     OptionCompact,
     OptionOpenLast,
+    OptionClockMeter,
 #if defined(BUILD_SURF)
     OptionAutosave,
 #endif
@@ -550,6 +551,10 @@ static void menubarOption(void* data, s32 id)
 
         case OptionOpenLast:
             config->data.options.openLast = !config->data.options.openLast;
+            break;
+
+        case OptionClockMeter:
+            config->data.options.clockMeter = !config->data.options.clockMeter;
             break;
 
 #if defined(BUILD_SURF)
@@ -739,6 +744,7 @@ static MenuBarItem MenubarOptions[] =
         MENU_TOGGLE("COMPACT BAR", NULL, menubarOption, OptionCompact),
         MENU_SEPARATOR,
         MENU_TOGGLE("OPEN LAST CART", NULL, menubarOption, OptionOpenLast),
+        MENU_TOGGLE("CLOCK METER", "F10", menubarOption, OptionClockMeter),
 #if defined(BUILD_SURF)
         MENU_TOGGLE("SAVE SURF CARTS", NULL, menubarOption, OptionAutosave),
 #endif
@@ -1216,6 +1222,7 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutohide, bar->autohide);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionCompact, bar->compact);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionOpenLast, config->data.options.openLast);
+    menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionClockMeter, config->data.options.clockMeter);
 #if defined(BUILD_SURF)
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutosave, config->data.options.autosave);
 #endif
