@@ -2,14 +2,14 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`67a05b6`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`b884cea`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [16. README e wiki](#16-readme-e-wiki) | Juntar o README ([PR 10](https://github.com/pessoa736/ticotico/pull/10)) e publicar a wiki, já escrita | A wiki, a primeira página |
-| 2 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
+| 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
+| 2 | [18. Servidor MCP](#18-servidor-mcp) | Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), já testado no Linux | Os testes no Windows e no Mac |
 | 3 | [17. Qualidade de vida](#17-qualidade-de-vida) | Cópia de segurança, prévia de animação, exportar com o jogador próprio | Nada |
 | 4 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
 | 5 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
@@ -18,7 +18,7 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`67a05b6`
 | 8 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9), e as pequenas melhorias da 17.
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), o clock em Lua, JS e TypeScript (9), as pequenas melhorias da 17 e o README (16).
 
 **Esperando você:**
 
@@ -31,13 +31,10 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-Em inglês, como o programa, com uma versão em português do README. Vem depois do nome, para as imagens já saírem certas. O roteiro das páginas está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 14 páginas: instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
-- [ ] README do `master`: hoje é o do TIC-80, com os downloads, a loja e a comunidade dele. O novo diz o que é o Ticotico, o que muda, onde baixar, como compilar e os créditos
-- [ ] `README.pt-BR.md`
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Wiki só com o que é do Ticotico: instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, git, checagem no editor, paleta e compatibilidade. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki)
-- [ ] Página de referência gerada por `export help`, para não ficar velha
+- [ ] Enviar as 14 páginas
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
 
@@ -60,11 +57,8 @@ As pequenas já estão prontas (veja o [CHANGELOG](CHANGELOG.md#pequenas-melhori
 
 O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), abre um cart, muda, roda e vê a tela. Fica dentro do próprio programa, em `ticotico --mcp`, sem janela e sem instalar mais nada. As ferramentas e os cuidados estão no [plano](plan.md#servidor-mcp).
 
-- [ ] Rodar e ver: abrir um cart, rodar alguns quadros com botões apertados e devolver a imagem, o `trace` e o erro com a linha
-- [ ] Editar: arquivos do cart, tiles, mapa, paleta e sons
-- [ ] Conferir: a checagem do editor e a API do `help` como consulta
-- [ ] Limites: só os carts da pasta escolhida, nada de `git push`, e uma cópia antes de cada save. A cópia nasce aqui, e a etapa 17 a leva para o editor
-- [ ] Teste no CI, e a página na wiki
+- [ ] Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), com as 18 ferramentas, a cópia antes de cada save e o teste no CI
+- [ ] Uma conversa de verdade: o Claude faz um jogo pequeno pelo servidor, com o editor aberto ao lado
 
 **Pronto quando** o Claude faz um jogo pequeno do zero, vendo a tela, e o editor aberto ao lado mostra cada save (ele já recarrega o cart quando o arquivo muda).
 

@@ -71,6 +71,12 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Conserto no Linux: fechar o programa logo depois de abrir podia dar falha de segmentação, na biblioteca de rede (`patches/naett-linux-exit.patch`)
 - Os testes passaram no Linux, no Windows e no macOS. Nada disto foi aberto num celular
 
+### README (26/12)
+
+- O [README](https://github.com/pessoa736/ticotico/blob/master/README.md) é o do Ticotico, em inglês e [em português](https://github.com/pessoa736/ticotico/blob/master/README.pt-BR.md): o que é, o que muda, onde baixar e os créditos ao TIC-80. O de antes era o do oficial, com os downloads e a loja dele
+- Como compilar foi para o [BUILD.md](https://github.com/pessoa736/ticotico/blob/master/BUILD.md)
+- Os lançamentos deixam de ser "pre-release", e os links de download do README apontam sempre para o mais novo
+
 ### Executável `ticotico` (26/12)
 
 - `ticotico.exe` no Windows e `ticotico` no Linux e no macOS; `ticotico.3dsx` e `ticotico.nro` nos consoles. Um atalho ou script que chama `tic80` precisa trocar
