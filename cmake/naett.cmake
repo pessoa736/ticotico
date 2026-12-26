@@ -41,15 +41,21 @@ endif()
 if(USE_NAETT)
     set(NAETT_SRC ${THIRDPARTY_DIR}/naett/naett.c)
 
-    # On Android, naett connects before it says which method it wants: a PUT
-    # and a DELETE go out as a POST. The build takes a corrected copy. git
-    # looks for no repository here, so the build folder can be anywhere.
+    # naett has a mistake on each of these two systems (patches/README.md), and
+    # the build takes a corrected copy. git looks for no repository here, so the
+    # build folder can be anywhere.
     if(ANDROID)
+        set(NAETT_PATCH naett-android-method.patch)
+    elseif(LINUX AND GIT_EXECUTABLE)
+        set(NAETT_PATCH naett-linux-exit.patch)
+    endif()
+
+    if(NAETT_PATCH)
         set(NAETT_BUILD_ROOT ${CMAKE_CURRENT_BINARY_DIR}/vendor/naett)
         configure_file(${NAETT_SRC} ${NAETT_BUILD_ROOT}/naett.c COPYONLY)
         execute_process(
             COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}/vendor
-                    ${GIT_EXECUTABLE} apply --ignore-whitespace ${CMAKE_SOURCE_DIR}/patches/naett-android-method.patch
+                    ${GIT_EXECUTABLE} apply --ignore-whitespace ${CMAKE_SOURCE_DIR}/patches/${NAETT_PATCH}
             WORKING_DIRECTORY ${NAETT_BUILD_ROOT}
             COMMAND_ERROR_IS_FATAL ANY
         )
