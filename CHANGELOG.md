@@ -30,6 +30,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Nome:** a janela, os menus, o `help` e o `--version` dizem Ticotico. A pasta dos carts ainda se chama `TIC-80` (`TIC_FOLDER`), até existir a cópia para uma nova
 - **Versão própria:** a data do commit, como nos lançamentos. A do TIC-80 de base aparece no `help version` e no `--version`
 
+### Ícones (26/12)
+
+- O tico-tico em cima das listras, no amarelo desbotado, em Windows, macOS, Linux, Android, web, 3DS, Switch e Tanmatsu. Nos tamanhos pequenos, o pássaro aparece de perto. No Android 8 ou mais novo, o celular recorta o ícone no formato dele
+- `tools/icons.py` desenha todos a partir dos pixels do pássaro. O ícone da janela e a marca do menu saem dos tiles do `config.js`
+- A moldura dos carts `.png` tem as cores da paleta, o pássaro e `based on TIC-80`
+- Na web, o fundo em volta do jogo é o preto da paleta, e a página e o app instalado se chamam Ticotico
+
 ### Fork em dia (20/12)
 
 - Código antigo (Lua 5.4) guardado em `antigo/lua54`; `main` trazido para o commit atual do oficial (1.5-dev)
