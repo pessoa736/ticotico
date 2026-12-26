@@ -1242,8 +1242,8 @@ static void tellSample(MText* out, const tic_sample* sample, s32 id)
     mtext_add(out, any ? "}}" : "}");
 }
 
-static const char Commands[] = {
-#define COMMAND_DEF(name, letter, ...) (#letter)[0],
+static const char* const Commands[] = {
+#define COMMAND_DEF(name, letter, ...) #letter,
     MUSIC_CMD_LIST(COMMAND_DEF)
 #undef COMMAND_DEF
 };
@@ -1260,7 +1260,7 @@ static void tellRow(MText* out, const tic_track_row* row)
     if(row->command)
     {
         const size_t size = strlen(text);
-        snprintf(text + size, sizeof text - size, "%s%c%X%X", size ? " " : "", Commands[row->command], row->param1, row->param2);
+        snprintf(text + size, sizeof text - size, "%s%c%X%X", size ? " " : "", Commands[row->command][0], row->param1, row->param2);
     }
 
     mtext_json(out, text);
@@ -1532,7 +1532,7 @@ static bool writeRow(const char* text, tic_track_row* row)
         return false;
 
     for(s32 i = 1; i < COUNT_OF(Commands); i++)
-        if(toupper((u8)command[0]) == Commands[i])
+        if(toupper((u8)command[0]) == Commands[i][0])
         {
             const s32 params = (s32)strtol(command + 1, NULL, 16);
             row->command = (u8)(i & 7);
