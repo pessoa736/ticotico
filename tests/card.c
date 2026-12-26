@@ -176,9 +176,9 @@ static void saveShot(const char* path)
 
     fprintf(file, "P6\n%i %i\n255\n", TIC80_WIDTH, TIC80_HEIGHT);
 
-    // sweetie 16, the studio's palette
-    static const u32 Palette[] = {0x1a1c2c, 0x5d275d, 0xb13e53, 0xef7d57, 0xffcd75, 0xa7f070, 0x38b764, 0x257179,
-                                  0x29366f, 0x3b5dc9, 0x41a6f6, 0x73eff7, 0xf4f4f4, 0x94b0c2, 0x566c86, 0x333c57};
+    // the studio's palette
+    static const u32 Palette[] = {0x0b0709, 0x5a0c1f, 0xd6141f, 0xf7961a, 0xefd48a, 0xbcbd4e, 0x6f7d2e, 0x15323c,
+                                  0x8b3216, 0x1f7480, 0xff6f4e, 0x48b3c5, 0xfdf9ef, 0xc9b8a3, 0x8b7466, 0x362528};
 
     for(s32 i = 0; i < TIC80_WIDTH * TIC80_HEIGHT; i++)
     {
