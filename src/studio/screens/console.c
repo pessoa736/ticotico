@@ -285,6 +285,8 @@ static const struct HotkeysRowSpriteEditor
             "V",
             "Toggle vertical symmetry.",
         },
+        {"P", "Play the selected sprite and the next ones as an animation."},
+        {", .", "Fewer/more frames in the animation; with SHIFT, faster/slower."},
 };
 
 static const struct HotkeysRowMapEditor

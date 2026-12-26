@@ -139,6 +139,7 @@ enum
     SpriteActionTiles = 200,
     SpriteActionSprites,
     SpriteActionFlags,
+    SpriteActionPlay,
     SpriteActionDraw,
     SpriteActionPick,
     SpriteActionSelect,
@@ -346,6 +347,8 @@ static void menubarSpriteAction(void* data, s32 id)
         case SpriteActionPage2: spriteSelectPage(sprite, 1); break;
         case SpriteActionPage3: spriteSelectPage(sprite, 2); break;
         case SpriteActionPage4: spriteSelectPage(sprite, 3); break;
+
+        case SpriteActionPlay: spriteTogglePlay(sprite); break;
 
         case SpriteActionFlags:
             if(sprite->blit.mode != tic_bpp_4)
@@ -875,6 +878,7 @@ static MenuBarItem MenubarSpriteTools[] =
         MENU_ITEM_ICON("ERASE", "8", menubarSpriteAction, SpriteActionErase, tic_icon_tinyerase),
         MENU_SEPARATOR,
         MENU_TOGGLE("FLAGS", NULL, menubarSpriteAction, SpriteActionFlags),
+        MENU_TOGGLE("ANIMATION", "P", menubarSpriteAction, SpriteActionPlay),
 };
 
 static const MenuBarCategory MenubarSpriteToolsMenu = MENU_CATEGORY("TOOLS", MenubarSpriteTools);
@@ -1329,6 +1333,7 @@ void studiomenu_sync_editor(Studio* studio, Menubar* bar, EditorMode mode, void*
             menubarCheck(MenubarSpriteApp, COUNT_OF(MenubarSpriteApp), SpriteActionTiles, sprite->blit.bank == 0);
             menubarCheck(MenubarSpriteApp, COUNT_OF(MenubarSpriteApp), SpriteActionSprites, sprite->blit.bank == 1);
             menubarCheck(MenubarSpriteTools, COUNT_OF(MenubarSpriteTools), SpriteActionFlags, sprite->flags.show);
+            menubarCheck(MenubarSpriteTools, COUNT_OF(MenubarSpriteTools), SpriteActionPlay, sprite->play.on);
             menubarEnable(MenubarSpriteTools, COUNT_OF(MenubarSpriteTools), SpriteActionFlags, sprite->blit.mode == tic_bpp_4);
 
             menubarCheck(MenubarSpriteTools, COUNT_OF(MenubarSpriteTools), SpriteActionDraw, sprite->mode == SPRITE_DRAW_MODE);
