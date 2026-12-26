@@ -424,6 +424,20 @@ if(BUILD_TESTS)
     endif()
     tic80_add_test(fs-test)
 
+    # The folder a desktop keeps the files in, and the copy of TIC-80's into it:
+    # real folders, with no studio. On every desktop, since each has a walk of
+    # its own.
+    if(NOT EMSCRIPTEN AND NOT ANDROID)
+        add_executable(folder-test
+            ${CMAKE_SOURCE_DIR}/tests/folder.c
+            ${CMAKE_SOURCE_DIR}/src/system/folder.c
+        )
+
+        target_include_directories(folder-test PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
+        target_compile_definitions(folder-test PRIVATE BUILD_EDITORS)
+        tic80_add_test(folder-test)
+    endif()
+
     # The get bridge over the request primitive: tests/net.c holds the fake
     # primitive, net.c built with NET_TEST supplies only tic_net_get, and the
     # translation of 200, a 4xx status, a transport error and progress is

@@ -42,8 +42,9 @@
 #define TIC_TITLE     TIC_NAME " " TIC_RELEASE
 #define TIC_BASE_NAME "TIC-80"
 #define TIC_BASED_ON  "based on " TIC_BASE_NAME
-// The folder of the carts and the settings is still the one TIC-80 made: a new
-// name here without moving what is in it would look like lost carts.
+// The name of TIC-80's folder of carts and settings. A desktop has one of its
+// own, TIC_NAME, copied from this one (src/system/folder.h); the web player and
+// Android still use this name, in a storage no TIC-80 shares.
 #define TIC_FOLDER TIC_BASE_NAME
 // A dev snapshot talks to the dev site — it runs the same code from the
 // same branch, its data is disposable, and testing there cannot touch the

@@ -103,6 +103,12 @@ if(BUILD_SOKOL)
         ${CMAKE_SOURCE_DIR}/src/system/sokol/keylayout.c
         ${CMAKE_SOURCE_DIR}/src/system/sokol/render.c)
 
+    # Where a desktop keeps the files; the page and Android have a storage of
+    # their own.
+    if(NOT EMSCRIPTEN AND NOT ANDROID)
+        set(TIC80_SRC ${TIC80_SRC} ${CMAKE_SOURCE_DIR}/src/system/folder.c)
+    endif()
+
     # The on-screen controls are their own module, and only a build that wants
     # touch input has them: the layer draws the picture into the whole window
     # without them, and the layout, the clay it is laid out with and the

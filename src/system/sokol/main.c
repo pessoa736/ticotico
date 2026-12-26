@@ -26,6 +26,9 @@
 #include "tilesheet.h"
 #include "render.h"
 #include "keylayout.h"
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(TIC_DATA_PATH)
+#include "../folder.h"
+#endif
 #if defined(TOUCH_INPUT_SUPPORT)
 #include "controls.h"
 #endif
@@ -180,8 +183,7 @@ static void on_log(const char* tag, uint32_t log_level, uint32_t log_item, const
 
 #endif
 
-// Where the studio keeps its files, the same place the SDL layer picks:
-// the platform's per-application data folder.
+// Where the studio keeps its files, the same place the SDL layer picks.
 static const char* getAppFolder(void)
 {
     static char appFolder[TICNAME_MAX];
@@ -201,22 +203,9 @@ static const char* getAppFolder(void)
     const char* folder = android_app_folder();
     snprintf(appFolder, sizeof appFolder, "%s", folder ? folder : "");
 
-#elif defined(__APPLE__)
-
-    snprintf(appFolder, sizeof appFolder, "%s/Library/Application Support/" TIC_PACKAGE "/" TIC_FOLDER "/", getenv("HOME"));
-
-#elif defined(_WIN32)
-
-    snprintf(appFolder, sizeof appFolder, "%s\\" TIC_PACKAGE "\\" TIC_FOLDER "\\", getenv("APPDATA"));
-
 #else
 
-    const char* data = getenv("XDG_DATA_HOME");
-
-    if(data && *data)
-        snprintf(appFolder, sizeof appFolder, "%s/" TIC_PACKAGE "/" TIC_FOLDER "/", data);
-    else
-        snprintf(appFolder, sizeof appFolder, "%s/.local/share/" TIC_PACKAGE "/" TIC_FOLDER "/", getenv("HOME"));
+    snprintf(appFolder, sizeof appFolder, "%s", folder_desktop());
 
 #endif
 
