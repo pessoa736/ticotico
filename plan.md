@@ -286,30 +286,28 @@ Uma linha no cabeçalho liga o cart ao repo. Ela vai junto no `.tic`, e para o T
 
 ### A tela de git
 
-A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música (ALT+7). Ela está pronta desde 25 de dezembro. As seis telas abaixo são do programa rodando, com um servidor de teste no lugar do GitHub, por isso o endereço `localhost`:
+A tela de git é um editor novo, ao lado dos de código, sprites, mapa, sons e música (ALT+7). Ela está pronta desde 25 de dezembro. As seis telas abaixo são do programa rodando, com um servidor de teste no lugar do GitHub, então o repo e o código são de mentira:
 
-![A tela de git: as abas CHANGES, HISTORY, BRANCHES e CONFLICTS, a criação de um branch e o pedido do token](img/git-telas.png)
+![A tela de git: as abas CHANGES, HISTORY, BRANCHES e CONFLICTS, a criação de um branch e o login com um código](img/git-telas.png)
 
 - **CHANGES:** o que mudou desde o último commit, separado por parte do cart. Um tile alterado aparece como o próprio desenho. Embaixo ficam a mensagem e os botões PULL, COMMIT e PUSH.
 - **HISTORY:** os commits, com autor e idade, e um botão para abrir uma versão antiga.
 - **BRANCHES:** cada branch é outra linha de versões do cart, para tentar algo sem mexer no que funciona. A lista mostra os deste aparelho e os do servidor, e quantos commits cada um traria. SWITCH troca o cart pelo do branch, MERGE junta o branch no que está em uso, NEW cria um e DELETE apaga, primeiro daqui e, na segunda vez, do servidor.
 - **CONFLICTS:** o que o PULL ou o MERGE não conseguiu juntar sozinho. Um tile em conflito aparece lado a lado, o seu e o do outro, e você escolhe um com KEEP. Linhas de código, fileiras do mapa e sons também.
-- **Login:** quando o servidor pergunta quem é, você cola um token dele.
+- **Login:** quando o GitHub pergunta quem é, a tela mostra um código. Você digita esse código no site dele, no mesmo aparelho ou em outro, e o que esperava continua sozinho. Para os outros servidores, você cola um token.
 
 Os comandos `git clone`, `git commit`, `git pull`, `git push`, `git branch`, `git switch` e `git merge` ficam no console, como atalho.
 
-Quatro escolhas que apareceram ao fazer:
+Seis escolhas que apareceram ao fazer:
 
 - **COMMIT e PULL também salvam o `.tic`.** Sem isso, o arquivo ficava na versão de antes, e a próxima edição dele desfazia, sem avisar, o que o PULL trouxe.
 - **O PULL pede um commit antes.** Ele junta duas versões guardadas, então nada que você ainda não guardou corre risco.
 - **O branch em uso é o que o site abre.** O GitHub chama o branch de um repo novo de `main`, mas outros servidores, e quem mudou essa opção, usam `master` ou outro nome. O servidor diz qual é em cada PULL e PUSH, e o Ticotico usa esse. No começo ele mandava sempre para a `main`, e num repo que abre na `master` o cart não aparecia na página.
 - **O módulo compilado de um cart em C não vai para o repo**, só a fonte: o PC compila de novo.
+- **O login com código não usa nenhum segredo.** O Ticotico é um app OAuth registrado na sua conta do GitHub, que precisa do *device flow* ligado. O que vai no programa é só o *Client ID*, que é público ([documentação do GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)).
+- **Ele pede o menos que o GitHub deixa.** O Ticotico olha se qualquer um pode ler o repo do cart: se pode, pede para escrever só em repos públicos; se não, também nos privados. Um app OAuth não consegue pedir um repo só ([lista de permissões](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)). Quem quer esse limite cria um token para aquele repo e usa o botão TOKEN.
 
-Falta o login com código: no GitHub e no GitLab, a tela mostraria um código para digitar em outro aparelho, como o `login` do tic80.com já faz. Esta ainda é uma maquete:
-
-![Maquete do login com código](img/git-login-maquete.png)
-
-Para isso, o Ticotico precisa de um app OAuth registrado no GitHub, com o *device flow* ligado. Esse fluxo não usa o segredo do app, então nada sensível vai no binário ([documentação do GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)). O GitLab tem o mesmo fluxo desde a versão 17.1 ([documentação do GitLab](https://docs.gitlab.com/api/oauth2/)).
+O GitLab tem o mesmo fluxo, ligado desde a versão 17.3 ([documentação do GitLab](https://docs.gitlab.com/api/oauth2/)). Ele pede outro app, registrado lá, e um token que vence em 2 horas, então fica para quando fizer falta.
 
 ### A pasta do projeto
 
@@ -336,8 +334,8 @@ Depois, a tela e a libgit2 passaram pelo mesmo teste no programa inteiro, com do
 
 - **Arquivo em conflito não abre.** O TIC-80 atual abre um projeto com marcas de conflito sem avisar e perde os tiles dali para baixo: no teste, sobraram 7 de 181. O fork manda para a aba CONFLICTS.
 - **Projeto baixado não roda nada sozinho.** Um cart Rust clonado não compila sem você pedir. Nenhum cart chega à máquina de verdade: não há `os` nem `io` do sistema, e o `require` não lê arquivos do disco.
-- **Sem login, o PUSH pede o token e para.** Nada fica esperando senha.
-- **O token fica no aparelho**, na mesma pasta em que o TIC-80 guarda o login do tic80.com, em `.local/git.txt`, como texto que só o seu usuário lê. Ele só é mandado para o servidor dele.
+- **Sem login, o PUSH mostra o código e espera, sem travar o editor.** Nenhuma senha passa por aqui.
+- **O login fica no aparelho**, na mesma pasta em que o TIC-80 guarda o do tic80.com, em `.local/git.txt`, como texto que só o seu usuário lê. Ele só é mandado para o servidor dele, e SIGN OUT o apaga dali.
 - **Na web, não.** A libgit2 não tem versão para navegador, e o GitHub não libera o git para páginas da web: seria preciso um servidor no meio.
 
 **Já dá para usar git hoje**, sem a patch: compile com [`-DBUILD_PRO=On`](https://github.com/nesbox/TIC-80#pro-features), salve com `save jogo.lua` e faça o commit no terminal. Fica tudo num arquivo só, sem a linha em branco entre os tiles.
@@ -437,7 +435,7 @@ A ordem começa pelo que é pequeno e já está provado, e deixa o Rhai por últ
 3. **Lua 5.5.** Pronto quando um cart com `-- lua: 5.5` roda no 5.5 e um sem a linha continua no 5.3.
 4. **TypeScript.** Pronto quando o cart roda e o VS Code completa a API com o `tic80.d.ts`.
 5. **Vários scripts, só o motor.** `require` funcionando, sem abas. O código inteiro continua numa tela só, navegando por bookmark.
-6. **Git.** Primeiro a libgit2, depois a tela, e por último o login com código e a pasta. A tela está pronta. Pronto de vez quando um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
+6. **Git.** Primeiro a libgit2, depois a tela, o login com código e, por último, a pasta. A tela e o login estão prontos. Pronto de vez quando um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
 7. **Rust.** Compilar e rodar já está provado; falta ligar o Ctrl+R. Pronto quando o erro do `rustc` aparece no console.
 8. **vVPU.** Primeiro o núcleo em C com a RAM própria, depois Lua, JS, TypeScript e Rust.
 9. **Clock.** O contador do Lua e a lentidão. Os contadores das outras linguagens entram quando elas chegarem. Pronto quando um cart com `-- clock: 3.58` fica lento no mesmo ponto em Lua e em TypeScript.
@@ -506,7 +504,7 @@ Decididas em 20 de dezembro:
 Decididas depois:
 
 - **Os clocks são 3,58 MHz para a CPU e 10,7 MHz para a vVPU** (21/12), os números do Super Nintendo e do Super FX.
-- **Haverá um app OAuth no GitHub** (21/12), para o login com código. Quem registra é você, na sua conta, com o *device flow* ligado. Até lá, o login é por token.
+- **O Ticotico é um app OAuth no GitHub** (decidido em 21/12, registrado em 25/12), na sua conta, para o login com código. Ele precisa do *device flow* ligado.
 - **A correção do `require` fica só no fork** (21/12).
 - **C entra compilado pelo `clang` do PC para WASM** (21/12), pelo mesmo caminho do Rust. Medido, é 2 a 4 vezes mais rápido que o Lua; a PicoC, interpretada, ficou uns 35 vezes mais lenta. Os números estão na seção [C: interpretado ou compilado](#c-interpretado-ou-compilado).
 - **O fork vira Ticotico** (25/12), uma distribuição baseada no TIC-80, com repositório próprio e público. As features ficam nele; o pessoa736/TIC-80 fica só para sugerir correções.

@@ -85,9 +85,12 @@ O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no
 - SWITCH pergunta antes de trocar um cart com mudança sem commit, e DELETE diz quantos commits não estão em nenhum outro branch
 - PULL e PUSH rodam numa thread, então o editor não espera a rede. COMMIT, PULL e FINISH MERGE também salvam o `.tic`, quando ele tem nome, para o arquivo nunca ficar atrás do repo
 - O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
-- Login por token colado: só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
+- **Login do GitHub com um código**, sem criar token: quando o servidor pergunta quem é, a tela mostra um código, e COPY AND OPEN copia e abre a página do GitHub onde ele é digitado, neste aparelho ou em outro. Quando você autoriza lá, o clone, o PULL ou o PUSH que esperava continua sozinho. O código vale 15 minutos, e a tela aguenta a rede cair e o celular deixar o editor parado atrás do navegador
+- Ele pede para escrever só em repos públicos, ou também nos privados quando o do cart é privado. LOGIN, ao lado de PUSH, troca o login ou sai (SIGN OUT). Se o login não enxerga o repo, essa caixa abre sozinha. A permissão é retirada no GitHub, em *Settings > Applications*
+- Login por token colado (botão TOKEN), para os outros servidores e para quem quer limitar o acesso a um repo só. Dos dois jeitos, o token só vai para o servidor dele, nunca entra no cart e fica em `.local/git.txt`, na pasta do app, que só o dono do arquivo lê. Endereço com senha dentro é recusado, e o `.gitconfig` da máquina não é lido
 - No console: `git clone <endereço>`, `git commit <mensagem>`, `git pull`, `git push`, `git branch <nome>`, `git switch <nome>` e `git merge <nome>`
 - Conferido no programa inteiro contra um servidor `https` de teste, com dois "aparelhos" no mesmo PC: clone, commit, push, PULL que juntou o código de um com os tiles do outro, conflito resolvido e token errado ou só de leitura. Também numa janela do tamanho de um celular, só por toque (com o mouse no lugar do dedo) e pelo teclado da tela: ligar ao repo, escrever a mensagem, commit, push com o token colado, um conflito com o PC resolvido no botão KEEP e histórico. Depois, com branches, nos programas de Linux e de Windows e na janela de celular: criar, trocar, juntar, enviar e apagar, aqui e no servidor. Teste novo, `git-screen-test`
+- O login com código foi conferido nos mesmos três, com um servidor nesta máquina que responde como a [documentação do GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) diz: aprovado, para repo público e privado, recusado, código vencido, *Device Flow* desligado, sem rede, rede que cai e volta, login que o servidor esqueceu e programa fechado no meio. Com o GitHub de verdade, ainda não. Teste novo, `git-login-test`
 - `help git`, `help files`, `help hotkeys` e a licença da libgit2 em `help license`
 
 O que há por baixo:
@@ -166,7 +169,8 @@ Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes
 - No Windows, clone, PUSH e PULL sem token, ou com um token errado, mostravam "status code: 401" em vez de abrir a caixa do token. A versão `2026.12.25-070f28c` ainda tem esse erro (o botão TOKEN contorna). O `git-test` ganhou um servidor próprio que pede login a quem chega, para isso falhar no CI
 - Um PULL de um repo que só tinha README ou licença trocava um cart ainda sem commit por um vazio, e salvava. Agora o cart fica. A versão `2026.12.25-29afe3b` ainda tem esse erro e os dois seguintes
 - `git pull` e `git push` completados com TAB não faziam nada, por causa do espaço que o TAB deixa no fim
-- A pergunta antes de um PULL sobre um cart sem commit tinha uma linha a mais do que cabe, e perdia o título
+- A pergunta antes de um PULL sobre um cart sem commit tinha uma linha a mais do que cabe, e perdia o título. Ela também aparecia de novo depois do login; na versão `2026.12.25-1799069`, ainda aparece
+- Fechar o programa com uma resposta da rede a caminho usava memória já devolvida. O teste da rede no PC, `net-naett-test`, agora roda no CI
 - No celular, o teclado da tela some depois de 10 segundos sem toque, e o toque que o traz de volta dava errado: a imagem subia debaixo do dedo. O botão tocado se perdia, e no editor de código o toque virava um arrasto que selecionava um pedaço do texto, pronto para ser apagado pela próxima letra. Se o toque era embaixo, saíam escritas as letras que passavam pelo dedo. Agora o teclado espera o dedo levantar, em todos os editores. Teste novo, `controls-test`
 - A caixa de sugestões lia os nomes dos arquivos do cart depois de eles saírem da memória
 - A cor do código lia até três letras além do fim do texto, com o cart cheio
@@ -184,7 +188,7 @@ Menos os do git e o da caixa de sugestões, eles vêm do oficial e estão na lis
 | Decisão | Resposta |
 | --- | --- |
 | Clocks de 3,58 MHz para a CPU e 10,7 MHz para a vVPU? | Sim (21/12), os números do Super Nintendo e do Super FX |
-| Registrar um app OAuth no GitHub? | Sim (21/12): você registra na sua conta, com o *device flow* ligado, e o *Client ID* entra no programa. Até lá, o login é por token |
+| Registrar um app OAuth no GitHub? | Sim (21/12), na sua conta. Registrado em 25/12, e o *Client ID*, que é público, está no programa. O app precisa de **Enable Device Flow** marcado |
 | A correção do `require` que não lê o disco vai para o oficial? | Não (21/12): fica só no fork |
 | As features vão para o oficial? | Não (25/12): são para uso próprio. Ao oficial só vão correções, pelo pessoa736/TIC-80 |
 | Nome e repositório próprios? | Sim (25/12): Ticotico, uma distribuição baseada no TIC-80, em pessoa736/ticotico |

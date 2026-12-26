@@ -8,8 +8,8 @@ Revisado em 25 de dezembro de 2026. O código fica no `master` deste repositóri
 
 | Etapa | O que falta |
 | --- | --- |
-| [2. Correções para o oficial](#2-correções-para-o-oficial) | Abrir o PR da linguagem perdida; sugerir as outras seis |
-| [6. Projeto num repo git](#6-projeto-num-repo-git) | Login com código, teste no celular e a pasta opcional |
+| [2. Correções para o oficial](#2-correções-para-o-oficial) | Abrir o PR da linguagem perdida; sugerir as outras sete |
+| [6. Projeto num repo git](#6-projeto-num-repo-git) | Conferir no GitHub e no celular de verdade, login com código no GitLab e a pasta opcional |
 | [7. Rust](#7-rust) | Tudo, menos o protótipo |
 | [8. vVPU](#8-vvpu) | A API no Rust |
 | [9. Clock de console antigo](#9-clock-de-console-antigo) | Contadores do Rhai, Rust e C |
@@ -24,7 +24,7 @@ Sem pendência: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 (vários scripts
 
 **Esperando você:**
 
-- O app OAuth do GitHub com *device flow* (etapa 6)
+- Conferir se **Enable Device Flow** está marcado no [app do GitHub](https://github.com/settings/developers), e entrar uma vez pela tela de git (etapa 6)
 - Abrir o PR da etapa 2
 - Liberar `static.rust-lang.org` em Configurações → Capabilities, para o Rust (etapas 7, 8, 9 e 12)
 - Escolher o visual (etapa 15)
@@ -75,19 +75,20 @@ Achadas no caminho e ainda sem branch lá. São de poucas linhas:
 - [ ] `tic_core_close` não devolve a RAM do cart, 96 KB a cada vez que um player fecha um cart (`src/core/core.c`)
 - [ ] O último botão do quarto controle usa uma conta sem resultado definido em C (`1 << 31` em `src/core/io.c`)
 - [ ] 3DS e Switch só compilam num repositório chamado `TIC-80` (caminho fixo em `cmake/gravity.cmake`)
+- [ ] Fechar o programa com uma resposta da rede a caminho usa memória já devolvida (`tic_net_close` em `src/studio/net.c`)
 
 ### 6. Projeto num repo git
 
-A tela de git está pronta, com PULL, COMMIT, PUSH, histórico, branches e conflitos, e serve qualquer servidor `https`: GitHub, GitLab, Codeberg ou um próprio (veja o [CHANGELOG](CHANGELOG.md#projeto-num-repo-git) e as telas no [plano](plan.md#a-tela-de-git)). Por enquanto, quem entra cola um token.
-
-O login com código, para não precisar criar um token:
-
-- [ ] Registrar um app OAuth no GitHub, com o *device flow* ligado (você registra; o *Client ID* entra no programa)
-- [ ] Login com código no GitHub e no GitLab (17.1 ou mais novo)
+A tela de git está pronta, com PULL, COMMIT, PUSH, histórico, branches e conflitos, e serve qualquer servidor `https`: GitHub, GitLab, Codeberg ou um próprio (veja o [CHANGELOG](CHANGELOG.md#projeto-num-repo-git) e as telas no [plano](plan.md#a-tela-de-git)). No GitHub, o login é com um código digitado no site; nos outros servidores, com um token colado.
 
 Conferir fora do computador de teste:
 
+- [ ] O login com código no GitHub de verdade. Até aqui, só com um servidor que o imita. Se a tela disser "Device Flow is off", é a opção **Enable Device Flow** da página do app
 - [ ] Um PC e um celular de verdade no mesmo repo do GitHub, trocando de branch e juntando. O PUSH com token para o GitHub já funcionou num uso real (25/12); o resto foi com dois "aparelhos" no mesmo PC e uma janela do tamanho de um celular, num servidor `https` de teste
+
+Se fizer falta:
+
+- [ ] Login com código no GitLab (17.3 ou mais novo). Pede outro app, registrado lá, e o token de lá vence em 2 horas, então o programa precisa renová-lo ([documentação](https://docs.gitlab.com/api/oauth2/)). Por enquanto, o GitLab entra com um token colado
 
 A pasta (opcional). **Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
 
