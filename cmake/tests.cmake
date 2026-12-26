@@ -321,7 +321,21 @@ if(BUILD_TESTS)
         target_link_libraries(git-screen-test PRIVATE tic80core git Threads::Threads)
         target_include_directories(git-screen-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
         target_compile_definitions(git-screen-test PRIVATE BUILD_EDITORS)
+        if(WIN32)
+            target_link_libraries(git-screen-test PRIVATE ws2_32)
+        endif()
         tic80_add_test(git-screen-test)
+
+        # The login by a code: a held network and a clock of the test's own, no
+        # socket and no waiting.
+        add_executable(git-login-test
+            ${CMAKE_SOURCE_DIR}/tests/git_login.c
+            ${CMAKE_SOURCE_DIR}/src/studio/gitlogin.c
+            ${CMAKE_SOURCE_DIR}/src/ext/json.c
+        )
+        target_include_directories(git-login-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${THIRDPARTY_DIR}/jsmn)
+        target_link_libraries(git-login-test PRIVATE tic80core)
+        tic80_add_test(git-login-test)
     endif()
 
     # The editor history is a byte buffer and the deltas between its commits:

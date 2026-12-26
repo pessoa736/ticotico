@@ -164,8 +164,21 @@ bool gitscreen_put_repo_line(char* code, size_t limit, const tic_script* script,
 
 // --- The repository ------------------------------------------------------------
 
+static s64 seconds(const GitScreen* screen)
+{
+    return screen->deps.now ? screen->deps.now(screen->deps.host) : 0;
+}
+
+// The code on the screen counts no more.
+static void dropCode(GitScreen* screen)
+{
+    if(screen->deps.login)
+        gitlogin_cancel(screen->deps.login);
+}
+
 static void openPanel(GitScreen* screen, GitPanel panel, GitAction after)
 {
+    dropCode(screen);
     screen->panel = panel;
     screen->after = after;
     screen->focus = 0;
@@ -186,9 +199,30 @@ static void openPanel(GitScreen* screen, GitPanel panel, GitAction after)
 
 static void closePanel(GitScreen* screen)
 {
+    dropCode(screen);
     screen->panel = GIT_NO_PANEL;
     screen->after = GIT_DO_NOTHING;
     memset(screen->token.text, 0, sizeof screen->token.text);
+}
+
+static bool byCode(const GitScreen* screen)
+{
+    return screen->deps.login && gitlogin_knows(gitlink_url(screen->deps.link));
+}
+
+static void askCode(GitScreen* screen)
+{
+    gitlogin_start(screen->deps.login, gitlink_url(screen->deps.link), seconds(screen));
+    say(screen, tic_color_light_grey, "");
+}
+
+// Who this is, to the server: with fresh, a code is asked for at once.
+static void openLogin(GitScreen* screen, GitAction after, bool fresh)
+{
+    openPanel(screen, byCode(screen) ? GIT_LOGIN : GIT_TOKEN, after);
+
+    if(fresh && screen->panel == GIT_LOGIN)
+        askCode(screen);
 }
 
 // The colours of the studio nearest to the cart's own.
@@ -407,11 +441,14 @@ static void startJob(GitScreen* screen, gitlink_job job, const char* branch)
 
 static void pullConfirmed(void* data, bool yes)
 {
+    GitScreen* screen = data;
+    screen->agreed = yes;
+
     if(yes)
-        startJob(data, GITLINK_PULL, NULL);
+        startJob(screen, GITLINK_PULL, NULL);
 }
 
-void gitscreen_pull(GitScreen* screen)
+static void pull(GitScreen* screen)
 {
     if(!ready(screen))
         return;
@@ -432,10 +469,16 @@ void gitscreen_pull(GitScreen* screen)
             "THE REPOSITORY TAKES ITS PLACE",
         };
 
-    if(unsaved(screen) && screen->deps.confirm)
+    if(unsaved(screen) && !screen->agreed && screen->deps.confirm)
         screen->deps.confirm(screen->deps.host, Rows, COUNT_OF(Rows), pullConfirmed, screen);
     else
         startJob(screen, GITLINK_PULL, NULL);
+}
+
+void gitscreen_pull(GitScreen* screen)
+{
+    screen->agreed = false;
+    pull(screen);
 }
 
 bool gitscreen_can_clone(GitScreen* screen, const char* url)
@@ -651,11 +694,14 @@ static void poll(GitScreen* screen)
     {
         const bool had = gitlink_has_token(screen->deps.link);
 
-        openPanel(screen, GIT_TOKEN, job == GITLINK_PULL ? GIT_DO_PULL : job == GITLINK_PUSH ? GIT_DO_PUSH
-                                                                                             : GIT_DO_DELETE);
+        // where the login was taken and is not enough, the person says if there
+        // is a better one
+        openLogin(screen, job == GITLINK_PULL ? GIT_DO_PULL : job == GITLINK_PUSH ? GIT_DO_PUSH
+                                                                                  : GIT_DO_DELETE,
+                  !result.denied);
         say(screen, tic_color_orange,
-            result.denied ? "this token may not do that there"
-            : had         ? "the server did not take the token"
+            result.denied ? result.error
+            : had         ? "the server did not take the login"
                           : "the server asks who you are");
     }
     else
@@ -962,6 +1008,7 @@ static GitField* caretField(GitScreen* screen)
     {
         case GIT_LINK: return &screen->url;
         case GIT_AUTHOR: return screen->focus ? &screen->email : &screen->name;
+        case GIT_LOGIN: return NULL;
         case GIT_TOKEN: return &screen->token;
         case GIT_BRANCH: return &screen->label;
         default: return screen->tab == GIT_CHANGES ? &screen->message : NULL;
@@ -970,11 +1017,14 @@ static GitField* caretField(GitScreen* screen)
 
 static void clipboardCopy(void* app)
 {
+    const GitScreen* screen = app;
     const GitField* field = caretField(app);
 
     // a token goes in and not out
     if(field && !field->hidden && field->text[0])
         tic_sys_clipboard_set(field->text);
+    else if(screen->panel == GIT_LOGIN && gitlogin_look(screen->deps.login).state == GITLOGIN_WAITING)
+        tic_sys_clipboard_set(gitlogin_look(screen->deps.login).code);
 }
 
 static void clipboardCut(void* app)
@@ -1324,12 +1374,12 @@ static void changesTick(GitScreen* screen, const Layout* l)
     if(button(screen, "PUSH", 122, buttons, 48, tic_color_orange, free))
         gitscreen_push(screen);
 
-    // who signs, and the server's token, to be changed
+    // who signs, and who the server knows, to be changed
     static const struct
     {
         const char* label;
         GitPanel panel;
-    } Links[] = {{"AUTHOR", GIT_AUTHOR}, {"TOKEN", GIT_TOKEN}};
+    } Links[] = {{"AUTHOR", GIT_AUTHOR}, {"LOGIN", GIT_LOGIN}};
 
     s32 x = TIC80_WIDTH - MARGIN;
 
@@ -1342,7 +1392,12 @@ static void changesTick(GitScreen* screen, const Layout* l)
         tiny(screen, Links[i].label, x, buttons + 3, over(screen, rect) ? tic_color_white : tic_color_grey);
 
         if(free && clicked(screen, rect))
-            openPanel(screen, Links[i].panel, GIT_DO_NOTHING);
+        {
+            if(Links[i].panel == GIT_LOGIN)
+                openLogin(screen, GIT_DO_NOTHING, !gitlink_has_token(screen->deps.link));
+            else
+                openPanel(screen, Links[i].panel, GIT_DO_NOTHING);
+        }
 
         x -= 8;
     }
@@ -1387,7 +1442,7 @@ static void historyTick(GitScreen* screen, const Layout* l)
                                                                                           : tic_color_light_grey);
 
         char when[16];
-        ago(screen->deps.now ? screen->deps.now(screen->deps.host) - entry->time : 0, when, sizeof when);
+        ago(seconds(screen) - entry->time, when, sizeof when);
         snprintf(text, sizeof text, "%.14s %6s", entry->author, when);
 
         s32 width = 0;
@@ -1426,7 +1481,7 @@ static void drawBranch(GitScreen* screen, const tic_git_branch* branch, s32 y)
 
     if(branch->time)
     {
-        ago(screen->deps.now ? screen->deps.now(screen->deps.host) - branch->time : 0, text, sizeof text);
+        ago(seconds(screen) - branch->time, text, sizeof text);
         tiny(screen, text, x - tinyWidth(text), y + 2, tic_color_grey);
     }
 
@@ -1744,7 +1799,7 @@ static void resume(GitScreen* screen)
     switch(after)
     {
         case GIT_DO_COMMIT: gitscreen_commit(screen); break;
-        case GIT_DO_PULL: gitscreen_pull(screen); break;
+        case GIT_DO_PULL: pull(screen); break;
         case GIT_DO_PUSH: gitscreen_push(screen); break;
         case GIT_DO_MERGE: gitscreen_merge(screen, screen->target); break;
         case GIT_DO_DELETE: deleteTarget(screen, true); break;
@@ -1825,6 +1880,120 @@ static void center(GitScreen* screen, const char* text, s32 y, u8 color, bool al
     tic_api_print(screen->tic, text, (TIC80_WIDTH - width) / 2, y, color, true, 1, alt);
 }
 
+// The login by a code: the person has it here, and types it on the server's
+// page, on this device or on another.
+static void loginTick(GitScreen* screen, const tic_rect* box)
+{
+    static const char Https[] = "https://";
+    static const char* const Dots[] = {"", ".", "..", "..."};
+
+    tic_mem* tic = screen->tic;
+    tic_gitlink* link = screen->deps.link;
+    const gitlogin_view view = gitlogin_look(screen->deps.login);
+    const char* host = gitlink_host(link);
+    const GitAction after = screen->after;
+
+    // the cart may have gone to another server meanwhile: this login is not
+    // for that one
+    if(!byCode(screen) || (view.state != GITLOGIN_NOTHING && strcmp(view.host, host) != 0))
+    {
+        closePanel(screen);
+        return;
+    }
+
+    if(view.state == GITLOGIN_DONE)
+    {
+        gitlink_set_token(link, view.token);
+        resume(screen);
+
+        if(after == GIT_DO_NOTHING)
+            say(screen, tic_color_light_green, "signed in");
+
+        return;
+    }
+
+    const s32 left = box->x + 8;
+    const s32 right = box->x + box->w - 8;
+    const s32 buttons = box->y + box->h - 15;
+    const s32 y = box->y + 6;
+    const bool enter = keys(screen) && (keyboard_pressed_once(tic, tic_key_return) || keyboard_pressed_once(tic, tic_key_numpadenter));
+    char text[96], line[56];
+
+    snprintf(text, sizeof text, "SIGN IN TO %.24s", host);
+    upper(text);
+    center(screen, text, y, tic_color_white, false);
+
+    switch(view.state)
+    {
+        case GITLOGIN_ASKING:
+            snprintf(text, sizeof text, "ASKING FOR A CODE%-3s", Dots[screen->ticks / 15 % 4]);
+            center(screen, text, y + 26, tic_color_light_grey, true);
+            break;
+
+        case GITLOGIN_WAITING:
+        {
+            const s32 width = (s32)strlen(view.code) * TIC_FONT_WIDTH * 2;
+
+            center(screen, "HERE OR ON ANOTHER DEVICE, OPEN", y + 11, tic_color_light_grey, true);
+            center(screen, fit(line, sizeof line, view.page + sizeof Https - 1, box->w / TIC_FONT_WIDTH - 2), y + 19, tic_color_white, false);
+            center(screen, "AND TYPE THIS CODE", y + 29, tic_color_light_grey, true);
+            tic_api_print(tic, view.code, (TIC80_WIDTH - width) / 2, y + 37, tic_color_yellow, true, 2, false);
+
+            snprintf(text, sizeof text, "WAITING FOR YOU THERE%-3s %d:%02d LEFT", Dots[screen->ticks / 15 % 4], view.left / 60, view.left % 60);
+            center(screen, text, y + 53, tic_color_light_grey, true);
+            center(screen, view.all ? "IT WILL WRITE TO PRIVATE REPOSITORIES TOO" : "IT WILL WRITE TO PUBLIC REPOSITORIES ONLY",
+                   y + 61, tic_color_light_grey, true);
+
+            if(button(screen, screen->deps.openPage ? "COPY AND OPEN" : "COPY", left, buttons, 88, tic_color_green, true) || enter)
+            {
+                tic_sys_clipboard_set(view.code);
+
+                if(screen->deps.openPage)
+                    screen->deps.openPage(screen->deps.host, view.page);
+
+                say(screen, tic_color_light_green, "the code is copied: paste it on the page");
+            }
+            break;
+        }
+
+        case GITLOGIN_FAILED:
+            snprintf(text, sizeof text, "%s", view.error);
+            upper(text);
+            center(screen, fit(line, sizeof line, text, box->w / TIC_ALTFONT_WIDTH - 2), y + 26, tic_color_orange, true);
+            say(screen, tic_color_light_grey, "");
+
+            if(button(screen, "TRY AGAIN", left, buttons, 88, tic_color_green, true) || enter)
+                askCode(screen);
+            break;
+
+        default:
+            center(screen, "THIS DEVICE IS SIGNED IN.", y + 16, tic_color_light_grey, true);
+            center(screen, "A NEW CODE IS FOR ANOTHER ACCOUNT, OR FOR A", y + 28, tic_color_light_grey, true);
+            center(screen, "REPOSITORY THAT THIS LOGIN CAN'T SEE.", y + 35, tic_color_light_grey, true);
+
+            if(button(screen, "NEW CODE", left, buttons, 58, tic_color_green, true) || enter)
+                askCode(screen);
+
+            if(button(screen, "SIGN OUT", left + 62, buttons, 58, tic_color_orange, true))
+            {
+                gitlink_set_token(link, "");
+                closePanel(screen);
+                say(screen, tic_color_light_grey, "signed out on this device");
+                return;
+            }
+            break;
+    }
+
+    // at the right, where nothing takes their place when the code comes
+    if(view.state != GITLOGIN_NOTHING && button(screen, "TOKEN", right - 90, buttons, 40, tic_color_blue, true))
+        openPanel(screen, GIT_TOKEN, after);
+    else if(button(screen, "CANCEL", right - 46, buttons, 46, tic_color_grey, true))
+    {
+        closePanel(screen);
+        say(screen, tic_color_light_grey, "");
+    }
+}
+
 static void panelTick(GitScreen* screen, const Layout* l)
 {
     tic_mem* tic = screen->tic;
@@ -1836,6 +2005,12 @@ static void panelTick(GitScreen* screen, const Layout* l)
 
     tic_api_rect(tic, box.x, box.y, box.w, box.h, tic_color_dark_grey);
     tic_api_rectb(tic, box.x, box.y, box.w, box.h, tic_color_light_grey);
+
+    if(screen->panel == GIT_LOGIN)
+    {
+        loginTick(screen, &box);
+        return;
+    }
 
     GitField* fields[2] = {NULL, NULL};
     const char* labels[2] = {NULL, NULL};
@@ -2117,6 +2292,9 @@ void gitscreen_tick(GitScreen* screen)
 
     poll(screen);
 
+    if(screen->panel == GIT_LOGIN)
+        gitlogin_update(screen->deps.login, seconds(screen));
+
     if(screen->stale)
         look(screen);
 
@@ -2140,8 +2318,8 @@ void gitscreen_tick(GitScreen* screen)
 
     drawFooter(screen, &l);
 
-    // the letters typed over a tab with no field are not a field's later
-    if(screen->panel == GIT_NO_PANEL && screen->tab != GIT_CHANGES && keys(screen))
+    // the letters typed where there is no field are not a field's later
+    if(!caretField(screen) && keys(screen))
         keyboard_text(screen->tic);
 
     screen->ticks++;
@@ -2150,6 +2328,9 @@ void gitscreen_tick(GitScreen* screen)
 void gitscreen_enter(GitScreen* screen)
 {
     screen->stale = true;
+
+    // to a pull over the cart as it was
+    screen->agreed = false;
 
     if(!busy(screen) && screen->panel == GIT_NO_PANEL)
         say(screen, tic_color_light_grey, "");
@@ -2173,6 +2354,8 @@ void initGitScreen(GitScreen* screen, const GitDeps* deps)
         .token = {.max = GITLINK_TOKEN, .hidden = true},
         .label = {.max = 64},
     };
+
+    dropCode(screen);
 }
 
 void freeGitScreen(GitScreen* screen)

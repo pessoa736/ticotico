@@ -81,6 +81,8 @@ typedef struct
 
 typedef void (*net_request_callback)(const net_request_data*);
 
+// url is a path on the site. On a PC and on Android it can also be a whole
+// address, https://..., for another server.
 void tic_net_request(tic_net* net, net_method method, const char* url, const net_header* headers, s32 headersCount, const void* body, s32 bodySize, net_request_callback callback, void* calldata);
 
 typedef struct

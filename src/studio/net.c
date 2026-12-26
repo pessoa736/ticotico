@@ -368,21 +368,25 @@ void tic_net_request(tic_net* net, net_method method, const char* url, const net
     HttpRequest* request = NEW(HttpRequest);
     memset(request, 0, sizeof *request);
 
-    snprintf(request->url, sizeof request->url, "%s%s", net->host, url);
+    const bool whole = strncmp(url, "https://", 8) == 0 || strncmp(url, "http://", 7) == 0;
+    snprintf(request->url, sizeof request->url, "%s%s", whole ? "" : net->host, url);
+
+    // A request that says what it takes says it once: a second header would
+    // leave the choice to the server.
+    bool accepts = false;
+    for(s32 i = 0; i < headersCount; i++)
+        accepts |= strcmp(headers[i].name, "Accept") == 0;
 
     // The options are consumed (and freed) by naettRequestWithOptions.
-    s32 optionsCount = 2 + headersCount + (body ? 1 : 0);
-    const naettOption** options = calloc(optionsCount, sizeof *options);
-    options[0] = naettMethod(methodName(method));
-    options[1] = naettHeader("accept", "*/*");
+    const naettOption** options = calloc((size_t)headersCount + 3, sizeof *options);
+    s32 optionsCount = 0;
+    options[optionsCount++] = naettMethod(methodName(method));
+    if(!accepts)
+        options[optionsCount++] = naettHeader("accept", "*/*");
     for(s32 i = 0; i < headersCount; i++)
-    {
-        options[2 + i] = naettHeader(headers[i].name, headers[i].value);
-    }
+        options[optionsCount++] = naettHeader(headers[i].name, headers[i].value);
     if(body)
-    {
-        options[2 + headersCount] = naettBody(body, bodySize);
-    }
+        options[optionsCount++] = naettBody(body, bodySize);
 
     request->req = naettRequestWithOptions(request->url, optionsCount, options);
     free(options);

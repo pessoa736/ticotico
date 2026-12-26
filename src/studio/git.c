@@ -410,7 +410,7 @@ static void connectBy(git_remote_callbacks* callbacks, git_proxy_options* proxy,
 
 // A connection that failed, and whether it was over the login. A server that
 // took the token can still say no to what was asked with it, and tells it in
-// the status alone: 403, or 404 for what the token does not see.
+// the status alone: 403, or 404 for what the login does not see.
 static bool failRemote(tic_git_result* result, const char* what, int code, const Login* login)
 {
     static const char Status[] = "status code: ";
@@ -419,14 +419,16 @@ static bool failRemote(tic_git_result* result, const char* what, int code, const
     const char* status = error && error->message ? strstr(error->message, Status) : NULL;
     const s32 http = status ? atoi(status + sizeof Status - 1) : 0;
 
-    result->denied = http == 403 && login->asked;
+    result->denied = login->asked && (http == 403 || http == 404);
     result->auth = code == GIT_EAUTH || http == 401 || result->denied;
     result->behind = code == GIT_ENONFASTFORWARD;
     fail(result, what);
 
-    if(http == 404)
+    if(http == 404 || result->denied)
         snprintf(result->error, sizeof result->error, "%s: %s", what,
-                 login->asked ? "no repository there that the token can see" : "no repository there");
+                 http == 403    ? "this login may not do that there"
+                 : login->asked ? "no repository there that this login can see"
+                                : "no repository there");
 
     return false;
 }

@@ -262,6 +262,7 @@ struct Studio
     struct
     {
         tic_gitlink* link;
+        tic_gitlogin* login;
         GitScreen* screen;
         GitView view;
         bool loading; // the cart comes from the screen, which stays as it is
@@ -2100,6 +2101,7 @@ static void initGit(Studio* studio)
             .tic = studio->tic,
             .mouse = studio->mouse.state,
             .link = studio->git.link,
+            .login = studio->git.login,
             .palette = &getConfig(studio)->cart->bank0.palette.vbank0,
             .loaded = gitLoaded,
             .save = gitSave,
@@ -4011,6 +4013,7 @@ void studio_delete(Studio* studio)
         freeCard(studio->card);
 #if defined(TIC_BUILD_WITH_GIT)
         freeGitScreen(studio->git.screen);
+        gitlogin_close(studio->git.login);
         gitlink_close(studio->git.link);
 #endif
         ccompile_cancel(studio->compiling.job);
@@ -4326,6 +4329,7 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
 #if defined(TIC_BUILD_WITH_GIT)
         studio->git.screen = calloc(1, sizeof(GitScreen));
         studio->git.link = gitlink_create(studio->fs, false);
+        studio->git.login = gitlogin_create(studio->net);
 #endif
 
         studio->anim.show = (Movie)MOVIE_DEF(STUDIO_ANIM_TIME, setPopupWait,

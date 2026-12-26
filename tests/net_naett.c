@@ -30,6 +30,7 @@ typedef struct
     char method[16];
     char path[256];
     char authorization[256];
+    char accept[256]; // of each header with that name, one after the other
     char body[1024];
     s32 bodySize;
 
@@ -82,6 +83,12 @@ static void* serveOnce(void* arg)
                 len++;
             memcpy(server.authorization, value, len);
             server.authorization[len] = '\0';
+        }
+        if(!strncasecmp(header, "Accept:", 7))
+        {
+            const char* value = header + 7 + strspn(header + 7, " ");
+            const size_t used = strlen(server.accept);
+            snprintf(server.accept + used, sizeof server.accept - used, "%.*s;", (int)strcspn(value, "\r"), value);
         }
         if(!strncmp(header, "\r\n", 2))
             break;
@@ -330,6 +337,47 @@ static void testATransportFailureIsAnError(void)
     tic_net_close(net);
 }
 
+// Another server's address, and what the request takes, said once.
+static void testAWholeAddress(void)
+{
+    int port = startServer(200, "{\"device_code\":\"x\"}");
+
+    // the site is not there: nothing may go to it
+    tic_net* net = tic_net_create("http://127.0.0.1:1");
+    assert(net);
+
+    char url[64];
+    snprintf(url, sizeof url, "http://127.0.0.1:%d/login/device/code", port);
+
+    const net_header headers[] = {{"Accept", "application/json"}, {"Content-Type", "application/x-www-form-urlencoded"}};
+    Result result = {0};
+
+    tic_net_request(net, net_method_post, url, headers, 2, "client_id=a", 11, onAnswer, &result);
+    waitDone(net, &result);
+    stopServer();
+
+    assert(result.done == 1 && result.status == 200);
+    assert(strcmp(server.path, "/login/device/code") == 0);
+    assert(strcmp(server.accept, "application/json;") == 0);
+    assert(strcmp(server.body, "client_id=a") == 0);
+
+    tic_net_close(net);
+
+    // one that does not say it takes anything
+    port = startServer(200, "ok");
+    snprintf(url, sizeof url, "http://127.0.0.1:%d", port);
+    net = tic_net_create(url);
+    assert(net);
+
+    result = (Result){0};
+    tic_net_request(net, net_method_get, "/x", NULL, 0, NULL, 0, onAnswer, &result);
+    waitDone(net, &result);
+    stopServer();
+
+    assert(result.done == 1 && strcmp(server.accept, "*/*;") == 0);
+    tic_net_close(net);
+}
+
 // The program closes while an answer is on its way: it comes to no one, and to
 // no memory that was given back.
 static void testCloseWithARequestOnItsWay(void)
@@ -383,8 +431,9 @@ int main(void)
     testDeleteHasNoBody();
     testATransportFailureIsAnError();
     testGetBridgeOverTheWire();
+    testAWholeAddress();
     testCloseWithARequestOnItsWay();
 
-    puts("naett ok / POST header+body / 409 body / DELETE / transport error / GET bridge / close");
+    puts("naett ok / POST header+body / 409 body / DELETE / transport error / GET bridge / whole address / close");
     return 0;
 }

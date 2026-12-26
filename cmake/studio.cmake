@@ -144,10 +144,11 @@ if(BUILD_GIT)
     find_package(Threads REQUIRED)
     target_sources(tic80studio PRIVATE ${TIC80LIB_DIR}/studio/git.c)
 
-    # the screen, and the pull and the push on a thread
+    # the screen, the pull and the push on a thread, and the login by a code
     if(BUILD_EDITORS)
         target_sources(tic80studio PRIVATE
             ${TIC80LIB_DIR}/studio/gitlink.c
+            ${TIC80LIB_DIR}/studio/gitlogin.c
             ${TIC80LIB_DIR}/studio/editors/git/gitscreen.c)
     endif()
 

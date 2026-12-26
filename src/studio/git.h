@@ -44,7 +44,7 @@ typedef struct
     char error[TIC_GIT_ERROR];
 
     // the server wants a login, or does not take this one; denied is one it
-    // takes, for less than this
+    // takes, for less than this or without this repository
     bool auth;
     bool denied;
 

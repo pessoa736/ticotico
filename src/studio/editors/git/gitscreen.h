@@ -26,6 +26,7 @@
 #include "tic.h"
 #include "studio/clipboard.h"
 #include "studio/gitlink.h"
+#include "studio/gitlogin.h"
 #include "studio/mouse.h"
 
 // The git screen: the cart against its repository. CHANGES says what is not
@@ -33,7 +34,8 @@
 // the commits and opens an old version; BRANCHES has the lines of versions
 // there are, to go from one to another and join them; CONFLICTS has what a
 // pull or a merge could not join, side by side, to keep one of. A cart without
-// a repository gets the panel that links it.
+// a repository gets the panel that links it, and a server that asks who it is
+// gets a login: by a code, where the program can ask for one, or by a token.
 
 typedef struct GitScreen GitScreen;
 
@@ -45,6 +47,7 @@ typedef struct
     tic_mem* tic;
     MouseState* mouse;
     tic_gitlink* link;
+    tic_gitlogin* login; // by a code; without it every login is by a token
 
     // the studio's own colours, to show the cart's tiles in
     const tic_palette* palette;
@@ -92,6 +95,7 @@ typedef enum
     GIT_NO_PANEL,
     GIT_LINK,   // the repository's address
     GIT_AUTHOR, // the name and email of the commits
+    GIT_LOGIN,  // the code to type on the server's page
     GIT_TOKEN,  // the server's token
     GIT_BRANCH, // the name of a new branch
 } GitPanel;
@@ -168,6 +172,10 @@ struct GitScreen
 
     // the pull that runs is a clone's
     bool cloning;
+
+    // the last pull may take the place of the cart: it is asked once, though
+    // the pull may wait for a login
+    bool agreed;
 
     // the cart's colours, in the studio's
     u8 colors[TIC_PALETTE_SIZE];

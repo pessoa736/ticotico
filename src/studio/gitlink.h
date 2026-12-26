@@ -47,7 +47,7 @@ enum
 {
     GITLINK_URL = 128, // what a cart's header line gives (tic_tool_metatag)
     GITLINK_NAME = 64,
-    GITLINK_TOKEN = 256,
+    GITLINK_TOKEN = 1024,
 };
 
 // Reads the settings from the app's folder. local lets paths be addresses,

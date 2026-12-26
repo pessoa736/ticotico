@@ -2,11 +2,13 @@
  * signed, committed and pushed from the screen, a second place changes it
  * through the same repository, and what clashes is chosen in the tab. The
  * filesystem is a real one in git-screen-test-<time>, under the folder it
- * runs in; the repositories are local paths. TIC_GIT_SHOT=<prefix> saves the
- * screens as <prefix>-<name>.ppm.
+ * runs in; the repositories are local paths, and a server on this machine
+ * asks for a login. TIC_GIT_SHOT=<prefix> saves the screens as
+ * <prefix>-<name>.ppm.
  *
  * Target git-screen-test in cmake/tests.cmake; `ctest -R git-screen` runs it.
  */
+#include "git_door.h"
 #include "studio/editors/git/gitscreen.h"
 #include "studio/fs.h"
 #include "studio/net.h"
@@ -109,6 +111,60 @@ void tic_net_request(tic_net* net, net_method method, const char* url, const net
     (void)callback;
     (void)calldata;
     assert(false);
+}
+
+// The login by a code, for what the screen does with it: what it does itself
+// is git-login-test's.
+static struct
+{
+    bool known; // the server has it
+    s32 asks;
+    s32 updates;
+    char url[GITLINK_URL];
+    char host[64];
+    gitlogin_view view;
+} Login;
+
+bool gitlogin_knows(const char* url)
+{
+    return Login.known && *url;
+}
+
+void gitlogin_cancel(tic_gitlogin* login)
+{
+    assert(login == (tic_gitlogin*)&Login);
+    Login.view = (gitlogin_view){.host = "", .code = "", .page = "", .token = "", .error = ""};
+}
+
+void gitlogin_start(tic_gitlogin* login, const char* url, s64 seconds)
+{
+    gitlogin_cancel(login);
+    assert(seconds > 0);
+    snprintf(Login.url, sizeof Login.url, "%s", url);
+    snprintf(Login.host, sizeof Login.host, "%s", gitlink_host(Link));
+    Login.view.state = GITLOGIN_ASKING;
+    Login.view.host = Login.host;
+    Login.asks++;
+}
+
+void gitlogin_update(tic_gitlogin* login, s64 seconds)
+{
+    assert(login == (tic_gitlogin*)&Login && seconds > 0);
+    Login.updates++;
+}
+
+gitlogin_view gitlogin_look(const tic_gitlogin* login)
+{
+    assert(login == (const tic_gitlogin*)&Login);
+    return Login.view;
+}
+
+static char Opened[128];
+
+static void openPage(void* host, const char* url)
+{
+    (void)host;
+    snprintf(Opened, sizeof Opened, "%s", url);
 }
 
 static void loaded(void* host)
@@ -253,10 +309,12 @@ static void start(void)
         .tic = Tic,
         .mouse = Mouse,
         .link = Link,
+        .login = (tic_gitlogin*)&Login,
         .palette = &Palette,
         .loaded = loaded,
         .save = save,
         .confirm = confirm,
+        .openPage = openPage,
         .now = now,
     };
 
@@ -554,6 +612,193 @@ static void testToken(void)
     assert(gitscreen_escape(&Screen) && Screen.panel == GIT_NO_PANEL && !Screen.token.text[0]);
     assert(!gitscreen_escape(&Screen));
     puts("git screen token ok");
+}
+
+enum
+{
+    LOGIN_X = 226, // of the link beside PUSH
+    LOGIN_Y = 118,
+    MAIN_X = 40, // of the panel's buttons
+    OUT_X = 110,
+    TOKEN_X = 140,
+    CANCEL_X = 190,
+    BUTTON_Y = 113,
+};
+
+static void waiting(bool all)
+{
+    Login.view = (gitlogin_view){
+        .state = GITLOGIN_WAITING,
+        .host = Login.host,
+        .code = "WDJB-MJHT",
+        .page = "https://github.com/login/device",
+        .left = 14 * 60 + 52,
+        .all = all,
+        .token = "",
+        .error = "",
+    };
+}
+
+// A server that asks who it is, and the login by a code: what was asked for
+// waits, and goes on with the token.
+static void testLogin(void)
+{
+    static tic_cartridge before;
+    memcpy(&before, &Tic->cart, sizeof before);
+
+    char url[64];
+    Door door;
+    openDoor(&door);
+    snprintf(url, sizeof url, "http://127.0.0.1:%i/game.git", ntohs(door.address.sin_port));
+
+    memset(&Tic->cart, 0, sizeof Tic->cart);
+    snprintf(Tic->cart.code.data, 256, "-- title: my game\n-- script: lua\n-- repo: %s\nfunction TIC() end\n", url);
+    gitscreen_enter(&Screen);
+    frame();
+    type("first");
+    gitscreen_commit(&Screen);
+    Login.known = true;
+    assert(Screen.commits == 0 && !Login.asks);
+
+    gitscreen_push(&Screen);
+    settle();
+    assert(Screen.panel == GIT_LOGIN && Login.asks == 1 && strcmp(Login.url, url) == 0);
+    assert(strstr(Screen.status.text, "asks who you are"));
+    shot("login-asking");
+
+    // the code, copied and with its page open; what is typed is for no field
+    waiting(false);
+    Login.updates = 0;
+    frame();
+    assert(Login.updates == 1);
+    shot("login");
+    Clipboard[0] = Opened[0] = '\0';
+    tap(MAIN_X, BUTTON_Y);
+    assert(strcmp(Clipboard, "WDJB-MJHT") == 0 && strcmp(Opened, "https://github.com/login/device") == 0);
+    Clipboard[0] = Opened[0] = '\0';
+    keyFrame(tic_key_return);
+    assert(strcmp(Clipboard, "WDJB-MJHT") == 0 && Opened[0]);
+    Clipboard[0] = '\0';
+    GitClipboard.cut(&Screen);
+    GitClipboard.paste(&Screen);
+    assert(!Clipboard[0]);
+    GitClipboard.copy(&Screen);
+    assert(strcmp(Clipboard, "WDJB-MJHT") == 0);
+    type("abc");
+    assert(Screen.panel == GIT_LOGIN && !Screen.message.text[0] && !systemTextOwned);
+
+    // the token is kept, and the push goes on by itself: here with no luck,
+    // for this server takes no one
+    Login.view.state = GITLOGIN_DONE;
+    Login.view.token = "gho_one";
+    frame();
+    assert(gitlink_running(Link) == GITLINK_PUSH && gitlink_has_token(Link));
+    assert(Login.view.state == GITLOGIN_NOTHING && !*Login.view.token);
+    settle();
+    assert(Screen.panel == GIT_LOGIN && Login.asks == 2);
+    assert(strstr(Screen.status.text, "did not take the login"));
+
+    Login.view.state = GITLOGIN_FAILED;
+    Login.view.error = "no answer from github.com: is there a network?";
+    frame();
+    shot("login-failed");
+    Clipboard[0] = '\0';
+    GitClipboard.copy(&Screen);
+    assert(!Clipboard[0]);
+    tap(MAIN_X, BUTTON_Y);
+    assert(Login.asks == 3 && Login.view.state == GITLOGIN_ASKING);
+
+    // a token instead, for the same push
+    tap(TOKEN_X, BUTTON_Y);
+    assert(Screen.panel == GIT_TOKEN && Screen.after == GIT_DO_PUSH && Login.view.state == GITLOGIN_NOTHING);
+    assert(gitscreen_escape(&Screen));
+
+    // by hand: this device has a login, which may stay
+    tap(LOGIN_X, LOGIN_Y);
+    assert(Screen.panel == GIT_LOGIN && Login.asks == 3 && Login.view.state == GITLOGIN_NOTHING);
+    shot("login-signed");
+    tap(CANCEL_X, BUTTON_Y);
+    assert(Screen.panel == GIT_NO_PANEL && gitlink_has_token(Link));
+
+    tap(LOGIN_X, LOGIN_Y);
+    tap(MAIN_X, BUTTON_Y);
+    assert(Login.asks == 4);
+    waiting(true);
+    frame();
+    shot("login-private");
+    Login.view.state = GITLOGIN_DONE;
+    Login.view.token = "gho_two";
+    frame();
+    assert(Screen.panel == GIT_NO_PANEL && gitlink_running(Link) == GITLINK_NOTHING);
+    assert(strcmp(Screen.status.text, "signed in") == 0);
+
+    // out, and in again: with no login the code is asked for at once
+    tap(LOGIN_X, LOGIN_Y);
+    tap(OUT_X, BUTTON_Y);
+    assert(Screen.panel == GIT_NO_PANEL && !gitlink_has_token(Link) && strstr(Screen.status.text, "signed out"));
+    tap(LOGIN_X, LOGIN_Y);
+    assert(Screen.panel == GIT_LOGIN && Login.asks == 5);
+    waiting(false);
+    assert(gitscreen_escape(&Screen) && Login.view.state == GITLOGIN_NOTHING);
+
+    // a pull over a cart with no commit asks once, and not again after the
+    // login; but the cart may be another when the person was elsewhere
+    char other[64];
+    snprintf(other, sizeof other, "http://127.0.0.1:%i/other.git", ntohs(door.address.sin_port));
+    snprintf(Tic->cart.code.data, 256, "-- title: my game\n-- script: lua\n-- repo: %s\nfunction TIC() end\n", other);
+    gitscreen_enter(&Screen);
+    frame();
+    Asked = 0;
+    gitscreen_pull(&Screen);
+    settle();
+    assert(Asked == 1 && Screen.panel == GIT_LOGIN && Screen.after == GIT_DO_PULL);
+    Login.view.state = GITLOGIN_DONE;
+    Login.view.token = "gho_three";
+    frame();
+    assert(Asked == 1 && gitlink_running(Link) == GITLINK_PULL);
+    settle();
+    assert(Asked == 1 && Screen.panel == GIT_LOGIN);
+    gitscreen_enter(&Screen);
+    Answer = false;
+    Login.view.state = GITLOGIN_DONE;
+    Login.view.token = "gho_four";
+    frame();
+    assert(Asked == 2 && Screen.panel == GIT_NO_PANEL && gitlink_running(Link) == GITLINK_NOTHING);
+    Answer = true;
+    gitlink_set_token(Link, "");
+
+    // the cart goes to another server while the code waits: the token is not
+    // for that one
+    tap(LOGIN_X, LOGIN_Y);
+    waiting(false);
+    frame();
+    strcpy(Tic->cart.code.data, "-- title: my game\n-- script: lua\n-- repo: https://two.example/me/game\nfunction TIC() end\n");
+    Login.view.state = GITLOGIN_DONE;
+    Login.view.token = "gho_five";
+    gitscreen_enter(&Screen);
+    frame();
+    assert(strcmp(gitlink_host(Link), "two.example") == 0 && !gitlink_has_token(Link));
+    assert(Screen.panel == GIT_NO_PANEL && Login.view.state == GITLOGIN_NOTHING);
+
+    // another cart opens over the code
+    tap(LOGIN_X, LOGIN_Y);
+    waiting(false);
+    Login.known = false;
+    start();
+    assert(Login.view.state == GITLOGIN_NOTHING);
+
+    // a server with no code: a token, as before
+    frame();
+    tap(LOGIN_X, LOGIN_Y);
+    assert(Screen.panel == GIT_TOKEN);
+    gitscreen_escape(&Screen);
+
+    closeDoor(&door);
+    assert(door.came >= 2 && !door.login);
+    memcpy(&Tic->cart, &before, sizeof before);
+    gitscreen_enter(&Screen);
+    frame();
+    puts("git screen login ok");
 }
 
 // A cart from a repository, and the line of the cart that is not there.
@@ -1189,6 +1434,7 @@ int main(void)
     testHistory();
     testConflicts();
     testToken();
+    testLogin();
     testClone();
     testSite();
     testBranches();
