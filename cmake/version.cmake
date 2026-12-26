@@ -17,6 +17,11 @@ set(VERSION_STATUS "-dev")
 
 string(TIMESTAMP VERSION_YEAR "%Y")
 
+# Ticotico's own version is a date, as in the names of its releases: the day of
+# the commit, or of the build in a tree with no git. The numbers above are the
+# TIC-80 it is based on.
+string(TIMESTAMP VERSION_DATE "%Y.%m.%d" UTC)
+
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(VERSION_BUILD ".dbg")
 endif()
@@ -53,6 +58,18 @@ if(Git_FOUND)
         # Short commit hash for the status line.
         string(SUBSTRING ${GIT_COMMIT_HASH} 0 7 GIT_COMMIT_HASH)
         set(VERSION_HASH ${GIT_COMMIT_HASH})
+
+        execute_process(
+            COMMAND ${CMAKE_COMMAND} -E env TZ=UTC ${GIT_EXECUTABLE} log -1 --date=format-local:%Y.%m.%d --format=%cd
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            OUTPUT_VARIABLE GIT_COMMIT_DATE
+            ERROR_QUIET
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+
+        if(GIT_COMMIT_DATE)
+            set(VERSION_DATE ${GIT_COMMIT_DATE})
+        endif()
 
         # Release: HEAD is exactly a vX.Y.Z tag.
         execute_process(

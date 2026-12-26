@@ -111,7 +111,7 @@ static const char* platformName(void)
 // the server's 64-character cap.
 static void deviceLabel(char* out, s32 size)
 {
-    snprintf(out, size, "%s %s (%s)", TIC_NAME, TIC_VERSION, platformName());
+    snprintf(out, size, "%s %s (%s)", TIC_NAME, TIC_RELEASE, platformName());
 }
 
 // urlEncode keeps [A-Za-z0-9_.~-] and escapes the rest; the label has spaces

@@ -4217,7 +4217,7 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
 
     if(args.version)
     {
-        printf("%s\n", TIC_VERSION);
+        printf("%s\n", TIC_NAME " " TIC_RELEASE ", " TIC_BASED_ON " " TIC_BASE_VERSION);
         exit(0);
     }
 

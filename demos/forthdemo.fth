@@ -25,14 +25,14 @@ VARIABLE py    \ sprite y
 
 
 \ <TILES>
-\ 001:eccccccccc888888caaaaaaaca888888cacccccccacc0ccccacc0ccccacc0ccc
-\ 002:ccccceee8888cceeaaaa0cee888a0ceeccca0ccc0cca0c0c0cca0c0c0cca0c0c
-\ 003:eccccccccc888888caaaaaaaca888888cacccccccacccccccacc0ccccacc0ccc
-\ 004:ccccceee8888cceeaaaa0cee888a0ceeccca0cccccca0c0c0cca0c0c0cca0c0c
-\ 017:cacccccccaaaaaaacaaacaaacaaaaccccaaaaaaac8888888cc000cccecccccec
-\ 018:ccca00ccaaaa0ccecaaa0ceeaaaa0ceeaaaa0cee8888ccee000cceeecccceeee
-\ 019:cacccccccaaaaaaacaaacaaacaaaaccccaaaaaaac8888888cc000cccecccccec
-\ 020:ccca00ccaaaa0ccecaaa0ceeaaaa0ceeaaaa0cee8888ccee000cceeecccceeee
+\ 001:eeeeeeeeeeeeee00eeeee0ddeeee0000eeee0dddeeee0ccceeee0000eee0888d
+\ 002:eeeeeeee000eeeeedd00eeee0ddd0eeed000d0eec0c0c0330000d330cccccd0e
+\ 003:eeeeeeeeeeeeee00eeeee0ddeeee0000eeee0dddeeee0ccceeee0000eee0888d
+\ 004:eeeeeeee000eeeeedd00eeee0ddd0eeed000d033c0c0c3300000d30ecccccd33
+\ 017:ee088888e0f888f80f8f8f8f0ff8f8f800fff8ffff0ffff00ee00000eeeeee0e
+\ 018:0cccc0ee80cccd0e80cccd0ef0cccd0e0ccdd0eeddd00eee000eeeeee0eeeeee
+\ 019:ee088888e0f888f80f8f8f8f0ff8f8f800fff8ffff0ffff00ee00000eeeeee0e
+\ 020:0cccc0ee80cccd0e80cccd0ef0cccd0e0ccdd0eeddd00eee000eeeeee0eeeeee
 \ </TILES>
 
 \ <WAVES>
