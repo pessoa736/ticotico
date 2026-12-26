@@ -77,6 +77,16 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Como compilar foi para o [BUILD.md](https://github.com/pessoa736/ticotico/blob/master/BUILD.md)
 - Os lançamentos deixam de ser "pre-release", e os links de download do README apontam sempre para o mais novo
 
+### Servidor MCP (26/12)
+
+- `ticotico --mcp` atende o Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), sobre os carts de uma pasta: sem janela, sem porta de rede e sem instalar mais nada. Para ligar no Claude Code: `claude mcp add ticotico -- /caminho/do/ticotico --mcp`
+- São 18 ferramentas: criar e listar carts, ler e mudar arquivos, tiles, mapa, paleta e sons, rodar, conferir o código, ler a ajuda e desfazer
+- `run` aperta botões, teclas e mouse, e devolve imagens da tela, o `trace`, o erro com arquivo e linha e o uso do clock
+- O editor aberto ao lado mostra cada save. Antes de cada um fica uma cópia em `.local/backup`, até 20 por cart
+- Só entram os carts da pasta escolhida, e não há `git push`
+- Um `TIC` que não volta em 20 segundos é parado, em Lua, JS, TypeScript e C. Um laço em C que não chama a API é a exceção: só para reiniciando o servidor
+- Só no computador: Windows, Mac e Linux
+
 ### Executável `ticotico` (26/12)
 
 - `ticotico.exe` no Windows e `ticotico` no Linux e no macOS; `ticotico.3dsx` e `ticotico.nro` nos consoles. Um atalho ou script que chama `tic80` precisa trocar

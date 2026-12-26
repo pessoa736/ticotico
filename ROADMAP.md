@@ -2,14 +2,14 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`b884cea`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`061db47`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
-| 2 | [18. Servidor MCP](#18-servidor-mcp) | Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), já testado no Linux, no Windows e no Mac | Você juntar |
+| 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [17. Qualidade de vida](#17-qualidade-de-vida) | Cópia de segurança, prévia de animação, exportar com o jogador próprio | Nada |
 | 4 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
 | 5 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
@@ -23,6 +23,7 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 **Esperando você:**
 
 - Abrir o SURF e fazer um `login` no `tic80.com`, que daqui não dá para testar, e instalar o app novo no celular
+- Ligar o servidor MCP no Claude Code e pedir um jogo pequeno: `claude mcp add ticotico -- /caminho/do/ticotico --mcp` (etapa 18)
 - Criar a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki) (etapa 16)
 - Conferir se **Enable Device Flow** está marcado no [app do GitHub](https://github.com/settings/developers), e entrar uma vez pela tela de git (etapa 6)
 - [Abrir o PR](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1) da linguagem perdida (etapa 2)
@@ -44,7 +45,7 @@ As pequenas já estão prontas (veja o [CHANGELOG](CHANGELOG.md#pequenas-melhori
 
 **Médias**
 
-- [ ] Cópia de segurança: recuperar o que não foi salvo se o programa fechar, e guardar as últimas versões de cada save
+- [ ] Cópia de segurança: recuperar o que não foi salvo se o programa fechar, e guardar as últimas versões de cada save. O servidor MCP já guarda a cópia antes de cada save (`src/studio/backup.c`); falta o editor usar a mesma
 - [ ] Prévia de animação no editor de sprites
 
 **Grande**
@@ -55,9 +56,8 @@ As pequenas já estão prontas (veja o [CHANGELOG](CHANGELOG.md#pequenas-melhori
 
 ### 18. Servidor MCP
 
-O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), abre um cart, muda, roda e vê a tela. Fica dentro do próprio programa, em `ticotico --mcp`, sem janela e sem instalar mais nada. As ferramentas e os cuidados estão no [plano](plan.md#servidor-mcp).
+O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), abre um cart, muda, roda e vê a tela. O servidor já está pronto (veja o [CHANGELOG](CHANGELOG.md#servidor-mcp-2612)); os motivos estão no [plano](plan.md#servidor-mcp).
 
-- [ ] Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), com as 18 ferramentas, a cópia antes de cada save e o teste no CI
 - [ ] Uma conversa de verdade: o Claude faz um jogo pequeno pelo servidor, com o editor aberto ao lado
 
 **Pronto quando** o Claude faz um jogo pequeno do zero, vendo a tela, e o editor aberto ao lado mostra cada save (ele já recarrega o cart quando o arquivo muda).
