@@ -41,6 +41,7 @@ typedef struct SurfItem
     s32 token; // the item's opaque handle, 0 when the item carries none
     bool dir;
     bool project;
+    bool old; // a .tic of this device: it can be made a .tico
 } SurfItem;
 
 // The confirm the host asks: the screen hands its answer back through it.
@@ -60,6 +61,7 @@ typedef struct
 
     // The one load entry for every mount; the host answers with the load result.
     void (*loadCart)(void* host, const char* name, s32 token, fs_done_cb done, void* data);
+    void (*convertCart)(void* host, const char* name, fs_save_done_cb done, void* data); // a .tico of a .tic
     void (*autoSave)(void* host);
     bool (*cartChanged)(void* host);
     void (*confirmLoadCart)(void* host, SurfConfirm callback, void* data);
@@ -81,11 +83,14 @@ struct Surf
     bool init;
     bool loading;
     bool likePending;
+    bool converting;
     bool messageGreen; // the message is good news; an error is red
     bool messageShown; // the message popup is on screen
     s32 messageTicks;  // the popup's frame, from its slide-in to its slide-out
     s32 ticks;
     s32 coversInFlight; // cover requests the screen may keep pending at once
+
+    char converted[TICNAME_MAX]; // the .tico the list is read again for
 
     char message[TICNAME_MAX]; // the last message the browser has to report
 

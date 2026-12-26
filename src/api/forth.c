@@ -974,8 +974,8 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Forth) =
         .api_keywords = LugforthApiKeywords,
         .api_keywordsCount = COUNT_OF(LugforthApiKeywords),
 
-        .demo = {DemoRom, sizeof DemoRom, "forthdemo.tic"},
-        .mark = {MarkRom, sizeof MarkRom, "forthmark.tic"},
+        .demo = {DemoRom, sizeof DemoRom, "forthdemo.tico"},
+        .mark = {MarkRom, sizeof MarkRom, "forthmark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

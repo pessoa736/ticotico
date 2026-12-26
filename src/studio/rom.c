@@ -86,7 +86,7 @@ bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s3
             loaded = true;
         }
     }
-    else if(tic_tool_has_ext(name, CART_EXT))
+    else if(tic_tool_is_cart(name))
     {
         tic_cart_load(&tic->cart, bytes, size);
         loaded = true;
@@ -507,6 +507,154 @@ void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, vo
         snprintf(save->dir, sizeof save->dir, "%.*s", (s32)(slash - path + 1), path);
 
     tic_fs_save(deps->fs, path, bytes, size, onCartWritten, save);
+}
+
+// The .tic's name with the new extension; false when it does not fit.
+static bool newCartName(const char* old, char* out, s32 size)
+{
+    const s32 stem = (s32)(strlen(old) - strlen(OLD_CART_EXT));
+    return snprintf(out, size, "%.*s" CART_EXT, stem, old) < size;
+}
+
+static const fs_result ConvertExists = {FS_EXISTS, "the .tico is already there"};
+static const fs_result ConvertFailed = {FS_IO, "the cart could not be written"};
+
+// The open cart's file: the one a bare save writes over, or where it was loaded
+// from when the folder changed since.
+static const char* openCartPath(const RomDeps* deps)
+{
+    if(deps->cart->launched)
+        return deps->cart->path;
+
+    const char* path = tic_fs_path(deps->fs, deps->cart->name);
+    return fs_exists(path) ? path : deps->cart->path;
+}
+
+// The open cart is written from the machine, so what was not saved goes along.
+static fs_result convertOpenCart(const RomDeps* deps)
+{
+    char name[TICNAME_MAX], path[TICNAME_MAX];
+    const char* old = openCartPath(deps);
+
+    if(!fs_exists(old))
+        return (fs_result){FS_NOT_FOUND, "the .tic is not in a folder here, SAVE it first"};
+
+    if(!newCartName(deps->cart->name, name, sizeof name) || !newCartName(old, path, sizeof path))
+        return (fs_result){FS_IO, "the cart's name is too long"};
+
+    if(fs_exists(path))
+        return ConvertExists;
+
+    char unused[TICNAME_MAX];
+    s32 size = 0;
+    u8* bytes = serializeCart(deps, name, unused, &size);
+
+    if(!bytes)
+        return ConvertFailed;
+
+    const bool written = fs_write(path, bytes, size);
+    free(bytes);
+
+    if(!written)
+        return ConvertFailed;
+
+    const bool launched = deps->cart->launched;
+    rom_set_cart_name(deps, name, path);
+    deps->cart->launched = launched;
+    deps->saved(deps->host);
+
+    return (fs_result){FS_OK, NULL};
+}
+
+typedef struct
+{
+    const RomDeps* deps;
+    rom_save_done done;
+    void* data;
+    char old[TICNAME_MAX];
+    char name[TICNAME_MAX];
+} ConvertRequest;
+
+static void convertEnd(ConvertRequest* convert, fs_result result)
+{
+    convert->done(convert->name, result, convert->data);
+    free(convert);
+}
+
+static void onConvertSaved(const char* name, fs_result result, void* data)
+{
+    (void)name;
+    convertEnd(data, result);
+}
+
+static void onConvertLoaded(const char* name, const u8* bytes, s32 size, fs_result result, void* data)
+{
+    (void)name;
+    ConvertRequest* convert = data;
+
+    if(result.code == FS_OK)
+        tic_fs_save(convert->deps->fs, convert->name, bytes, size, onConvertSaved, convert);
+    else
+        convertEnd(convert, result);
+}
+
+static void onConvertChecked(const fs_item* item, fs_result result, void* data)
+{
+    (void)item;
+    ConvertRequest* convert = data;
+
+    if(result.code == FS_NOT_FOUND)
+        tic_fs_load(convert->deps->fs, convert->old, onConvertLoaded, convert);
+    else
+        convertEnd(convert, result.code == FS_OK ? ConvertExists : result);
+}
+
+void rom_convert_cart(const RomDeps* deps, const char* name, rom_save_done done, void* data)
+{
+    bool open = !name || !*name;
+
+    if(!open && *deps->cart->name)
+    {
+        char path[TICNAME_MAX];
+        snprintf(path, sizeof path, "%s", tic_fs_path(deps->fs, name));
+        open = strcmp(path, openCartPath(deps)) == 0;
+    }
+
+    if(open)
+        name = deps->cart->name;
+
+    if(!tic_fs_is_old_cart(name))
+    {
+        const char* why = !*name                                 ? "no .tic is open, name one"
+                          : tic_tool_has_ext(name, OLD_CART_EXT) ? "the program needs this one as a .tic"
+                                                                 : "only a .tic is converted";
+
+        done(name, (fs_result){FS_UNSUPPORTED, why}, data);
+        return;
+    }
+
+    if(open)
+    {
+        const fs_result result = convertOpenCart(deps);
+        done(deps->cart->name, result, data);
+        return;
+    }
+
+    ConvertRequest* convert = calloc(1, sizeof(ConvertRequest));
+
+    if(!convert)
+    {
+        done(name, (fs_result){FS_IO, "out of memory"}, data);
+        return;
+    }
+
+    *convert = (ConvertRequest){.deps = deps, .done = done, .data = data};
+    snprintf(convert->old, sizeof convert->old, "%s", name);
+
+    if(newCartName(name, convert->name, sizeof convert->name))
+        tic_fs_stat(deps->fs, convert->name, onConvertChecked, convert);
+    else
+        convertEnd(convert, (fs_result){FS_IO, "the cart's name is too long"});
 }
 
 void rom_autosave(const RomDeps* deps, rom_save_done done, void* data)

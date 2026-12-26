@@ -1504,7 +1504,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Scheme) =
         .keywordsCount = COUNT_OF(SchemeKeywords),
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "schememark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "schememark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

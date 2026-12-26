@@ -1789,7 +1789,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Python) =
         .keywordsCount = COUNT_OF(PythonKeywords),
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "pythonmark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "pythonmark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

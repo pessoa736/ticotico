@@ -1978,7 +1978,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Wasm) =
         .useBinarySection = true,
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "wasmmark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "wasmmark.tico"},
 };
 
 #if defined(TIC_BUILD_WITH_C)

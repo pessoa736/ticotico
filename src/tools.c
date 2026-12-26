@@ -175,13 +175,18 @@ bool tic_tool_has_ext(const char* name, const char* ext)
     return len >= extLen && strcmp(name + len - extLen, ext) == 0;
 }
 
+bool tic_tool_is_cart(const char* name)
+{
+    return tic_tool_has_ext(name, CART_EXT) || tic_tool_has_ext(name, OLD_CART_EXT);
+}
+
 const char* tic_tool_cart_name(const char* name)
 {
     static char path[TICNAME_MAX];
 
     strcpy(path, name);
 
-    if(!tic_tool_has_ext(path, CART_EXT))
+    if(!tic_tool_is_cart(path))
         strcat(path, CART_EXT);
 
     return path;

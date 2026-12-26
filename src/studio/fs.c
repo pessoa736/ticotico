@@ -2022,7 +2022,7 @@ static void shelfPath(char* out, s32 size, const char* key, const char* suffix)
 }
 
 // The name a path names inside the shelf: the last component without a cart
-// extension, so the listing's "key.tic" and a typed "key" are one cart.
+// extension, so the listing's "key.tico" and a typed "key" are one cart.
 static const char* shelfStem(const char* path, char* out, s32 size)
 {
     const char* name = strrchr(path, '/');
@@ -2031,9 +2031,9 @@ static const char* shelfStem(const char* path, char* out, s32 size)
     snprintf(out, size, "%s", name);
 
     s32 len = (s32)strlen(out);
-    s32 ext = (s32)strlen(CART_EXT);
+    s32 ext = (s32)strlen(tic_tool_has_ext(out, CART_EXT) ? CART_EXT : OLD_CART_EXT);
 
-    if(len > ext && tic_tool_has_ext(out, CART_EXT))
+    if(len > ext && tic_tool_is_cart(out))
         out[len - ext] = '\0';
 
     return out;
@@ -3077,6 +3077,11 @@ bool fs_exists(const char* name)
 
     return ret;
 #endif
+}
+
+bool tic_fs_is_old_cart(const char* name)
+{
+    return tic_tool_has_ext(name, OLD_CART_EXT) && strstr(name, TIC_LOCAL) == NULL;
 }
 
 bool tic_fs_exists(tic_fs* fs, const char* name)

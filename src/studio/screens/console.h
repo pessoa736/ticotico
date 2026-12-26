@@ -115,6 +115,7 @@ typedef enum
     CONSOLE_ASK_CONFIRM,      // these rows: yes or no
     CONSOLE_ASK_CART_LOADED,  // take the loaded cart's identity, or refresh
     CONSOLE_ASK_CART_SAVE,    // save the cart under this name
+    CONSOLE_ASK_CART_CONVERT, // make a .tico of this .tic, or of the open one
     CONSOLE_ASK_EXPORT_SFX,   // write sample `index` to `name`
     CONSOLE_ASK_EXPORT_MUSIC, // write track `index` of bank `bank` to `name`
     CONSOLE_ASK_GIT,          // the git screen, doing what `name` says
@@ -159,8 +160,8 @@ struct ConsoleAnswer
 {
     bool yes;         // CONFIRM
     bool ok;          // EXPORT_SFX / EXPORT_MUSIC: it was written
-    fs_result result; // CART_SAVE: the filesystem's answer
-    const char* name; // the cart's name after the ask: LOADED, SAVE
+    fs_result result; // CART_SAVE, CART_CONVERT: the filesystem's answer
+    const char* name; // the cart's name after the ask: LOADED, SAVE, CONVERT
 };
 
 struct Console
@@ -216,6 +217,15 @@ struct Console
 
     char loadedName[TICNAME_MAX]; // the resolved name the host is told about
     char promptDir[TICNAME_MAX];  // the path the last printed prompt names
+
+    // `convert all`: the folder's .tic files, asked for one after the other
+    struct
+    {
+        char** names;
+        s32 count;
+        s32 next;
+        s32 made;
+    } convert;
 
     struct
     {

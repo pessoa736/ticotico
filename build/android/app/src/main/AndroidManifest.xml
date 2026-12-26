@@ -95,7 +95,7 @@
             </intent-filter>
 
             <!-- Drop file event -->
-            <!-- Handle .tic files, legacy support, Android 12 or older -->
+            <!-- Handle .tico and .tic files, legacy support, Android 12 or older -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -111,15 +111,19 @@
                 <data android:mimeType="*/*" android:pathPattern=".*\\.tIC" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.tiC" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.TiC" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.tico" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.Tico" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.TICO" />
             </intent-filter>
 
-            <!-- Handle .tic files, Android 12+ -->
+            <!-- Handle .tico and .tic files, Android 12+ -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="*/*" android:pathSuffix=".tic" />
+                <data android:mimeType="*/*" android:pathSuffix=".tico" />
             </intent-filter>
 
             <!-- Handle .png files -->

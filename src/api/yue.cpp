@@ -230,7 +230,7 @@ extern "C" TIC_EXPORT const tic_script EXPORT_SCRIPT(Yue) = {
     {// mark
      MarkRom,
      sizeof MarkRom,
-     "yuemark.tic"},
+     "yuemark.tico"},
     nullptr,     // demos
     nullptr,     // errorLine
     luaapi_call, // call

@@ -2457,8 +2457,7 @@ static s32 emsStart(s32 argc, char** argv, const char* folder)
 {
     if(argc >= 2)
     {
-        s32 pos = strlen(argv[1]) - strlen(".tic");
-        if(pos >= 0 && strcmp(&argv[1][pos], ".tic") == 0)
+        if(tic_tool_is_cart(argv[1]))
         {
             const char* url = argv[1];
 

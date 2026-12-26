@@ -334,7 +334,7 @@ static const u8 MarkRom[] =
 #include "../build/assets/lua55mark.tic.dat"
 };
 
-#define LUA_MARK_NAME "lua55mark.tic"
+#define LUA_MARK_NAME "lua55mark.tico"
 
 #else
 
@@ -408,7 +408,7 @@ static const u8 DemoCar[] =
 #include "../build/assets/car.tic.dat"
 };
 
-#define LUA_MARK_NAME "luamark.tic"
+#define LUA_MARK_NAME "luamark.tico"
 
 #endif
 
@@ -455,18 +455,18 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(LUA_SCRIPT) =
 
 #if !defined(TIC_LUA55)
         .demos = (struct tic_demo[]){
-            {DemoFire, sizeof DemoFire, "fire.tic"},
-            {DemoP3d, sizeof DemoP3d, "p3d.tic"},
-            {DemoSfx, sizeof DemoSfx, "sfx.tic"},
-            {DemoPalette, sizeof DemoPalette, "palette.tic"},
-            {DemoPattern, sizeof DemoPattern, "pattern.tic"},
-            {DemoFont, sizeof DemoFont, "font.tic"},
-            {DemoMusic, sizeof DemoMusic, "music.tic"},
-            {DemoQuest, sizeof DemoQuest, "quest.tic"},
-            {DemoTetris, sizeof DemoTetris, "tetris.tic"},
-            {DemoBenchmark, sizeof DemoBenchmark, "benchmark.tic"},
-            {DemoBpp, sizeof DemoBpp, "bpp.tic"},
-            {DemoCar, sizeof DemoCar, "car.tic"},
+            {DemoFire, sizeof DemoFire, "fire.tico"},
+            {DemoP3d, sizeof DemoP3d, "p3d.tico"},
+            {DemoSfx, sizeof DemoSfx, "sfx.tico"},
+            {DemoPalette, sizeof DemoPalette, "palette.tico"},
+            {DemoPattern, sizeof DemoPattern, "pattern.tico"},
+            {DemoFont, sizeof DemoFont, "font.tico"},
+            {DemoMusic, sizeof DemoMusic, "music.tico"},
+            {DemoQuest, sizeof DemoQuest, "quest.tico"},
+            {DemoTetris, sizeof DemoTetris, "tetris.tico"},
+            {DemoBenchmark, sizeof DemoBenchmark, "benchmark.tico"},
+            {DemoBpp, sizeof DemoBpp, "bpp.tico"},
+            {DemoCar, sizeof DemoCar, "car.tico"},
             {0},
         },
 #endif

@@ -1789,7 +1789,7 @@ extern "C" TIC_EXPORT const tic_script EXPORT_SCRIPT(MiniScript) =
         .api_keywords = nullptr,
 
         .demo = {DemoRom, sizeof(DemoRom), nullptr},
-        .mark = {MarkRom, sizeof(MarkRom), "miniscriptmark.tic"},
+        .mark = {MarkRom, sizeof(MarkRom), "miniscriptmark.tico"},
         .demos = nullptr,
         .errorLine = nullptr,
         .call = nullptr,
