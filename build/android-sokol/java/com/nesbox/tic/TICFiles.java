@@ -21,7 +21,7 @@ import java.io.OutputStream;
  * hands a content URI, Downloads is where a file leaves the app.
  */
 public class TICFiles {
-    private static final String FOLDER = "TIC-80";
+    private static final String FOLDER = "Ticotico";
 
     public static File folder(Context context) {
         final File external = context.getExternalFilesDir(null);

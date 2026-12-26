@@ -15,7 +15,7 @@ usage() {
 
 LIB=$1
 OUT=$2
-APP=${3:-com.nesbox.tic}
+APP=${3:-io.github.pessoa736.ticotico}
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 HERE=$ROOT/build/android-sokol
@@ -52,36 +52,14 @@ STRIP=$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip 2>/dev/null | hea
 
 [ -s "$LIB" ] || { echo "apk.sh: the library $LIB is missing or empty" >&2; exit 1; }
 
-# The version rule build/android/app/build.gradle carries: an exact vX.Y.Z tag
-# is that release, anything else takes the line and the commit count, and the
-# code follows the last release's patch so a snapshot installs over it.
-tag=$(git -C "$ROOT" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || true)
+# Ticotico's version is the day of its commit. The code Android orders the
+# updates by is the commit count: it grows with every version, and Android
+# refuses to put an older one over a newer one.
+VERSION_NAME=$(TZ=UTC git -C "$ROOT" log -1 --date=format-local:%Y.%m.%d --format='%cd (%h)' --abbrev=7)
+VERSION_CODE=$(git -C "$ROOT" rev-list HEAD --count)
 
-if echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-    major=$(echo "$tag" | cut -d. -f1 | tr -d v)
-    minor=$(echo "$tag" | cut -d. -f2)
-    patch=$(echo "$tag" | cut -d. -f3)
-    code_patch=$patch
-    [ "$code_patch" -lt 100 ] || code_patch=0
-    VERSION_NAME=$major.$minor.$patch
-else
-    # v tags only: this fork's fork-* releases are not versions
-    last=$(git -C "$ROOT" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null | tr -d v || true)
-
-    echo "$last" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
-        { echo "apk.sh: no vX.Y.Z tag on HEAD or behind it; git fetch --tags" >&2; exit 1; }
-
-    major=$(echo "$last" | cut -d. -f1)
-    minor=$(echo "$last" | cut -d. -f2)
-    patch=$(echo "$last" | cut -d. -f3)
-    # ticCodePatch() runs before the +1 in build.gradle, not after it.
-    code_patch=$patch
-    [ "$code_patch" -lt 100 ] || code_patch=0
-    code_patch=$((code_patch + 1))
-    VERSION_NAME=$major.$minor.$(git -C "$ROOT" rev-list HEAD --count)-dev
-fi
-
-VERSION_CODE=$((major * 10000 + minor * 100 + code_patch))
+[ "$(git -C "$ROOT" rev-parse --is-shallow-repository)" = false ] ||
+    { echo "apk.sh: a shallow clone has no commit count; git fetch --unshallow" >&2; exit 1; }
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/tic80-apk.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM

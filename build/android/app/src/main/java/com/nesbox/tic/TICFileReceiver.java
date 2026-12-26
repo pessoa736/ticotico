@@ -19,7 +19,7 @@ import java.io.OutputStream;
 
 public class TICFileReceiver extends Activity {
     private final static String TAG = "TICFileReceiver";
-    private final static String UserDirName = "TIC-80";
+    private final static String UserDirName = "Ticotico";
     private static File UserDirectory;
     private final static Object SaveLock = new Object();
     private boolean started;
@@ -97,7 +97,7 @@ public class TICFileReceiver extends Activity {
             }
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle("TIC-80")
+                .setTitle("Ticotico")
                 .setPositiveButton("OK", listener);
         if (fileName != null)
             builder.setMessage("File " + fileName + " is saved to user home directory.");

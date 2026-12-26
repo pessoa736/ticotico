@@ -310,7 +310,7 @@ static jclass android_app_class(JNIEnv* env, jobject activity, const char* name)
     return (jclass)loaded;
 }
 
-// The `get` command: the file goes to Download/TIC-80 through MediaStore,
+// The `get` command: the file goes to Download/Ticotico through MediaStore,
 // where every file manager can see it.
 bool android_get_file(const char* name, const void* data, int size)
 {

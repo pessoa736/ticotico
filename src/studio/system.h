@@ -42,10 +42,15 @@
 #define TIC_TITLE     TIC_NAME " " TIC_RELEASE
 #define TIC_BASE_NAME "TIC-80"
 #define TIC_BASED_ON  "based on " TIC_BASE_NAME
-// The name of TIC-80's folder of carts and settings. A desktop has one of its
-// own, TIC_NAME, copied from this one (src/system/folder.h); the web player and
-// Android still use this name, in a storage no TIC-80 shares.
+// The folder of carts and settings. Android's is Ticotico's own, as the app is.
+// Elsewhere this is TIC-80's: a desktop has one of its own, TIC_NAME, copied
+// from it (src/system/folder.h), and the web player still uses it, in a storage
+// no TIC-80 shares.
+#if defined(__ANDROID__)
+#define TIC_FOLDER TIC_NAME
+#else
 #define TIC_FOLDER TIC_BASE_NAME
+#endif
 // The catalogue, the shelf and the account are TIC-80's own site.
 #define TIC_HOST "tic80.com"
 #if defined(__TIC_WIN7__)
