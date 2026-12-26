@@ -49,7 +49,7 @@ typedef struct
     tic_gitlink* link;
     tic_gitlogin* login; // by a code; without it every login is by a token
 
-    // the studio's own colours, to show the cart's tiles in
+    // the studio's own colours, which the screen is drawn in
     const tic_palette* palette;
 
     // the cart is another one now: the editors start over with it
@@ -177,8 +177,10 @@ struct GitScreen
     // the pull may wait for a login
     bool agreed;
 
-    // the cart's colours, in the studio's
+    // the studio's colours nearest to the cart's, and the cart's colour that
+    // has the closest one: the overlay bank, where the tiles are, is clear there
     u8 colors[TIC_PALETTE_SIZE];
+    u8 clear;
 
     s32 selected[GIT_TABS];
     s32 scroll[GIT_TABS];
