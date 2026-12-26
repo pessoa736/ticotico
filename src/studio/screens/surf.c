@@ -116,8 +116,12 @@ static void drawTopToolbar(Surf* surf, s32 x, s32 y)
     const s32 selectWidth = TIC_SPRITESIZE + Gap + 6 * TIC_FONT_WIDTH;
     const s32 backWidth = TIC_SPRITESIZE + Gap + 4 * TIC_FONT_WIDTH;
     const s32 likeWidth = TIC_SPRITESIZE + Gap + 2 * TIC_FONT_WIDTH;
+    const s32 convertWidth = Gap + 7 * TIC_FONT_WIDTH;
     bool like = surf->menu.count > 0 && surf->menu.items[surf->menu.pos].token;
-    s32 total = selectWidth + backWidth + (like ? likeWidth : 0);
+    // The same button likes a cart of the site and converts a .tic from here.
+    bool convert = surf->menu.count > 0 && surf->menu.items[surf->menu.pos].old;
+    s32 total = selectWidth + backWidth + (like ? likeWidth : convert ? convertWidth
+                                                                      : 0);
     s32 tipX = TIC80_WIDTH - MAIN_OFFSET - total;
 
     u8 colorkey = 0;
@@ -137,12 +141,12 @@ static void drawTopToolbar(Surf* surf, s32 x, s32 y)
         tic_api_print(tic, Label, backX + Gap, y + 2, tic_color_white, true, 1, false);
     }
 
-    if(like)
+    if(like || convert)
     {
         s32 likeX = backX + backWidth;
         tic_api_spr(tic, 14, likeX, y + 1, 1, 1, &colorkey, 1, 1, tic_no_flip, tic_no_rotate);
         {
-            static const char Label[] = "+1";
+            const char* Label = like ? "+1" : "CONVERT";
             tic_api_print(tic, Label, likeX + Gap, y + 3, tic_color_black, true, 1, false);
             tic_api_print(tic, Label, likeX + Gap, y + 2, tic_color_white, true, 1, false);
         }
@@ -260,9 +264,7 @@ static bool addMenuItem(const fs_item* entry, void* ptr)
     AddMenuItemData* data = (AddMenuItemData*)ptr;
     const char* name = entry->name;
 
-    static const char CartExt[] = CART_EXT;
-
-    if(entry->dir || tic_tool_has_ext(name, CartExt) || tic_tool_has_ext(name, PngExt)
+    if(entry->dir || tic_tool_is_cart(name) || tic_tool_has_ext(name, PngExt)
 #if defined(TIC80_PRO)
        || tic_tool_is_project(name)
 #endif
@@ -285,14 +287,18 @@ static bool addMenuItem(const fs_item* entry, void* ptr)
         }
         else
         {
+            item->project = !tic_tool_is_cart(name);
+            item->old = !entry->token && !entry->title && tic_fs_is_old_cart(name);
+
             // The site's name is the title plus the cart extension, so the
-            // label loses it whether it came from the title or the name.
+            // label loses it whether it came from the title or the name. A .tic
+            // from here keeps it: its .tico can be beside it.
             item->label = entry->title ? strdup(entry->title) : strdup(name);
 
-            if(tic_tool_has_ext(name, CartExt) && strlen(item->label) > strlen(CartExt))
-                cutExt(item->label, CartExt);
-            else if(!tic_tool_has_ext(name, CartExt))
-                item->project = true;
+            const char* ext = tic_tool_has_ext(name, CART_EXT) ? CART_EXT : OLD_CART_EXT;
+
+            if(!item->project && !item->old && strlen(item->label) > strlen(ext))
+                cutExt(item->label, ext);
         }
     }
 
@@ -691,6 +697,40 @@ static void likeCart(Surf* surf)
     surf->deps.likeCart(surf->deps.host, item->token, onCartLiked, surf);
 }
 
+static void onConvertListed(void* data)
+{
+    Surf* surf = data;
+
+    for(s32 i = 0; i < surf->menu.count; i++)
+        if(strcmp(surf->menu.items[i].name, surf->converted) == 0)
+            surf->menu.pos = i;
+
+    showMessage(surf, true, "the .tico is here, the .tic stays");
+}
+
+static void onCartConverted(const char* name, fs_result result, void* data)
+{
+    Surf* surf = data;
+    surf->converting = false;
+
+    if(result.code == FS_OK)
+    {
+        snprintf(surf->converted, sizeof surf->converted, "%s", name);
+        initItemsAsync(surf, onConvertListed, surf);
+    }
+    else
+        showMessage(surf, false, result.message ? result.message : "the cart was not converted");
+}
+
+static void convertCart(Surf* surf)
+{
+    if(surf->converting)
+        return;
+
+    surf->converting = true;
+    surf->deps.convertCart(surf->deps.host, getMenuItem(surf)->name, onCartConverted, surf);
+}
+
 static void onLoadCommandConfirmed(void* host, bool yes, void* data)
 {
     (void)host;
@@ -821,7 +861,7 @@ static void processGamepad(Surf* surf)
             }
 
             if(tic_api_btnp(tic, X, -1, -1) || tic_api_keyp(tic, tic_key_x, -1, -1))
-                likeCart(surf);
+                getMenuItem(surf)->old ? convertCart(surf) : likeCart(surf);
 
 #if CAN_OPEN_URL
 

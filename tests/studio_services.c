@@ -152,7 +152,7 @@ static bool onEnumItem(const char* name, const char* title, const char* hash, s3
     (void)id;
     (void)dir;
 
-    if(strcmp(name, "fs-smoke.tic") == 0)
+    if(strcmp(name, "fs-smoke.tico") == 0)
         ((EnumData*)data)->sawFile = true;
 
     return true;
@@ -202,7 +202,7 @@ static ReadAnswer readFile(tic_fs* fs, const char* name)
 
 static void testFilesystem(tic_fs* fs)
 {
-    const char* name = "fs-smoke.tic";
+    const char* name = "fs-smoke.tico";
     static const u8 payload[] = {0xde, 0xad, 0xbe, 0xef};
 
     tic_fs_delfile(fs, name);
@@ -348,6 +348,94 @@ static void onSaveAnswer(const char* name, fs_result result, void* data)
     answer->result = result;
 }
 
+// The files' bytes under two names are the same.
+static bool sameFile(tic_fs* fs, const char* a, const char* b)
+{
+    s32 sizeA = 0, sizeB = 0;
+    void* dataA = fs_read(tic_fs_path(fs, a), &sizeA);
+    void* dataB = fs_read(tic_fs_path(fs, b), &sizeB);
+    const bool same = dataA && dataB && sizeA == sizeB && memcmp(dataA, dataB, sizeA) == 0;
+
+    free(dataA);
+    free(dataB);
+    return same;
+}
+
+// A .tic opens as it did in TIC-80 and saves as it is; converting puts a .tico
+// beside it and never touches the .tic, nor a .tico that is there.
+static void testConvert(RomDeps own)
+{
+    Host heard = {0};
+    own.host = &heard;
+
+    const RomDeps* deps = &own;
+    tic_mem* tic = deps->tic;
+    tic_fs* fs = deps->fs;
+    CartName* cart = deps->cart;
+    static const char* Files[] = {"old.tic", "old.tico", "other.tic", "other.tico"};
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+        tic_fs_delfile(fs, Files[i]);
+
+    SaveAnswer save = {0};
+    rom_save_cart(deps, "old.tic", onSaveAnswer, &save);
+    assert(save.result.code == FS_OK && strcmp(cart->name, "old.tic") == 0);
+    rom_save_cart(deps, "other.tic", onSaveAnswer, &save);
+
+    // Another file than the open one: the bytes are copied as they are.
+    SaveAnswer copied = {0};
+    rom_convert_cart(deps, "old.tic", onSaveAnswer, &copied);
+    assert(copied.done && copied.result.code == FS_OK);
+    assert(strcmp(copied.name, "old.tico") == 0);
+    assert(sameFile(fs, "old.tic", "old.tico"));
+    assert(strcmp(cart->name, "other.tic") == 0);
+
+    rom_convert_cart(deps, "old.tic", onSaveAnswer, &copied);
+    assert(copied.result.code == FS_EXISTS);
+
+    // The open one takes what was not saved along, and is the .tico from now on.
+    const s32 told = heard.saved;
+    tic_tool_poke4(tic->cart.bank0.tiles.data[4].data, 0, 0x5);
+    SaveAnswer open = {0};
+    rom_convert_cart(deps, NULL, onSaveAnswer, &open);
+    assert(open.done && open.result.code == FS_OK);
+    assert(strcmp(cart->name, "other.tico") == 0);
+    assert(strcmp(cart->path, tic_fs_path(fs, "other.tico")) == 0);
+    assert(heard.saved == told + 1);
+    assert(!sameFile(fs, "other.tic", "other.tico"));
+    assert(sameFile(fs, "old.tic", "other.tic"));
+
+    // Named, the open cart is converted the same way.
+    tic_fs_delfile(fs, "old.tico");
+    assert(rom_load_cart(deps, "old.tic"));
+    assert(tic_tool_peek4(tic->cart.bank0.tiles.data[4].data, 0) == 0);
+    rom_convert_cart(deps, "old.tic", onSaveAnswer, &open);
+    assert(open.result.code == FS_OK && strcmp(cart->name, "old.tico") == 0);
+
+    // Nothing else is converted: a .tico, a missing file, the studio's own.
+    static const struct
+    {
+        const char* name;
+        fs_code code;
+    } Refused[] = {{NULL, FS_UNSUPPORTED}, {"old.tico", FS_UNSUPPORTED}, {"cover.png", FS_UNSUPPORTED}, {CONFIG_TIC_PATH, FS_UNSUPPORTED}, {"nothing.tic", FS_NOT_FOUND}};
+
+    for(s32 i = 0; i < COUNT_OF(Refused); i++)
+    {
+        SaveAnswer refused = {0};
+        rom_convert_cart(deps, Refused[i].name, onSaveAnswer, &refused);
+        assert(refused.done && refused.result.code == Refused[i].code);
+        assert(strcmp(cart->name, "old.tico") == 0);
+    }
+
+    assert(!tic_fs_exists(fs, "nothing.tico"));
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+        tic_fs_delfile(fs, Files[i]);
+
+    assert(rom_load_cart(deps, "smoke.tico"));
+    puts("convert ok");
+}
+
 static const char SiteCartListing[] =
     "{\"folders\":[],\"files\":[{\"name\":\"Site Cart\",\"hash\":\"abc\",\"filename\":\"site.tic\",\"id\":1}]}";
 
@@ -382,19 +470,19 @@ static void testCart(tic_mem* tic, tic_fs* fs)
     rom_save_cart(&deps, "smoke", onSaveAnswer, &saved);
     assert(saved.done);
     assert(saved.result.code == FS_OK);
-    assert(strcmp(saved.name, "smoke.tic") == 0);
+    assert(strcmp(saved.name, "smoke.tico") == 0);
     assert(host.saved == 1);
-    assert(strcmp(cart.name, "smoke.tic") == 0);
-    assert(strcmp(cart.path, tic_fs_path(fs, "smoke.tic")) == 0);
+    assert(strcmp(cart.name, "smoke.tico") == 0);
+    assert(strcmp(cart.path, tic_fs_path(fs, "smoke.tico")) == 0);
 
     // A refused write answers its message and leaves the identity alone.
     {
         SaveAnswer refused = {0};
-        rom_save_cart(&deps, "missing/smoke.tic", onSaveAnswer, &refused);
+        rom_save_cart(&deps, "missing/smoke.tico", onSaveAnswer, &refused);
         assert(refused.done);
         assert(refused.result.code == FS_NOT_FOUND);
         assert(host.saved == 1);
-        assert(strcmp(cart.name, "smoke.tic") == 0);
+        assert(strcmp(cart.name, "smoke.tico") == 0);
     }
 
     tic_tool_poke4(tic->cart.bank0.tiles.data[3].data, 0, 0);
@@ -408,17 +496,17 @@ static void testCart(tic_mem* tic, tic_fs* fs)
         rom_autosave(&deps, onSaveAnswer, &autosaved);
         assert(autosaved.done);
         assert(autosaved.result.code == FS_OK);
-        assert(strcmp(autosaved.name, "smoke.tic") == 0);
+        assert(strcmp(autosaved.name, "smoke.tico") == 0);
         assert(host.saved == 2);
-        assert(tic_fs_exists(fs, "downloads/smoke.tic"));
-        assert(strcmp(cart.path, tic_fs_path(fs, "downloads/smoke.tic")) == 0);
+        assert(tic_fs_exists(fs, "downloads/smoke.tico"));
+        assert(strcmp(cart.path, tic_fs_path(fs, "downloads/smoke.tico")) == 0);
     }
 
     // A load by name reads the file into the machine and resets the identity.
     tic_tool_poke4(tic->cart.bank0.tiles.data[3].data, 0, 0);
-    assert(rom_load_cart(&deps, "smoke.tic"));
+    assert(rom_load_cart(&deps, "smoke.tico"));
     assert(host.loaded == 2);
-    assert(strcmp(cart.name, "smoke.tic") == 0);
+    assert(strcmp(cart.name, "smoke.tico") == 0);
     assert(tic_tool_peek4(tic->cart.bank0.tiles.data[3].data, 0) == 0xa);
 
     // A mounted cart's bare save still goes to the mount.
@@ -428,10 +516,12 @@ static void testCart(tic_mem* tic, tic_fs* fs)
         rom_save_cart(&deps, NULL, onSaveAnswer, &bare);
         assert(bare.done);
         assert(bare.result.code == FS_OK);
-        assert(strcmp(bare.name, "smoke.tic") == 0);
+        assert(strcmp(bare.name, "smoke.tico") == 0);
         assert(host.saved == saved + 1);
         assert(!cart.launched);
     }
+
+    testConvert(deps);
 
     // The site: list, hash lookup and fetch are the filesystem's; its name is the cart's.
     {
@@ -677,7 +767,7 @@ static void testCart(tic_mem* tic, tic_fs* fs)
         assert(answer.done);
         assert(answer.result.code == FS_OK);
         assert(host.loaded == loaded + 1);
-        assert(strcmp(cart.name, "my-game.tic") == 0);
+        assert(strcmp(cart.name, "my-game.tico") == 0);
         assert(tic_tool_peek4(tic->cart.bank0.tiles.data[3].data, 0) == 0x7);
 
         tic_fs_homedir(fs);
@@ -723,9 +813,9 @@ int main(void)
 
     tic_core_close(tic);
 
-    tic_fs_delfile(fs, "fs-smoke.tic");
-    tic_fs_delfile(fs, "smoke.tic");
-    tic_fs_delfile(fs, "downloads/smoke.tic");
+    tic_fs_delfile(fs, "fs-smoke.tico");
+    tic_fs_delfile(fs, "smoke.tico");
+    tic_fs_delfile(fs, "downloads/smoke.tico");
     tic_fs_delfile(fs, CONFIG_TIC_PATH);
     tic_fs_delfile(fs, TIC_LOCAL_VERSION "options.json");
     tic_fs_delfile(fs, TIC_CACHE "abc.tic");

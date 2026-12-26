@@ -77,6 +77,25 @@ static void fakeLikeCart(void* host, s32 token, SurfLikeDone done, void* data)
     LikeDoneData = data;
 }
 
+// The .tico is in the list the browser reads after the answer.
+static s32 ConvertCalls;
+static bool Converted;
+
+static void fakeConvertCart(void* host, const char* name, fs_save_done_cb done, void* data)
+{
+    (void)host;
+    ConvertCalls++;
+    assert(strcmp(name, "local.tic") == 0);
+
+    if(Converted)
+        done("local.tico", (fs_result){FS_EXISTS, "already there"}, data);
+    else
+    {
+        Converted = true;
+        done("local.tico", (fs_result){FS_OK, NULL}, data);
+    }
+}
+
 static void fakeAutoSave(void* host)
 {
     (void)host;
@@ -157,10 +176,15 @@ static void fakeList(tic_fs* fs, const char* path, fs_list_item_cb onItem, fs_li
     tic_fs_dir(fs, dir);
 
     if(strcmp(dir, "") == 0)
+    {
         fakeEmit(RootNames, RootTitles, RootDirs, RootTokens, COUNT_OF(RootNames), onItem, data);
+
+        if(Converted)
+            onItem(&(fs_item){.name = "local.tico"}, data);
+    }
     else if(strcmp(dir, TIC_HOST "/" TIC_SHELF_DIR) == 0)
     {
-        static const char* ShelfNames[] = {"shelf-cart.tic"};
+        static const char* ShelfNames[] = {"shelf-cart.tico"};
         static const bool ShelfDirs[] = {false};
         fakeEmit(ShelfNames, NULL, ShelfDirs, NULL, COUNT_OF(ShelfNames), onItem, data);
     }
@@ -352,6 +376,8 @@ static void setup(void)
     OpenPageCalls = OpenPageToken = 0;
     LoadToken = CoverToken = 0;
     LikeCalls = LikeToken = 0;
+    ConvertCalls = 0;
+    Converted = false;
     HoldCovers = false;
     HeldCoverCount = 0;
     LoadedName[0] = '\0';
@@ -381,6 +407,7 @@ static void setup(void)
                           .config = &Cfg,
 
                           .loadCart = fakeLoadCart,
+                          .convertCart = fakeConvertCart,
                           .autoSave = fakeAutoSave,
                           .cartChanged = fakeCartChanged,
                           .confirmLoadCart = fakeConfirmLoadCart,
@@ -769,7 +796,7 @@ static void testShelfFolder(void)
 
     assert(strcmp(dirName(), TIC_HOST "/" TIC_SHELF_DIR) == 0);
     assert(Screen->menu.count == 2);
-    assert(strcmp(Screen->menu.items[1].name, "shelf-cart.tic") == 0);
+    assert(strcmp(Screen->menu.items[1].name, "shelf-cart.tico") == 0);
     assert(strcmp(Screen->menu.items[1].label, "shelf-cart") == 0);
 
     press(tic_key_down);
@@ -778,7 +805,7 @@ static void testShelfFolder(void)
     settle();
 
     assert(LoadCartCalls == 1);
-    assert(strcmp(LoadedName, "shelf-cart.tic") == 0);
+    assert(strcmp(LoadedName, "shelf-cart.tico") == 0);
     assert(LoadToken == 0);
     assert(RunCalls == 0);
 
@@ -897,6 +924,41 @@ static void testLocalCart(void)
     puts("local cart ok");
 }
 
+// A .tic from here keeps its extension in the list, and X makes the .tico: the
+// list is read again and stops on it.
+static void testConvert(void)
+{
+    setup();
+
+    assert(strcmp(Screen->menu.items[RootCartIndex].label, "local.tic") == 0);
+    assert(Screen->menu.items[RootCartIndex].old);
+
+    moveTo(RootCartIndex);
+    pressButton(1 << 6);
+    settle();
+
+    assert(ConvertCalls == 1 && LikeCalls == 0);
+    assert(Screen->menu.count == RootCount + 1);
+    assert(Screen->menu.pos == RootCartIndex + 1);
+    assert(strcmp(Screen->menu.items[Screen->menu.pos].label, "local") == 0);
+    assert(!Screen->menu.items[Screen->menu.pos].old);
+    assert(Screen->messageShown && Screen->messageGreen);
+
+    // The .tico has nothing to convert, and the .tic says it has one.
+    pressButton(1 << 6);
+    settle();
+    assert(ConvertCalls == 1);
+
+    moveTo(RootCount); // all the way around, to the one before
+    pressButton(1 << 6);
+    settle();
+    assert(ConvertCalls == 2);
+    assert(Screen->messageShown && !Screen->messageGreen);
+
+    teardown();
+    puts("convert ok");
+}
+
 static void testConfirm(void)
 {
     setup();
@@ -1004,6 +1066,7 @@ int main(void)
     testSiteLike();
     testLikeNothing();
     testLocalCart();
+    testConvert();
     testConfirm();
     testSubfolder();
     testExit();

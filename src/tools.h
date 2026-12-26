@@ -98,10 +98,16 @@ s32 tic_tool_get_pattern_id(const tic_track* track, s32 frame, s32 channel);
 void tic_tool_set_pattern_id(tic_track* track, s32 frame, s32 channel, s32 id);
 bool tic_tool_has_ext(const char* name, const char* ext);
 
-#define CART_EXT ".tic"
-#define PNG_EXT  ".png"
+// Ticotico's cart file, and TIC-80's: the bytes are the same, only the name
+// tells them apart. Carts are written as the first and read from both.
+#define CART_EXT     ".tico"
+#define OLD_CART_EXT ".tic"
+#define PNG_EXT      ".png"
 
-// What a cart file is called: `name` with the extension, if it is missing. The
+// Whether `name` is a binary cart, a .tico or a .tic.
+bool tic_tool_is_cart(const char* name);
+
+// What a cart file is called: `name` with the extension, if it has neither. The
 // console and the browser both spell it, so neither owns it.
 const char* tic_tool_cart_name(const char* name);
 

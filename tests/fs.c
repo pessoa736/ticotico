@@ -1867,7 +1867,10 @@ static void testSiteCartName(void)
 {
     assert(strcmp(tic_tool_cart_name(TIC_HOST "/demo.tic"), TIC_HOST "/demo.tic") == 0);
     assert(strcmp(tic_tool_cart_name("a.tic/demo.tic"), "a.tic/demo.tic") == 0);
-    assert(strcmp(tic_tool_cart_name("demo"), "demo.tic") == 0);
+    assert(strcmp(tic_tool_cart_name("a.tic/demo.tico"), "a.tic/demo.tico") == 0);
+    assert(strcmp(tic_tool_cart_name("demo"), "demo.tico") == 0);
+    assert(tic_tool_is_cart("demo.tico") && tic_tool_is_cart("demo.tic"));
+    assert(!tic_tool_is_cart("demo.png") && !tic_tool_is_cart("demo.tick"));
 
     puts("site cart name ok");
 }
@@ -2773,7 +2776,7 @@ static void testShelfInsideSite(void)
                       "\"count\":1,\"bytes\":123,\"max_count\":100,\"max_bytes\":33554432}");
         assert(inside.result.code == FS_OK);
         assert(inside.count == 1);
-        assert(strcmp(inside.items[0].name, "my-game.tic") == 0);
+        assert(strcmp(inside.items[0].name, "my-game.tico") == 0);
 
         tic_fs_homedir(shelf.fs);
     }
@@ -2839,7 +2842,7 @@ static void testShelfList(void)
 
         assert(list.result.code == FS_OK);
         assert(list.count == 1);
-        assert(strcmp(list.items[0].name, "my-game.tic") == 0);
+        assert(strcmp(list.items[0].name, "my-game.tico") == 0);
         assert(list.items[0].title == NULL); // the shelf shows keys
         assert(!list.items[0].dir);
         assert(list.items[0].size == 123);
@@ -2912,7 +2915,7 @@ static void testShelfLoad(void)
 
         answerRequestBytes(200, Cart, sizeof Cart);
         assert(load.result.code == FS_OK);
-        assert(strcmp(load.name, "my-game.tic") == 0); // the listed name is the identity
+        assert(strcmp(load.name, "my-game.tico") == 0); // the listed name is the identity
         assert(load.size == (s32)sizeof Cart);
         assert(memcmp(load.bytes, Cart, sizeof Cart) == 0);
     }

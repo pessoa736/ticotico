@@ -1612,8 +1612,8 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Gravity) =
         .keywords = GravityKeywords,
         .keywordsCount = COUNT_OF(GravityKeywords),
 
-        .demo = {DemoRom, sizeof DemoRom, "gravitydemo.tic"},
-        .mark = {MarkRom, sizeof MarkRom, "gravitymark.tic"},
+        .demo = {DemoRom, sizeof DemoRom, "gravitydemo.tico"},
+        .mark = {MarkRom, sizeof MarkRom, "gravitymark.tico"},
 };
 
 // endregion

@@ -641,7 +641,7 @@ static void join(GitScreen* screen)
 
     tic_git_result result;
     const bool old = screen->old || blank(screen), cloned = screen->cloning;
-    static const char Here[] = "it is here, SAVE in the console makes its .tic";
+    static const char Here[] = "it is here, SAVE in the console makes its .tico";
 
     screen->cloning = false;
 

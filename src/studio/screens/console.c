@@ -1118,6 +1118,13 @@ static void printCartLoaded(Console* console, const char* name)
     printBack(console, " loaded!\nuse ");
     printFront(console, "RUN");
     printBack(console, " command to run it\n");
+
+    if(tic_fs_is_old_cart(name) && fs_exists(tic_fs_path(console->fs, name)))
+    {
+        printBack(console, "a .tic: ");
+        printFront(console, "CONVERT");
+        printBack(console, " makes a .tico of it\n");
+    }
 }
 
 static void onLoaded(Console* console, const ConsoleAnswer* answer)
@@ -1167,7 +1174,7 @@ typedef struct
     char name[TICNAME_MAX];    // the cart name the console derived
     char param[TICNAME_MAX];   // the name as typed
     char section[TICNAME_MAX]; // the section to replace, empty for a whole cart
-    bool retried;              // the typed name was tried after the derived one
+    bool retried;              // the second name was tried after the derived one
 } LoadCartData;
 
 static void onLoadDone(const char* name, const u8* bytes, s32 size, fs_result result, void* data)
@@ -1184,6 +1191,16 @@ static void onLoadDone(const char* name, const u8* bytes, s32 size, fs_result re
         {
             load->retried = true;
             tic_fs_load(console->fs, load->param, onLoadDone, load);
+            return;
+        }
+
+        // A name typed bare is a .tico, or else the .tic of the same name.
+        if(!load->retried && result.code == FS_NOT_FOUND && strcmp(load->param, load->name) != 0)
+        {
+            load->retried = true;
+            snprintf(load->name, sizeof load->name, "%.*s" OLD_CART_EXT,
+                     (s32)(sizeof load->name - sizeof OLD_CART_EXT), load->param);
+            tic_fs_load(console->fs, load->name, onLoadDone, load);
             return;
         }
 
@@ -1230,7 +1247,7 @@ static void onLoadDone(const char* name, const u8* bytes, s32 size, fs_result re
         else if(tic_tool_is_project(name))
         {
             printError(console, "\nproject loading error");
-            printFront(console, "\nThis version only supports binary .png or .tic cartridges.");
+            printFront(console, "\nThis version only supports binary .png, .tico or .tic cartridges.");
             printLine(console);
             printFront(console, "\nTIC-80 ");
             consolePrint(console, "PRO", tic_color_light_blue);
@@ -1746,6 +1763,23 @@ static void finishTabCompleteAndFreeData(void* data)
 static void tabCompleteFiles(TabCompleteData* data)
 {
     tic_fs_enum(data->console->fs, addFilenameToTabComplete, finishTabCompleteAndFreeData, MOVE(*data));
+}
+
+static bool addOldCartToTabComplete(const char* name, const char* title, const char* hash, s32 id, void* data, bool dir)
+{
+    (void)hash;
+    (void)id;
+    (void)title;
+    if(!dir && tic_fs_is_old_cart(name))
+        addTabCompleteOption(data, name);
+
+    return true;
+}
+
+static void tabCompleteConvert(TabCompleteData* data)
+{
+    addTabCompleteOption(data, "all");
+    tic_fs_enum(data->console->fs, addOldCartToTabComplete, finishTabCompleteAndFreeData, MOVE(*data));
 }
 
 static void tabCompleteDirs(TabCompleteData* data)
@@ -2491,17 +2525,16 @@ static void onImportCommand(Console* console)
     }
 }
 
-// An export that writes over a cartridge destroys it on disk: a .tic is one,
-// and so is the file the console loaded, a PNG cart included (#2508).
+// An export that writes over a cartridge destroys it on disk: a .tico or a .tic
+// is one, and so is the file the console loaded, a PNG cart included (#2508).
 static bool isCartTarget(Console* console, const char* name)
 {
     if(*console->loadedName && casecmp(name, console->loadedName) == 0)
         return true;
 
-    const size_t len = strlen(name);
-    const size_t ext = STRLEN(CART_EXT);
+    const char* ext = strrchr(name, '.');
 
-    return len >= ext && casecmp(name + len - ext, CART_EXT) == 0;
+    return ext && (casecmp(ext, CART_EXT) == 0 || casecmp(ext, OLD_CART_EXT) == 0);
 }
 
 // Exports and demos write the working directory's file directly, outside the
@@ -3449,6 +3482,136 @@ static void onSaveCommand(Console* console)
     onSaveCommandConfirmed(console, NULL);
 }
 
+static void convertFree(Console* console)
+{
+    for(s32 i = 0; i < console->convert.count; i++)
+        free(console->convert.names[i]);
+
+    free(console->convert.names);
+    ZEROMEM(console->convert);
+}
+
+static void onConverted(Console* console, const ConsoleAnswer* answer)
+{
+    if(answer->result.code == FS_OK)
+    {
+        printBack(console, "\ncart ");
+        printFront(console, answer->name);
+        printBack(console, " created!\nthe .tic stays as it was\n");
+    }
+    else
+        printFsError(console, answer->result);
+
+    commandDone(console);
+}
+
+static void askConvert(Console* console, const char* name, void (*onAnswer)(Console*, const ConsoleAnswer*))
+{
+    console->ask = (ConsoleAsk){.kind = CONSOLE_ASK_CART_CONVERT, .name = name};
+    console->onAnswer = onAnswer;
+}
+
+static void onConvertedOne(Console* console, const ConsoleAnswer* answer)
+{
+    const char* name = console->convert.names[console->convert.next++];
+
+    printLine(console);
+    printFront(console, name);
+
+    if(answer->result.code == FS_OK)
+    {
+        console->convert.made++;
+        printBack(console, " ok");
+    }
+    else
+    {
+        printBack(console, ": ");
+
+        // One made before is no failure of this run.
+        const char* message = answer->result.message ? answer->result.message : "not converted";
+        answer->result.code == FS_EXISTS ? printBack(console, message) : printError(console, message);
+    }
+
+    if(console->convert.next < console->convert.count)
+    {
+        askConvert(console, console->convert.names[console->convert.next], onConvertedOne);
+        return;
+    }
+
+    char text[64];
+    snprintf(text, sizeof text, "\n\n%i of %i converted, the .tic files stay\n",
+             console->convert.made, console->convert.count);
+    printBack(console, text);
+
+    convertFree(console);
+    commandDone(console);
+}
+
+static bool addConvertName(const fs_item* item, void* data)
+{
+    Console* console = data;
+
+    if(!item->dir && tic_fs_is_old_cart(item->name))
+    {
+        const s32 count = console->convert.count + 1;
+        char** names = realloc(console->convert.names, count * sizeof *names);
+
+        if(!names)
+            return false;
+
+        console->convert.names = names;
+        names[console->convert.count] = strdup(item->name);
+        console->convert.count = count;
+    }
+
+    return true;
+}
+
+static void onConvertListed(const fs_usage* usage, fs_result result, void* data)
+{
+    (void)usage;
+    Console* console = data;
+
+    if(result.code == FS_OK && console->convert.count > 0)
+    {
+        console->fsPending = false;
+        askConvert(console, console->convert.names[0], onConvertedOne);
+        return;
+    }
+
+    if(result.code == FS_OK)
+        printBack(console, "\nno .tic files in this folder\n");
+    else
+        printFsError(console, result);
+
+    convertFree(console);
+    commandDone(console);
+}
+
+static void onConvertCommand(Console* console)
+{
+    const char* param = console->desc->count ? console->desc->params->key : NULL;
+
+    if(param && strcmp(param, "all") == 0)
+    {
+        convertFree(console);
+        fsBegin(console);
+        tic_fs_list(console->fs, "", addConvertName, onConvertListed, console);
+        return;
+    }
+
+    // The ask outlives the command's own words: the name is the console's.
+    if(param)
+    {
+        const bool whole = tic_tool_is_cart(param) || tic_tool_has_ext(param, PngExt) || tic_tool_is_project(param);
+
+        snprintf(console->loadedName, sizeof console->loadedName, "%.*s%s",
+                 (s32)(sizeof console->loadedName - sizeof OLD_CART_EXT), param, whole ? "" : OLD_CART_EXT);
+    }
+
+    askConvert(console, param ? console->loadedName : NULL, onConverted);
+}
+
 static void onRunCommand(Console* console)
 {
     commandDone(console);
@@ -4043,7 +4206,8 @@ static void onWebLoginCommand(Console* console)
     macro("load",                                                                       \
         NULL,                                                                           \
         "Load cartridge from the local filesystem"                                      \
-        "(there's no need to type the .tic extension).\n"                               \
+        "(there's no need to type the .tico extension).\n"                              \
+        "It opens the .tic carts of TIC-80 too.\n"                                      \
         "You can also load just the section (sprites, map, screen etc)"                 \
         "from another cart.",                                                           \
         "load <cart> [code" TIC_SYNC_LIST(SECTION_DEF) "]",                             \
@@ -4055,10 +4219,21 @@ static void onWebLoginCommand(Console* console)
         NULL,                                                                           \
         "Save cartridge to the local filesystem (Hotkey: CTRL+S), use $LANG_EXTENSIONS$"\
         "cart extension to save it in text format (PRO feature).\n"                     \
-        "Use .png file extension to save it as a png cart.",                            \
+        "Use .png file extension to save it as a png cart,\n"                           \
+        "or .tic to open it in TIC-80.",                                                \
         "save <cart>",                                                                  \
         onSaveCommand,                                                                  \
         tabCompleteFiles,                                                               \
+        NULL)                                                                           \
+                                                                                        \
+    macro("convert",                                                                    \
+        NULL,                                                                           \
+        "Make a .tico cart of a .tic one, which stays as it was.\n"                     \
+        "Alone it converts the open cart,\n"                                            \
+        "and `convert all` every .tic in the folder.",                                  \
+        "convert [cart all]",                                                           \
+        onConvertCommand,                                                               \
+        tabCompleteConvert,                                                             \
         NULL)                                                                           \
                                                                                         \
     macro("run",                                                                        \
@@ -5242,7 +5417,7 @@ static void onHelp_files(Console* console)
               "with a message, PUSH sends the commits, PULL brings what is\n"
               "there and joins it with yours. What changed on both sides goes\n"
               "to CONFLICTS, where you KEEP one of the two. HISTORY opens an\n"
-              "older version. COMMIT and PULL also save the .tic, once it has\n"
+              "older version. COMMIT and PULL also save the cart, once it has\n"
               "a name; CTRL+S saves it without a commit. The module of a C\n"
               "cart stays out: a PC compiles it again.\n"
               "\n"
@@ -6331,6 +6506,7 @@ Console* console_create(const ConsoleDeps* deps)
 
 void console_free(Console* console)
 {
+    convertFree(console);
     free(console->text);
     free(console->color);
 

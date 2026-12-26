@@ -1172,6 +1172,12 @@ static void surfLoadCart(void* host, const char* name, s32 token, fs_done_cb don
     studioLoadCartAsync(host, name, token, done, data);
 }
 
+static void surfConvertCart(void* host, const char* name, rom_save_done done, void* data)
+{
+    Studio* studio = host;
+    rom_convert_cart(&studio->romDeps, name, done, data);
+}
+
 // The like carries the item's token; the filesystem adds the account's bearer.
 static void surfLikeCart(void* host, s32 token, SurfLikeDone done, void* data)
 {
@@ -1248,6 +1254,7 @@ static SurfDeps surfDeps(Studio* studio)
         .config = studio->config,
 
         .loadCart = surfLoadCart,
+        .convertCart = surfConvertCart,
         .autoSave = surfAutoSave,
         .cartChanged = surfCartChanged,
         .confirmLoadCart = surfConfirmLoadCart,
@@ -2448,6 +2455,18 @@ static void onConsoleSaved(const char* name, fs_result result, void* data)
     free(save);
 }
 
+static void onConsoleConverted(const char* name, fs_result result, void* data)
+{
+    ConsoleSave* save = data;
+
+    save->answer.result = result;
+    save->answer.name = name;
+
+    console_answer(save->studio->console, &save->answer);
+
+    free(save);
+}
+
 #if defined(TIC_BUILD_WITH_GIT)
 // What follows a verb of the git command, NULL when the verb is another one.
 static const char* gitVerb(const char* text, const char* verb)
@@ -2579,6 +2598,22 @@ static void serveConsole(Studio* studio)
                 save->studio = studio;
                 answered = false;
                 studioSaveCart(studio, ask.name, onConsoleSaved, save);
+                break;
+            }
+
+            case CONSOLE_ASK_CART_CONVERT:
+            {
+                ConsoleSave* save = calloc(1, sizeof(ConsoleSave));
+
+                if(!save)
+                {
+                    answer.result = (fs_result){FS_IO, "out of memory"};
+                    break;
+                }
+
+                save->studio = studio;
+                answered = false;
+                rom_convert_cart(&studio->romDeps, ask.name, onConsoleConverted, save);
                 break;
             }
 

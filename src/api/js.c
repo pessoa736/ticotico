@@ -3106,7 +3106,7 @@ static const u8 MarkRom[] =
 #define JS_EVAL         evalTypescript
 #define JS_ERROR_LINE   tsErrorLine
 #define JS_KEYWORDS     TsKeywords
-#define JS_MARK_NAME    "tsmark.tic"
+#define JS_MARK_NAME    "tsmark.tico"
 #define JS_RUNTIME_NAME TIC_RUNTIME_VERSION_TS
 
 #else
@@ -3129,7 +3129,7 @@ static const u8 MarkRom[] =
 #define JS_EVAL         evalJs
 #define JS_ERROR_LINE   jsErrorLine
 #define JS_KEYWORDS     JsKeywords
-#define JS_MARK_NAME    "jsmark.tic"
+#define JS_MARK_NAME    "jsmark.tico"
 #define JS_RUNTIME_NAME TIC_RUNTIME_VERSION_JS
 
 #endif

@@ -1789,7 +1789,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Ruby) =
         .keywordsCount = COUNT_OF(MRubyKeywords),
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "rubymark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "rubymark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

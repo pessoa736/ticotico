@@ -2415,7 +2415,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Wren) =
         .keywordsCount = COUNT_OF(WrenKeywords),
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "wrenmark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "wrenmark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

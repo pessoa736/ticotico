@@ -44,6 +44,7 @@ typedef enum
     FS_QUOTA,       // a storage limit refused the write
     FS_UNSUPPORTED, // the mount has no such operation
     FS_IO,          // an I/O error
+    FS_EXISTS,      // the name is taken, and what has it stays
 } fs_code;
 
 typedef struct
@@ -136,6 +137,11 @@ bool tic_fs_delfile(tic_fs* fs, const char* name);
 bool tic_fs_deldir(tic_fs* fs, const char* name);
 bool tic_fs_makedir(tic_fs* fs, const char* name);
 bool tic_fs_exists(tic_fs* fs, const char* name);
+
+// Whether `name` is a .tic, TIC-80's cart file, that can become a .tico. The
+// studio's own ones, the config and the carts `new` starts from, keep that
+// name: the program looks for them by it.
+bool tic_fs_is_old_cart(const char* name);
 bool tic_fs_isdir(tic_fs* fs, const char* dir);
 bool tic_fs_isroot(tic_fs* fs);
 void tic_fs_changedir(tic_fs* fs, const char* dir);

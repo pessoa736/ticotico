@@ -446,12 +446,137 @@ static void testLoad(void)
     assert(strcmp(screen, ">load smoke.tic\n"
                           "cart smoke.tic loaded!\n"
                           "use RUN command to run it\n"
+                          "a .tic: CONVERT makes a .tico of it\n"
                           "\n"
                           ">\n") == 0);
     assert(promptAtInput(host));
 
     tic_fs_delfile(host->fs, "smoke.tic");
 
+    hostFree(host);
+}
+
+// A bare name is the .tico, and the .tic when there is no .tico.
+static void testLoadBareName(void)
+{
+    static const char* Files[] = {"bare.tic", "bare.tico"};
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+    {
+        Host* host = hostNew("load bare");
+        putCart(host, Files[i]);
+
+        ConsoleAsk ask = hostTick(host);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+        ask = hostTick(host);
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        assert(strcmp(ask.name, Files[i]) == 0);
+        hostAnswer(host, (ConsoleAnswer){.name = Files[i]});
+        assert(said(host, "CONVERT") == (i == 0));
+
+        hostFree(host);
+    }
+
+    Host* host = hostNew(NULL);
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+        tic_fs_delfile(host->fs, Files[i]);
+
+    hostFree(host);
+}
+
+// The host converts; the console says which cart, and tells what came of it.
+static void testConvert(void)
+{
+    static const struct
+    {
+        const char* cmd;
+        const char* name;
+    } Commands[] = {{"convert", NULL}, {"convert game", "game.tic"}, {"convert game.tic", "game.tic"}, {"convert my.game", "my.game.tic"}, {"convert game.tico", "game.tico"}};
+
+    for(s32 i = 0; i < COUNT_OF(Commands); i++)
+    {
+        Host* host = hostNew(Commands[i].cmd);
+
+        hostTick(host);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+        ConsoleAsk ask = hostTick(host);
+        assert(ask.kind == CONSOLE_ASK_CART_CONVERT);
+        assert(Commands[i].name ? strcmp(ask.name, Commands[i].name) == 0 : !ask.name);
+
+        if(i == 0)
+        {
+            hostAnswer(host, (ConsoleAnswer){.result = {FS_UNSUPPORTED, "no .tic is open"}, .name = ""});
+            assert(said(host, "no .tic is open"));
+            assert(host->console->failed);
+        }
+        else
+        {
+            hostAnswer(host, (ConsoleAnswer){.result = {FS_OK, NULL}, .name = "game.tico"});
+            assert(said(host, "cart game.tico created!"));
+            assert(!host->console->failed);
+        }
+
+        assert(promptAtInput(host));
+        hostFree(host);
+    }
+}
+
+// `convert all` asks for the folder's .tic files one by one.
+static void testConvertAll(void)
+{
+    static const char* Files[] = {"one.tic", "two.tic", "three.tico", "four.png"};
+
+    Host* host = hostNew("mkdir convert-test & cd convert-test & convert all & convert all");
+    tic_fs_makedir(host->fs, "convert-test");
+    tic_fs_changedir(host->fs, "convert-test");
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+        putCart(host, Files[i]);
+
+    tic_fs_dirback(host->fs);
+
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+    ConsoleAsk ask = {0};
+
+    for(s32 i = 0; i < 6 && ask.kind == CONSOLE_ASK_NONE; i++)
+        ask = hostTick(host);
+
+    bool one = false, two = false;
+
+    for(s32 i = 0; i < 2; i++)
+    {
+        assert(ask.kind == CONSOLE_ASK_CART_CONVERT);
+        one |= strcmp(ask.name, "one.tic") == 0;
+        two |= strcmp(ask.name, "two.tic") == 0;
+
+        // The second is there already, which is said and is no failure.
+        hostAnswer(host, (ConsoleAnswer){.result = i ? (fs_result){FS_EXISTS, "already there"} : (fs_result){FS_OK, NULL}, .name = ""});
+
+        if(i == 0)
+            ask = hostTake(host);
+    }
+
+    assert(one && two);
+    assert(said(host, "already there"));
+    assert(said(host, "1 of 2 converted"));
+
+    tic_fs_delfile(host->fs, "one.tic");
+    tic_fs_delfile(host->fs, "two.tic");
+
+    ask = hostTick(host);
+    assert(ask.kind == CONSOLE_ASK_NONE);
+    assert(said(host, "no .tic files in this folder"));
+    assert(promptAtInput(host));
+
+    tic_fs_delfile(host->fs, "three.tico");
+    tic_fs_delfile(host->fs, "four.png");
+    tic_fs_dirback(host->fs);
+    tic_fs_deldir(host->fs, "convert-test");
     hostFree(host);
 }
 
@@ -742,7 +867,7 @@ static void testExportNative(void)
 // the command refuses it before any request (#2508).
 static void testExportOverCart(void)
 {
-    static const char* Commands[] = {"export linuxarm smoke.tic", "export linuxarm smoke.TIC"};
+    static const char* Commands[] = {"export linuxarm smoke.tic", "export linuxarm smoke.TIC", "export linuxarm smoke.tico"};
 
     for(s32 i = 0; i < COUNT_OF(Commands); i++)
     {
@@ -2623,7 +2748,7 @@ static void testShelfDir(void)
 
     answerRequest(200, SHELF_CARTS_JSON);
 
-    assert(said(host, "my-game.tic"));
+    assert(said(host, "my-game.tico"));
     assert(!said(host, "My Game"));
     assert(said(host, "1/100 carts"));
     assert(said(host, "123 bytes/32 MB"));
@@ -2762,7 +2887,7 @@ static void testShelfLoad(void)
 
     ConsoleAsk ask = hostTick(host);
     assert(ask.kind == CONSOLE_ASK_CART_LOADED);
-    assert(strcmp(ask.name, "my-game.tic") == 0);
+    assert(strcmp(ask.name, "my-game.tico") == 0);
 
     hostFreeEx(host);
     puts("console shelf load ok");
@@ -2782,6 +2907,9 @@ static void testShelfLoadMissing(void)
     for(s32 i = 0; i < 8 && !requestHeld(); i++)
         hostTick(host);
 
+    // The bare name is asked for as the .tico, then as the .tic.
+    answerRequest(404, "{\"error\":\"No such cart.\"}");
+    assert(requestHeld() && !said(host, "No such cart."));
     answerRequest(404, "{\"error\":\"No such cart.\"}");
     assert(said(host, "No such cart."));
 
@@ -3058,6 +3186,9 @@ int main(void)
     testMoves();
     testConfirmNo();
     testLoad();
+    testLoadBareName();
+    testConvert();
+    testConvertAll();
     testCommandFailure();
     testLoadSection();
     testImportScreenErrors();

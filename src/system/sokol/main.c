@@ -1589,9 +1589,8 @@ EMSCRIPTEN_KEEPALIVE void sokol_start(void)
 static const char* cart_argument(char** argv)
 {
     static char path[TICNAME_MAX];
-    const size_t len = strlen(argv[1]);
 
-    if(len < 4 || strcmp(&argv[1][len - 4], ".tic"))
+    if(!tic_tool_is_cart(argv[1]))
         return NULL;
 
     snprintf(path, sizeof path, "%s%s", getAppFolder(), argv[1]);

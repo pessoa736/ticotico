@@ -2426,7 +2426,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Squirrel) =
         .keywordsCount = COUNT_OF(SquirrelKeywords),
 
         .demo = {DemoRom, sizeof DemoRom, NULL},
-        .mark = {MarkRom, sizeof MarkRom, "squirrelmark.tic"},
+        .mark = {MarkRom, sizeof MarkRom, "squirrelmark.tico"},
 };
 
 #if !defined(TIC_RUNTIME_STATIC)

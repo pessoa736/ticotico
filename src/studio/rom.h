@@ -60,4 +60,10 @@ bool rom_load_cart(const RomDeps* deps, const char* path);
 void rom_load_cart_async(const RomDeps* deps, const char* path, s32 token, fs_done_cb done, void* data);
 void rom_reload_cart(const RomDeps* deps);
 void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, void* data);
+
+// A .tico beside the .tic `name`, which stays as it is; `done` gets the new
+// name. With no name, or the open cart's, the .tico takes what is in the
+// editor and becomes the open cart. A .tico that is already there is kept.
+void rom_convert_cart(const RomDeps* deps, const char* name, rom_save_done done, void* data);
+
 void rom_autosave(const RomDeps* deps, rom_save_done done, void* data);
