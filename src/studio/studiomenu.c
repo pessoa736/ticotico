@@ -943,7 +943,7 @@ static MenuBarItem MenubarTic[] =
 
 // The compact bar's pins: pointers at the menu items, so a pin and its menu row
 // share one state. EDIT is expanded into pins in every editor; RUN and SAVE
-// stay in the TIC-80 menu.
+// stay in the TICOTICO menu.
 #define EDIT_PINS &MenubarEdit[3], &MenubarEdit[4], &MenubarEdit[5], &MenubarEdit[0], &MenubarEdit[1],
 
 static const MenuBarItem* const MenubarCodePins[] =
@@ -1056,12 +1056,12 @@ static MenuBarCategory MenubarCategories[] =
         // The first title is the current editor's, set by updateMenubar.
         {"", MenubarApps, 0, false, 0, -1, 0, false},
         {"EDIT", MenubarEdit, COUNT_OF(MenubarEdit), false, 0, -1, 0, false},
-        // The overflow menu; the bank follows it, and TIC-80 stays last.
+        // The overflow menu; the bank follows it, and TICOTICO stays last.
         {"MENU", NULL, 0, false, 0, -1, 0, false},
 #if defined(TIC80_PRO)
         {"BANK", MenubarBanks, COUNT_OF(MenubarBanks), false, tic_icon_bank, -1, tic_color_red, false},
 #endif
-        {"TIC-80", MenubarTic, COUNT_OF(MenubarTic), true, 0, -1, 0, false},
+        {"TICOTICO", MenubarTic, COUNT_OF(MenubarTic), true, 0, -1, 0, false},
 };
 
 MenuBarCategory* studiomenu_more(void)

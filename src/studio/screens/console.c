@@ -131,7 +131,7 @@
 // clang-format on
 
 static const char* WelcomeText =
-    "TIC-80 is a fantasy computer for making, playing and sharing tiny games.\n\n"
+    "Ticotico is a fantasy computer for making, playing and sharing tiny games, based on TIC-80.\n\n"
     "It has built-in tools for development: code, sprites, maps, sound editors and the command line, "
     "which is enough to create a mini retro game.\n"
     "In the end, you will get a cartridge file, which can be stored and played on the website.\n\n"
@@ -2702,7 +2702,7 @@ static char* joinCodeForExport(Console* console)
 
     if(reason)
     {
-        printError(console, "\nwarning: this cart runs only on this fork's player, ");
+        printError(console, "\nwarning: this cart runs only on Ticotico's player, ");
         printError(console, reason);
     }
 
@@ -4811,7 +4811,7 @@ static void onExport_help(Console* console, const char* param, const char* name,
 
     SCOPE(free(buf))
     {
-        ptr += sprintf(ptr, "# " TIC_NAME_FULL "\n" TIC_VERSION "\n" TIC_COPYRIGHT "\n");
+        ptr += sprintf(ptr, "# " TIC_NAME_FULL "\n" TIC_RELEASE "\n" TIC_COPYRIGHT "\n");
 
         ptr += sprintf(ptr, "\n## Table of Contents\n\n");
         ptr += sprintf(ptr, "- [Welcome](#welcome)\n- [Specification](#specification)\n- [Console commands](#console-commands)\n- [API functions](#api-functions)\n- [Fill patterns](#fill-patterns)\n- [Button IDs](#button-ids)\n- [Key IDs](#key-ids)\n- [Startup options](#startup-options)\n- [Hotkeys](#hotkeys)\n- [Terms of Use](#terms-of-use)\n- [Privacy Policy](#privacy-policy)\n- [MIT License](#mit-license)\n");
@@ -5167,7 +5167,7 @@ static void onHelp_version(Console* console)
 {
     char buf[TICNAME_MAX];
 
-    consolePrint(console, "\n" TIC_VERSION, CONSOLE_BACK_TEXT_COLOR);
+    consolePrint(console, "\n" TIC_NAME " " TIC_RELEASE "\n" TIC_BASED_ON " " TIC_BASE_VERSION, CONSOLE_BACK_TEXT_COLOR);
     printBack(console, "\nlanguage runtimes:\n");
 
     FOREACH_LANG(script)
@@ -5382,7 +5382,7 @@ static void onHelp_files(Console* console)
               "thread of its own, after a pause in the typing. A line with a\n"
               "problem has a red bar in the gutter, and the message shows in\n"
               "the status bar while the caret is on it. The checker is the\n"
-              "TypeScript compiler, which is not part of TIC-80: put the lib\n"
+              "TypeScript compiler, which is not part of Ticotico: put the lib\n"
               "folder of the npm package typescript in the TIC-80 folder as\n"
               "typescript/ (typescript/typescript.js and the lib.*.d.ts), or\n"
               "set TIC80_TYPESCRIPT to its typescript.js. Without it nothing\n"
@@ -5399,7 +5399,7 @@ static void onHelp_files(Console* console)
               "errors. The API's own functions are typed, print, spr, btn...\n"
               "\n"
               "A Lua cart is checked the same way by LuaLS, the Lua language\n"
-              "server, which is not part of TIC-80 either: unpack its release\n"
+              "server, which is not part of Ticotico either: unpack its release\n"
               "in the TIC-80 folder as luals/ (luals/bin/lua-language-server),\n"
               "or set TIC80_LUALS to the program, or have lua-language-server\n"
               "on the PATH. Its errors and warnings show as above, the first\n"

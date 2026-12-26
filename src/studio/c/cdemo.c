@@ -1,5 +1,5 @@
 // title:  C demo
-// author: TIC-80 fork
+// author: game developer, email, etc.
 // desc:   C, compiled to WASM by the clang of your PC
 // script: c
 

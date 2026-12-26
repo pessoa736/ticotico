@@ -42,6 +42,6 @@ void start_free(Start* start);
 // The intro is over; where that leads is the host's to decide.
 bool start_done(const Start* start);
 
-// The studio's name, version and copyright: what the splash draws, and what the
-// console prints in builds that reach it without drawing the splash at all.
+// The studio's name, its version and what it is based on: the top of the
+// console, which comes after the splash and says the same.
 void start_banner(char* text, u8* color);

@@ -193,7 +193,7 @@ static const char* getAppFolder(void)
 #elif defined(__EMSCRIPTEN__)
 
     // Mounted from IndexedDB by the page, see the change's M1 notes.
-    snprintf(appFolder, sizeof appFolder, "/" TIC_PACKAGE "/" TIC_NAME "/");
+    snprintf(appFolder, sizeof appFolder, "/" TIC_PACKAGE "/" TIC_FOLDER "/");
 
 #elif defined(__ANDROID__)
 
@@ -203,20 +203,20 @@ static const char* getAppFolder(void)
 
 #elif defined(__APPLE__)
 
-    snprintf(appFolder, sizeof appFolder, "%s/Library/Application Support/" TIC_PACKAGE "/" TIC_NAME "/", getenv("HOME"));
+    snprintf(appFolder, sizeof appFolder, "%s/Library/Application Support/" TIC_PACKAGE "/" TIC_FOLDER "/", getenv("HOME"));
 
 #elif defined(_WIN32)
 
-    snprintf(appFolder, sizeof appFolder, "%s\\" TIC_PACKAGE "\\" TIC_NAME "\\", getenv("APPDATA"));
+    snprintf(appFolder, sizeof appFolder, "%s\\" TIC_PACKAGE "\\" TIC_FOLDER "\\", getenv("APPDATA"));
 
 #else
 
     const char* data = getenv("XDG_DATA_HOME");
 
     if(data && *data)
-        snprintf(appFolder, sizeof appFolder, "%s/" TIC_PACKAGE "/" TIC_NAME "/", data);
+        snprintf(appFolder, sizeof appFolder, "%s/" TIC_PACKAGE "/" TIC_FOLDER "/", data);
     else
-        snprintf(appFolder, sizeof appFolder, "%s/.local/share/" TIC_PACKAGE "/" TIC_NAME "/", getenv("HOME"));
+        snprintf(appFolder, sizeof appFolder, "%s/.local/share/" TIC_PACKAGE "/" TIC_FOLDER "/", getenv("HOME"));
 
 #endif
 
