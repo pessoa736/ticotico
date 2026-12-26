@@ -34,7 +34,7 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura, os ícones, o nome nas telas e a pasta própria já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
 
-O que não muda, para os carts abrirem igual nos dois: o formato `.tic`, a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
+O que não muda, para os carts abrirem igual nos dois: o conteúdo do arquivo do cart (a extensão agora é `.tico`, e o `.tic` continua abrindo), a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
 
 **Nome**
 
@@ -150,7 +150,7 @@ Se fizer falta:
 
 - [ ] Login com código no GitLab (17.3 ou mais novo). Pede outro app, registrado lá, e o token de lá vence em 2 horas, então o programa precisa renová-lo ([documentação](https://docs.gitlab.com/api/oauth2/)). Por enquanto, o GitLab entra com um token colado
 
-A pasta (opcional). **Por padrão, tudo continua dentro do `.tic`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
+A pasta (opcional). **Por padrão, tudo continua dentro do `.tico`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
 
 ```text
 meu-jogo/        só com "project meu-jogo"
