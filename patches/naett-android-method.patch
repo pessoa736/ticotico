@@ -1,0 +1,29 @@
+--- a/naett.c
++++ b/naett.c
+@@ -1500,16 +1500,22 @@
+         header = header->next;
+     }
+ 
++    jobject methodString = (*env)->NewStringUTF(env, req->options.method);
++    voidCall(env, connection, "setRequestMethod", "(Ljava/lang/String;)V", methodString);
++    voidCall(env, connection, "setConnectTimeout", "(I)V", req->options.timeoutMS);
++    voidCall(env, connection, "setInstanceFollowRedirects", "(Z)V", 1);
++
++    // getOutputStream connects: what is set after it comes too late.
+     jobject outputStream = NULL;
+     if (strcmp(req->options.method, "POST") == 0 || strcmp(req->options.method, "PUT") == 0 ||
+         strcmp(req->options.method, "PATCH") == 0 || strcmp(req->options.method, "DELETE") == 0) {
+         voidCall(env, connection, "setDoOutput", "(Z)V", 1);
+         outputStream = call(env, connection, "getOutputStream", "()Ljava/io/OutputStream;");
++        if (catch (env)) {
++            res->code = naettConnectionError;
++            goto finally;
++        }
+     }
+-    jobject methodString = (*env)->NewStringUTF(env, req->options.method);
+-    voidCall(env, connection, "setRequestMethod", "(Ljava/lang/String;)V", methodString);
+-    voidCall(env, connection, "setConnectTimeout", "(I)V", req->options.timeoutMS);
+-    voidCall(env, connection, "setInstanceFollowRedirects", "(Z)V", 1);
+ 
+     voidCall(env, connection, "connect", "()V");
+     if (catch (env)) {
