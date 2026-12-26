@@ -59,21 +59,28 @@
 #define TIC_WEBSITE_PROTOCOL "https://"
 #endif
 #define TIC_WEBSITE TIC_WEBSITE_PROTOCOL TIC_HOST
-// Where `export` takes the player from. Each site lays out what the builds of
-// its own line ask for (TIC_VERSION_DIR): a snapshot's line is on the dev site
-// alone. A page asks the server it came from.
-#if defined(__EMSCRIPTEN__)
-#define TIC_ASSETS ""
-#elif TIC_VERSION_IS_RELEASE
+// The players without the editors, one per language, that a PRO `export` asks
+// for with alone=1: TIC-80's, the only ones there are. Each site lays out what
+// the builds of its own line ask for (TIC_VERSION_DIR): a snapshot's line is on
+// the dev site alone.
+#if TIC_VERSION_IS_RELEASE
 #define TIC_ASSETS TIC_WEBSITE
 #else
 #define TIC_ASSETS TIC_WEBSITE_PROTOCOL "dev.tic80.com"
 #endif
 // Where Ticotico's versions come out: the page, and what GitHub says of the
-// last ones. Each is a pre-release, which `releases/latest` skips.
+// last ones.
 #define TIC_RELEASES     "https://github.com/pessoa736/ticotico/releases"
 #define TIC_RELEASES_API "https://api.github.com/repos/pessoa736/ticotico/releases?per_page=10"
-#define TIC_COPYRIGHT    TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
+// Where `export` takes the players from, the files of the last version. A
+// browser may not read them from another site: a page asks the server it came
+// from, which can keep them beside it.
+#if defined(__EMSCRIPTEN__)
+#define TIC_PLAYERS ""
+#else
+#define TIC_PLAYERS TIC_RELEASES "/latest/download/"
+#endif
+#define TIC_COPYRIGHT TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
 
 #ifdef __cplusplus
 extern "C"

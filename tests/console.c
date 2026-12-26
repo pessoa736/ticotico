@@ -4,6 +4,7 @@
  *
  * Target console-test in cmake/tests.cmake; `ctest -R console` runs it.
  */
+#include "studio/embed.h"
 #include "studio/screens/console.h"
 #include "studio/account.h"
 #include "studio/fs.h"
@@ -18,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <zip.h>
 
 // The platform the console and the modules under it reach for: nothing opens,
 // the keyboard types nothing, and the clipboard is the test's own.
@@ -159,6 +161,35 @@ static void answerNetProgress(s32 size, s32 total)
 static void answerNetDone(const void* data, s32 size)
 {
     answerNetLast((net_get_data){.type = net_get_done, .done = {.size = size, .data = (u8*)data}});
+}
+
+// A player as a version of Ticotico brings it: a zip with the program in it,
+// or, with a page, the files of the web one.
+static void answerNetZip(const char* const files[][2], s32 count)
+{
+    struct zip_t* zip = zip_stream_open(NULL, 0, ZIP_DEFAULT_COMPRESSION_LEVEL, 'w');
+    assert(zip);
+
+    for(s32 i = 0; i < count; i++)
+    {
+        assert(zip_entry_open(zip, files[i][0]) == 0);
+        assert(zip_entry_write(zip, files[i][1], strlen(files[i][1])) == 0);
+        assert(zip_entry_close(zip) == 0);
+    }
+
+    void* data = NULL;
+    const ssize_t size = zip_stream_copy(zip, &data, NULL);
+    assert(size > 0);
+    zip_stream_close(zip);
+
+    answerNetDone(data, (s32)size);
+    free(data);
+}
+
+static void answerNetPlayer(void)
+{
+    static const char* const Files[][2] = {{"ticotico", "stub"}};
+    answerNetZip(Files, COUNT_OF(Files));
 }
 
 static void answerNetError(void)
@@ -887,19 +918,121 @@ static void testExportNative(void)
 
     hostTick(host); // the command goes out and its request becomes the test's
     assert(netCallback);
-    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_PLAYERS "ticotico-linux-arm64.zip") == 0);
 
-    const u8 stub[] = "stub";
-    answerNetDone(stub, sizeof stub - 1);
+    answerNetPlayer();
 
     char screen[1024];
     screenFrom(host, ">export linuxarm smoke", screen, sizeof screen);
     assert(strcmp(screen, ">export linuxarm smoke\nsmoke exported :)\n>\n") == 0);
     assert(promptAtInput(host));
 
+    // The program left the zip, with the cart after it.
+    s32 size = 0;
+    char* game = fs_read(tic_fs_path(host->fs, "smoke"), &size);
+    assert(game && size > 4 && memcmp(game, "stub", 4) == 0);
+
+    s32 cartSize = 0;
+    void* cart = embed_find_cart((u8*)game, size, &cartSize);
+    assert(cart && cartSize > 0);
+    free(cart);
+    free(game);
+
     tic_fs_delfile(host->fs, "smoke");
 
     hostFree(host);
+}
+
+// What arrives and is not a player leaves no game behind.
+static void testExportNotPlayer(void)
+{
+    Host* host = hostNew("export linuxarm smoke");
+    ConsoleAsk ask = hostTick(host);
+
+    assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    hostTick(host);
+
+    const u8 page[] = "<html>not here</html>";
+    answerNetDone(page, sizeof page - 1);
+
+    assert(said(host, "not exported"));
+    assert(!fs_exists(tic_fs_path(host->fs, "smoke")));
+    assert(promptAtInput(host));
+
+    hostFree(host);
+}
+
+static char* zipText(const char* path, const char* name)
+{
+    struct zip_t* zip = zip_open(path, 0, 'r');
+    assert(zip);
+
+    char* text = NULL;
+
+    if(zip_entry_open(zip, name) == 0)
+    {
+        const size_t size = (size_t)zip_entry_size(zip);
+        text = calloc(1, size + 1);
+        assert(zip_entry_noallocread(zip, text, size) >= 0);
+        zip_entry_close(zip);
+    }
+
+    zip_close(zip);
+    return text;
+}
+
+// The web player brings its page: one request, and the game's zip has the
+// player's files, the page with the game's name and cart, and the cart.
+static void testExportHtml(void)
+{
+    static const char* const Files[][2] =
+        {
+            {"tic80.js", "player"},
+            {"index.html", "<head><title>Ticotico</title></head> var Module = {arguments: []};"},
+            {"favicon.ico", "bird"},
+        };
+
+    Host* host = hostNew("export html smoke");
+    ConsoleAsk ask = hostTick(host);
+
+    assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    hostTick(host);
+    assert(strcmp(netUrl, TIC_PLAYERS "ticotico-html.zip") == 0);
+
+    // Two languages in one cart: this player runs them, so there is no warning.
+    snprintf(host->tic->cart.code.data, sizeof host->tic->cart.code.data, "%s",
+             "-- script: lua\nfunction TIC() end\n-- @@@ file: b.js\nfunction b(){}\n");
+
+    answerNetZip(Files, COUNT_OF(Files));
+    assert(!netCallback);
+    assert(said(host, "smoke.zip exported :)"));
+    assert(!said(host, "warning"));
+
+    char path[TICNAME_MAX];
+    snprintf(path, sizeof path, "%s", tic_fs_path(host->fs, "smoke.zip"));
+
+    struct zip_t* zip = zip_open(path, 0, 'r');
+    assert(zip && zip_entries_total(zip) == 4);
+    zip_close(zip);
+
+    char* page = zipText(path, "index.html");
+    assert(page && strcmp(page, "<head><title>smoke</title></head> var Module = {arguments: ['cart.tic']};") == 0);
+    free(page);
+
+    char* js = zipText(path, "tic80.js");
+    assert(js && strcmp(js, "player") == 0);
+    free(js);
+
+    char* cart = zipText(path, "cart.tic");
+    assert(cart);
+    free(cart);
+
+    tic_fs_delfile(host->fs, "smoke.zip");
+    hostFree(host);
+
+    puts("export html ok");
 }
 
 // An export named a .tic targets a cartridge's own path, whatever the case:
@@ -991,11 +1124,10 @@ static void testExportProgress(void)
     assert(!said(host, "[10%]"));
     assert(said(host, "[100%]"));
 
-    const u8 stub[] = "stub";
-    answerNetDone(stub, sizeof stub - 1);
+    answerNetPlayer();
 
     char expected[TICNAME_MAX * 2];
-    sprintf(expected, ">export linuxarm smoke\nGET %s [100%%]\nsmoke exported :)\n>\n", netUrl + STRLEN(TIC_ASSETS));
+    sprintf(expected, ">export linuxarm smoke\nGET %s [100%%]\nsmoke exported :)\n>\n", netUrl + STRLEN(TIC_PLAYERS));
 
     char screen[1024];
     screenFrom(host, ">export linuxarm smoke", screen, sizeof screen);
@@ -1032,7 +1164,7 @@ static void testExportError(void)
     assert(!netCallback);
 
     char expected[TICNAME_MAX * 2];
-    sprintf(expected, ">export linuxarm smoke\nGET %s [50%%]\nfile downloading error :(\n>\n", netUrl + STRLEN(TIC_ASSETS));
+    sprintf(expected, ">export linuxarm smoke\nGET %s [50%%]\nfile downloading error :(\n>\n", netUrl + STRLEN(TIC_PLAYERS));
 
     char screen[1024];
     screenFrom(host, ">export linuxarm smoke", screen, sizeof screen);
@@ -1054,17 +1186,16 @@ static void testExportRetry(void)
 
     hostTick(host);
     assert(netCallback);
-    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_PLAYERS "ticotico-linux-arm64.zip") == 0);
 
     answerNetError();
     assert(netCallback);
-    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_PLAYERS "ticotico-linux-arm64.zip") == 0);
 
     answerNetError();
     assert(netCallback);
 
-    const u8 stub[] = "stub";
-    answerNetDone(stub, sizeof stub - 1);
+    answerNetPlayer();
 
     assert(said(host, "smoke exported :)"));
     assert(!said(host, "file downloading error"));
@@ -1075,10 +1206,12 @@ static void testExportRetry(void)
     puts("export retry ok");
 }
 
+#if defined(TIC80_PRO)
+// The player without the editors is TIC-80's, and its page comes apart.
 // The export's page stage retries its own request, not the stub's.
 static void testExportHtmlPageRetry(void)
 {
-    Host* host = hostNew("export html smoke");
+    Host* host = hostNew("export html smoke alone=1");
     ConsoleAsk ask = hostTick(host);
 
     assert(ask.kind == CONSOLE_ASK_CART_LOADED);
@@ -1086,7 +1219,7 @@ static void testExportHtmlPageRetry(void)
 
     hostTick(host);
     assert(netCallback);
-    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/html") == 0);
+    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/htmllua") == 0);
 
     // The stub arrives; the page is asked for.
     const u8 stub[] = "stub";
@@ -1113,13 +1246,11 @@ static void testExportHtmlPageRetry(void)
     puts("export page retry ok");
 }
 
-// The --cmd batch: when the launch keeps its commands and every one of them has
-// run, the host is told to show the console again for the next run.
 // A stub that needed a retry does not spend the page's attempts: the page
 // stage starts its own three.
 static void testExportHtmlStubRetry(void)
 {
-    Host* host = hostNew("export html smoke");
+    Host* host = hostNew("export html smoke alone=1");
     ConsoleAsk ask = hostTick(host);
 
     assert(ask.kind == CONSOLE_ASK_CART_LOADED);
@@ -1154,7 +1285,10 @@ static void testExportHtmlStubRetry(void)
 
     puts("export stub retry ok");
 }
+#endif
 
+// The --cmd batch: when the launch keeps its commands and every one of them has
+// run, the host is told to show the console again for the next run.
 static void testReplay(void)
 {
     Host* host = hostNew("run");
@@ -3438,6 +3572,10 @@ static void testNewVersion(void)
 
 int main(void)
 {
+#if defined(TIC80_PRO)
+    testExportHtmlPageRetry();
+    testExportHtmlStubRetry();
+#else
     testMoves();
     testNewVersion();
     testConfirmNo();
@@ -3453,14 +3591,14 @@ int main(void)
     testSave();
     testConfigDefault();
     testExportNative();
+    testExportNotPlayer();
+    testExportHtml();
     testExportOverCart();
     testExportOverLoadedCart();
     testExportBareNameOverLoadedCart();
     testExportProgress();
     testExportError();
     testExportRetry();
-    testExportHtmlPageRetry();
-    testExportHtmlStubRetry();
     testReplay();
     testRunCountsOnAnswer();
     testExport(true);
@@ -3514,6 +3652,7 @@ int main(void)
 #endif
 
     puts("moves ok / confirm ok / load ok / save ok / config ok / export ok / replay ok / run / help fill / help ram / error link / fs / git ok");
+#endif
 
     return 0;
 }

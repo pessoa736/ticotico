@@ -2595,9 +2595,29 @@ typedef struct
     char url[TICNAME_MAX];     // the request a failure repeats
     net_get_callback callback; // its callback, the stage the export is on
     s32 attempts;
-    void* stub; // the stub zip, held until the export page arrives
+    const char* player; // the player's name in the zip that arrives; NULL when it comes bare
+    void* stub;         // the stub zip, held until the export page arrives
     s32 stubSize;
 } GameExportData;
+
+// The players of a version, as prerelease.yml names them, and the program in
+// each zip. An html one is packed as it is.
+static const struct
+{
+    const char* system;
+    const char* zip;
+    const char* player;
+} Players[] =
+    {
+        {"win", "ticotico-windows.zip", "ticotico.exe"},
+        {"linux", "ticotico-linux.zip", "ticotico"},
+        {"linuxarm", "ticotico-linux-arm64.zip", "ticotico"},
+        {"mac", "ticotico-macos-arm64.zip", "ticotico"},
+        {"macintel", "ticotico-macos-intel.zip", "ticotico"},
+        {"html", "ticotico-html.zip", NULL},
+};
+
+static const char HtmlPage[] = "index.html";
 
 // A download failure is often sporadic: repeat the same request, and report
 // the error only when the attempts are spent.
@@ -2609,6 +2629,18 @@ static bool retryExport(GameExportData* data)
     data->attempts++;
     tic_net_get(data->console->net, data->url, data->callback, data);
     return true;
+}
+
+// The file without the site's address, which would wrap the line.
+static const char* withoutSite(const char* url)
+{
+    static const char* const Sites[] = {TIC_PLAYERS, TIC_ASSETS};
+
+    for(s32 i = 0; i < COUNT_OF(Sites); i++)
+        if(strncmp(url, Sites[i], strlen(Sites[i])) == 0)
+            return url + strlen(Sites[i]);
+
+    return url;
 }
 
 static void onExportGet(const net_get_data* data)
@@ -2636,8 +2668,7 @@ static void onExportGet(const net_get_data* data)
 
             printf("\r");
             printBack(console, "GET ");
-            // without the site's address, which would wrap the line
-            printFront(console, data->url + (strncmp(data->url, TIC_ASSETS, STRLEN(TIC_ASSETS)) == 0 ? STRLEN(TIC_ASSETS) : 0));
+            printFront(console, withoutSite(data->url));
 
             char buf[8];
             sprintf(buf, " [%i%%]", data->progress.size * 100 / data->progress.total);
@@ -2658,12 +2689,12 @@ static void onExportGet(const net_get_data* data)
     }
 }
 
-// An official player knows nothing of a cart's files: for the packing, the
-// cart's code becomes the files joined into one script (tic_core_flatten),
-// and joinedCodeDone puts the code back. The original code, or NULL when
-// nothing changed; a cart that cannot be joined is packed as it is, with a
-// warning, since it needs this fork's player.
-static char* joinCodeForExport(Console* console)
+// A cart whose files can be joined into one script (tic_core_flatten) is
+// packed joined: what is taken out of the game then runs on TIC-80 too.
+// joinedCodeDone puts the code back. The original code, or NULL when nothing
+// changed. Any other cart is packed as it is, for Ticotico's own player; TIC-80's
+// (`own` is false) does not run it, and that is a warning.
+static char* joinCodeForExport(Console* console, bool own)
 {
     tic_mem* tic = console->tic;
     const char* reason = NULL;
@@ -2684,7 +2715,7 @@ static char* joinCodeForExport(Console* console)
 
     char* flat = tic_core_flatten(tic->cart.code.data, tic_get_script(tic), &reason);
 
-    if(reason)
+    if(reason && !own)
     {
         printError(console, "\nwarning: this cart runs only on Ticotico's player, ");
         printError(console, reason);
@@ -2697,7 +2728,7 @@ static char* joinCodeForExport(Console* console)
 
     if(strlen(flat) < sizeof tic->cart.code.data && (original = strdup(tic->cart.code.data)))
         snprintf(tic->cart.code.data, sizeof tic->cart.code.data, "%s", flat);
-    else
+    else if(!own)
         printError(console, "\nwarning: the joined code does not fit in the cart, packed as it is");
 
     free(flat);
@@ -2714,6 +2745,53 @@ static void joinedCodeDone(Console* console, char* original)
     }
 }
 
+// A file of a zip in memory, on the heap; NULL when the zip has no such file.
+static void* unzipFile(const void* data, s32 size, const char* name, s32* fileSize)
+{
+    struct zip_t* zip = zip_stream_open(data, size, 0, 'r');
+    void* file = NULL;
+
+    if(!zip)
+        return NULL;
+
+    SCOPE(zip_stream_close(zip))
+    {
+        if(zip_entry_open(zip, name) == 0)
+        {
+            size_t length = 0;
+
+            if(zip_entry_read(zip, &file, &length) < 0)
+            {
+                free(file);
+                file = NULL;
+            }
+
+            *fileSize = (s32)length;
+            zip_entry_close(zip);
+        }
+    }
+
+    return file;
+}
+
+// The cart in a copy of the player, a file that runs.
+static bool packNativeGame(Console* console, const char* filename, const void* player, s32 size, bool own)
+{
+    const char* path = tic_fs_path(console->fs, filename);
+
+    char* original = joinCodeForExport(console, own);
+    void* buf = embed_cart(console->tic, player, &size);
+    joinedCodeDone(console, original);
+
+    const bool done = buf && fs_write(path, buf, size);
+
+    if(done)
+        chmod(path, DEFAULT_CHMOD);
+
+    free(buf);
+    return done;
+}
+
 static void onNativeExportGet(const net_get_data* data)
 {
     switch(data->type)
@@ -2725,24 +2803,22 @@ static void onNativeExportGet(const net_get_data* data)
 
             char filename[TICNAME_MAX];
             strcpy(filename, exportData->filename);
-            free(exportData);
 
-            s32 size = data->done.size;
+            const char* name = exportData->player;
+            free(exportData);
 
             printNewLine(console);
 
-            const char* path = tic_fs_path(console->fs, filename);
-            void* buf = NULL;
+            if(name)
+            {
+                s32 size = 0;
+                void* player = unzipFile(data->done.data, data->done.size, name, &size);
 
-            char* original = joinCodeForExport(console);
-            buf = embed_cart(console->tic, data->done.data, &size);
-            joinedCodeDone(console, original);
-
-            onFileExported(console, filename, buf && fs_write(path, buf, size));
-            chmod(path, DEFAULT_CHMOD);
-
-            if(buf)
-                free(buf);
+                onFileExported(console, filename, player && packNativeGame(console, filename, player, size, true));
+                free(player);
+            }
+            else
+                onFileExported(console, filename, packNativeGame(console, filename, data->done.data, data->done.size, false));
         }
         break;
         default:
@@ -2757,19 +2833,20 @@ static void exportGame(Console* console, const char* name, const char* system, n
     GameExportData data = {.console = console, .callback = callback, .attempts = 1};
     strcpy(data.filename, name);
 
-    // The directory this build's assets live in (TIC_ASSETS): a release asks
-    // for its tag on tic80.com, a snapshot for its line (1.3) on dev.tic80.com. The two
-    // sites lay out what their own builds ask for, so this is a lookup in a
-    // directory that exists either way — a version of its own, "1.2.<commits>
-    // -dev", was a 404 on every export (12.09: those 404s are in the prod
-    // access log).
-    char url[TICNAME_MAX] = TIC_ASSETS "/export/" TIC_VERSION_DIR "/";
-    strcat(url, system);
+    char url[TICNAME_MAX] = "";
 
 #if defined(TIC80_PRO)
+    // The directory TIC-80's site keeps the players of this line in.
     if(params.alone)
-        strcat(url, tic_get_script(console->tic)->name);
+        snprintf(url, sizeof url, "%s/export/%s/%s%s", TIC_ASSETS, TIC_VERSION_DIR, system, tic_get_script(console->tic)->name);
 #endif
+
+    for(s32 i = 0; i < COUNT_OF(Players) && !*url; i++)
+        if(strcmp(Players[i].system, system) == 0)
+        {
+            snprintf(url, sizeof url, "%s%s", TIC_PLAYERS, Players[i].zip);
+            data.player = Players[i].player;
+        }
 
     strcpy(data.url, url);
     tic_net_get(console->net, url, callback, MOVE(data));
@@ -2777,13 +2854,14 @@ static void exportGame(Console* console, const char* name, const char* system, n
 
 static bool canExportNativeFromLocalTemplate(const char* system)
 {
-#if defined(__TIC_WINDOWS__)
-    // A signed client cannot be a template: appending the cart invalidates
-    // its signature. Windows native exports always come from the server.
-    (void)system;
-    return false;
-#elif defined(__TIC_LINUX__)
+#if defined(__TIC_WINDOWS__) && (defined(_M_X64) || defined(__x86_64__))
+    // Ticotico's program is not signed. If it ever is, this one cannot be a
+    // template: appending the cart invalidates the signature.
+    return strcmp(system, "win") == 0;
+#elif defined(__TIC_LINUX__) && defined(__x86_64__)
     return strcmp(system, "linux") == 0;
+#elif defined(__TIC_LINUX__) && defined(__aarch64__)
+    return strcmp(system, "linuxarm") == 0;
 #elif defined(__TIC_MACOSX__)
     // A signed bundle cannot be a template: appending the cart invalidates
     // its signature. macOS native exports always come from the server.
@@ -2823,24 +2901,14 @@ static bool tryExportNativeFromLocalTemplate(Console* console, const char* name,
 
     SCOPE(free(app))
     {
-        s32 size = appSize;
-        void* buf = embed_cart(console->tic, app, &size);
+        success = packNativeGame(console, name, app, appSize, true);
 
-        if(buf) SCOPE(free(buf))
-            {
-                const char* path = tic_fs_path(console->fs, name);
-
-                success = fs_write(path, buf, size);
-
-                if(success)
-                {
-                    chmod(path, DEFAULT_CHMOD);
-
-                    printNewLine(console);
-                    printBack(console, "using local native template...");
-                    onFileExported(console, name, true);
-                }
-            }
+        if(success)
+        {
+            printNewLine(console);
+            printBack(console, "using local native template...");
+            onFileExported(console, name, true);
+        }
     }
 
     return success;
@@ -2868,8 +2936,8 @@ static inline void exportNativeGame(Console* console, const char* name, const ch
     exportGame(console, name, system, onNativeExportGet, params);
 }
 
-// The export page is the site's own player page, fetched after the stub and
-// rewritten here: the title becomes the export's name, and the arguments
+// The export page is the player's own page, in its zip (or, for a PRO alone=1,
+// on the site, fetched after the stub) and rewritten here: the title becomes the export's name, and the arguments
 // marker becomes the cartridge — that is what makes the loader preload it
 // (main.c emsStart reads argv[1]) instead of opening its file picker. One
 // page in the tree is the point: a second, export-only copy had already
@@ -2946,33 +3014,11 @@ static bool patchHtmlArgument(char* page)
     return true;
 }
 
-static void onHtmlPageGet(const net_get_data* data)
+// The zip of a game: the player's, with its page rewritten and the cart.
+// Takes exportData, its stub included.
+static void packHtmlGame(GameExportData* exportData, const void* source, s32 sourceSize, bool own)
 {
-    GameExportData* exportData = (GameExportData*)data->calldata;
     Console* console = exportData->console;
-
-    // onExportGet frees exportData on its error branch, so the error is
-    // handled here: delegating and then freeing would free it twice and read
-    // the freed struct (a 404 on the page, or an offline run, is enough).
-    if(data->type == net_get_error)
-    {
-        if(retryExport(exportData))
-            return;
-
-        printNewLine(console);
-        printError(console, "file downloading error :(");
-        commandDone(console);
-        free(exportData->stub); // set by the stub stage; free(NULL) is fine
-        free(exportData);
-        return;
-    }
-
-    if(data->type == net_get_progress)
-    {
-        onExportGet(data);
-        return;
-    }
-
     tic_mem* tic = console->tic;
 
     char filename[TICNAME_MAX];
@@ -2988,9 +3034,9 @@ static void onHtmlPageGet(const net_get_data* data)
 
     // the page plus the room the injected title and argument need: an
     // escaped title is up to six bytes per character
-    char* page = malloc(data->done.size + TICNAME_MAX * 6 + 64);
-    memcpy(page, data->done.data, data->done.size);
-    page[data->done.size] = '\0';
+    char* page = malloc(sourceSize + TICNAME_MAX * 6 + 64);
+    memcpy(page, source, sourceSize);
+    page[sourceSize] = '\0';
 
     // a page that no longer carries the markers is not worth shipping: the
     // export would open the picker instead of the game
@@ -3013,20 +3059,33 @@ static void onHtmlPageGet(const net_get_data* data)
 
     if(!errorOccurred)
     {
-        struct zip_t* zip = zip_open(zipPath, ZIP_DEFAULT_COMPRESSION_LEVEL, 'a');
+        if(own)
+        {
+            // the player's page leaves the zip: the game's takes its name
+            struct zip_t* old = zip_open(zipPath, 0, 'd');
+            char player[] = "index.html";
+            char* names[] = {player};
+
+            errorOccurred = !old || zip_entries_delete(old, names, COUNT_OF(names)) != COUNT_OF(names);
+
+            if(old)
+                zip_close(old);
+        }
+
+        struct zip_t* zip = errorOccurred ? NULL : zip_open(zipPath, ZIP_DEFAULT_COMPRESSION_LEVEL, 'a');
 
         if(zip) SCOPE(zip_close(zip))
             {
                 // every entry call is checked: an unchecked one reports a
                 // disk-full append to the member as a successful export
-                if(zip_entry_open(zip, "index.html") != 0 || zip_entry_write(zip, page, strlen(page)) != 0 || zip_entry_close(zip) != 0)
+                if(zip_entry_open(zip, HtmlPage) != 0 || zip_entry_write(zip, page, strlen(page)) != 0 || zip_entry_close(zip) != 0)
                     errorOccurred = true;
 
                 void* cart = malloc(TIC_CART_SAVE_SIZE);
 
                 SCOPE(free(cart))
                 {
-                    char* original = joinCodeForExport(console);
+                    char* original = joinCodeForExport(console, own);
                     s32 cartSize = tic_cart_save(&tic->cart, cart);
                     joinedCodeDone(console, original);
 
@@ -3054,6 +3113,36 @@ static void onHtmlPageGet(const net_get_data* data)
     onFileExported(console, filename, !errorOccurred);
 }
 
+static void onHtmlPageGet(const net_get_data* data)
+{
+    GameExportData* exportData = (GameExportData*)data->calldata;
+    Console* console = exportData->console;
+
+    // onExportGet frees exportData on its error branch, so the error is
+    // handled here: delegating and then freeing would free it twice and read
+    // the freed struct (a 404 on the page, or an offline run, is enough).
+    if(data->type == net_get_error)
+    {
+        if(retryExport(exportData))
+            return;
+
+        printNewLine(console);
+        printError(console, "file downloading error :(");
+        commandDone(console);
+        free(exportData->stub); // set by the stub stage; free(NULL) is fine
+        free(exportData);
+        return;
+    }
+
+    if(data->type == net_get_progress)
+    {
+        onExportGet(data);
+        return;
+    }
+
+    packHtmlGame(exportData, data->done.data, data->done.size, false);
+}
+
 static void onHtmlExportGet(const net_get_data* data)
 {
     switch(data->type)
@@ -3063,16 +3152,25 @@ static void onHtmlExportGet(const net_get_data* data)
             GameExportData* exportData = (GameExportData*)data->calldata;
             Console* console = exportData->console;
 
-            // the stub zip is needed again once the page arrives, and the
-            // net layer frees its buffer as soon as this callback returns
+            // the net layer frees its buffer as soon as this callback returns
             exportData->stub = malloc(data->done.size);
             memcpy(exportData->stub, data->done.data, data->done.size);
             exportData->stubSize = data->done.size;
 
-            // the site's own page, the one and only: fetched from the player's
-            // directory on this build's site — /js/<dir>/, the same directory
-            // the stubs come from — rewritten for the game, and written into
-            // the zip as index.html, which is the name a host serves.
+            if(strncmp(exportData->url, TIC_ASSETS, STRLEN(TIC_ASSETS)) != 0)
+            {
+                s32 size = 0;
+                void* page = unzipFile(data->done.data, data->done.size, HtmlPage, &size);
+
+                // without a page, what arrived is not a player: an empty one
+                // has no markers, and the export says that it failed
+                packHtmlGame(exportData, page ? page : "", size, true);
+                free(page);
+                break;
+            }
+
+            // TIC-80's stub has no page: it is the site's, in the player's
+            // directory, /js/<dir>/.
             char url[TICNAME_MAX] = TIC_ASSETS "/js/" TIC_VERSION_DIR "/index.html";
             strcpy(exportData->url, url);
             exportData->callback = onHtmlPageGet;

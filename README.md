@@ -72,7 +72,7 @@ C carts are compiled by the [clang](https://clang.llvm.org) of your computer. Th
 
 - Every TIC-80 cart is meant to run here the same way. If one doesn't, that is a bug: [tell us](https://github.com/pessoa736/ticotico/issues).
 - A cart that uses only what TIC-80 has runs there too: `save mygame.tic` writes the old extension.
-- Several files, TypeScript, Lua 5.5, C, the clock and the vVPU exist only here. `export` joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C cart into a WASM one, so those run in TIC-80's players too.
+- Several files, TypeScript, Lua 5.5, C, the clock and the vVPU exist only here. `export` makes a game with Ticotico's own player, so all of that runs in it. It also joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C cart into a WASM one, so the cart inside runs on TIC-80 too.
 - A cart sees nothing of your computer: no files outside the cart, no commands and no network.
 
 ## Build

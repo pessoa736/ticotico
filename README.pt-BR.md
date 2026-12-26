@@ -72,7 +72,7 @@ Carts em C são compilados pelo [clang](https://clang.llvm.org) do seu computado
 
 - Todo cart do TIC-80 deve rodar aqui do mesmo jeito. Se algum não rodar, é um bug: [conte para a gente](https://github.com/pessoa736/ticotico/issues).
 - Um cart que só usa o que o TIC-80 tem também roda lá: `save meujogo.tic` grava com a extensão antiga.
-- Vários arquivos, TypeScript, Lua 5.5, C, o clock e a vVPU só existem aqui. O `export` junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C num cart WASM, então esses também rodam nos jogadores do TIC-80.
+- Vários arquivos, TypeScript, Lua 5.5, C, o clock e a vVPU só existem aqui. O `export` faz um jogo com o jogador do próprio Ticotico, então tudo isso roda nele. Ele também junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C num cart WASM, então o cart que vai dentro também roda no TIC-80.
 - Um cart não vê nada do seu computador: nenhum arquivo fora do cart, nenhum comando e nenhuma rede.
 
 ## Compilar
