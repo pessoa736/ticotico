@@ -374,7 +374,9 @@ if(BUILD_TESTS)
     # it names — no studio anywhere — and every command it is given ends in an
     # ask the test takes and answers. Net is the test's own (tests/console.c):
     # a request is held until the test answers it, and no socket is opened.
-    add_executable(console-test
+    # The PRO target has the one thing that asks for TIC-80's players, the
+    # export without the editors.
+    set(CONSOLE_TEST_SRC
         ${CMAKE_SOURCE_DIR}/tests/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/screens/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
@@ -391,12 +393,19 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/ext/json.c
     )
 
+    add_executable(console-test ${CONSOLE_TEST_SRC})
     target_include_directories(console-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
     # The console is an editors screen, and the filesystem's remote mounts are
     # compiled under the same condition. Of git it has only the command.
     target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1)
     target_link_libraries(console-test PRIVATE tic80core zip)
     tic80_add_test(console-test)
+
+    add_executable(console-test-pro ${CONSOLE_TEST_SRC} ${CMAKE_SOURCE_DIR}/src/studio/project.c)
+    target_include_directories(console-test-pro PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+    target_compile_definitions(console-test-pro PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1 TIC80_PRO)
+    target_link_libraries(console-test-pro PRIVATE tic80core zip)
+    tic80_add_test(console-test-pro)
 
     # The studio's three services link without the studio: the filesystem, the
     # config and the cart service, with the core, the zip and the json, over a
@@ -406,6 +415,8 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/fs.c
         ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/recent.c
+        ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+        ${CMAKE_SOURCE_DIR}/src/ext/md5.c
         ${CMAKE_SOURCE_DIR}/src/studio/config.c
         ${CMAKE_SOURCE_DIR}/src/studio/rom.c
         ${CMAKE_SOURCE_DIR}/src/ext/json.c
@@ -436,6 +447,21 @@ if(BUILD_TESTS)
         message(FATAL_ERROR "fs-test must not link the studio")
     endif()
     tic80_add_test(fs-test)
+
+    # The copies of a cart from before each save, and what was in no file.
+    add_executable(backup-test
+        ${CMAKE_SOURCE_DIR}/tests/backup.c
+        ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+        ${CMAKE_SOURCE_DIR}/src/studio/unsaved.c
+        ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+        ${CMAKE_SOURCE_DIR}/src/ext/md5.c
+        ${CMAKE_SOURCE_DIR}/src/ext/json.c
+    )
+
+    target_include_directories(backup-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+    target_compile_definitions(backup-test PRIVATE BUILD_EDITORS)
+    target_link_libraries(backup-test PRIVATE tic80core)
+    tic80_add_test(backup-test)
 
     # The folder a desktop keeps the files in, and the copy of TIC-80's into it:
     # real folders, with no studio. On every desktop, since each has a walk of
@@ -561,6 +587,7 @@ if(BUILD_TESTS)
             ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcpplay.c
             ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcptext.c
             ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+            ${CMAKE_SOURCE_DIR}/src/ext/md5.c
             ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
             ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
             ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c

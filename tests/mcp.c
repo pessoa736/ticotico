@@ -89,6 +89,13 @@ static void wipe(void)
     fs_enum(copies, wipeFile, copies);
 }
 
+static s32 copiesOf(const char* cart)
+{
+    BackupCopy copies[BACKUP_COPIES];
+
+    return backup_list(FOLDER, cart, copies);
+}
+
 // --- Asking -------------------------------------------------------------------
 
 typedef struct
@@ -398,14 +405,14 @@ static void testUndo(void)
         assert(tool("file_write", args));
     }
 
-    assert(backup_count(FOLDER, "u.tico") == BACKUP_COPIES);
+    assert(copiesOf("u.tico") == BACKUP_COPIES);
 
     // the newest first, and the oldest are the ones that went
     for(s32 i = 0; i < BACKUP_COPIES; i++)
         assert(tool("cart_undo", "'cart':'u.tico'"));
 
     assert(tool("file_read", "'cart':'u.tico','file':'n.txt'") && said(":\n4"));
-    assert(!tool("cart_undo", "'cart':'u.tico'") && backup_count(FOLDER, "u.tico") == 0);
+    assert(!tool("cart_undo", "'cart':'u.tico'") && copiesOf("u.tico") == 0);
 }
 
 // A TIC that does not return ends with an error on its line, in the languages

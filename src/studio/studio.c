@@ -32,7 +32,9 @@
 #if defined(BUILD_EDITORS)
 #include "menubar.h"
 #include "studiomenu.h"
+#include "backup.h"
 #include "recent.h"
+#include "unsaved.h"
 #include "meter.h"
 
 static void drawStudioMenubar(Studio* studio);
@@ -359,6 +361,16 @@ struct Studio
 #if defined(BUILD_EDITORS)
     Recent recent;
     Meter meter;
+
+    // What is in no file yet, kept in one of the studio's own.
+    struct
+    {
+        Unsaved file;
+        s32 ticks;
+        bool look; // for what another start left
+    } unsaved;
+
+    BackupCopy copies[BACKUP_COPIES]; // the open cart's, as last listed
 #endif
 
     // The cart service's inputs, kept here so a queued load-by-hash outlives
@@ -1057,10 +1069,23 @@ void studio_gamepad(Studio* studio, bool connected)
 #endif
 }
 
+#if defined(BUILD_EDITORS)
+static void keepUnsaved(Studio* studio);
+#endif
+
 static void exitConfirm(Studio* studio, bool yes, void* data)
 {
     (void)data;
     studio->alive = yes;
+
+#if defined(BUILD_EDITORS)
+    // The answer was that what is not saved is not wanted. Nobody asked about a
+    // cart with no name, so that one stays for the next start.
+    if(yes && *studio->rom.name)
+        unsaved_drop(&studio->unsaved.file);
+    else if(yes)
+        keepUnsaved(studio);
+#endif
 }
 
 void studio_exit(Studio* studio)
@@ -2305,8 +2330,20 @@ static void updateTitle(Studio* studio)
     tic_sys_title(name);
 }
 
+#if defined(BUILD_EDITORS)
+// The cart is another one than its file has, so closing asks and a save writes.
+static void notInFile(Studio* studio)
+{
+    memset(&studio->cart.hash, 0, sizeof studio->cart.hash);
+}
+#endif
+
 void studioRomSaved(Studio* studio)
 {
+#if defined(BUILD_EDITORS)
+    unsaved_drop(&studio->unsaved.file);
+#endif
+
     updateTitle(studio);
     updateHash(studio);
     updateMDate(studio);
@@ -2320,6 +2357,8 @@ void studioRomLoaded(Studio* studio)
     // a compile of the cart before is not this one's
     ccompile_cancel(studio->compiling.job);
     studio->compiling.job = NULL;
+
+    unsaved_drop(&studio->unsaved.file);
 #endif
 
     initModules(studio);
@@ -2346,6 +2385,44 @@ bool studioCartChanged(Studio* studio)
 }
 
 #if defined(BUILD_EDITORS)
+// The path to write beside what was not saved: "" for a cart with no file.
+static bool unsavedPath(Studio* studio, char* path, size_t size)
+{
+    const CartName* rom = &studio->rom;
+
+    if(!*rom->name)
+    {
+        *path = '\0';
+        return true;
+    }
+
+    char folder[TICNAME_MAX];
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(studio->fs, ""));
+
+    return rom->launched ? recent_whole_path(rom->path, path, (s32)size) : backup_name(folder, rom->path, path, size);
+}
+
+static void keepUnsaved(Studio* studio)
+{
+    // The console makes the first cart after the start screen. The studio's own
+    // carts, the config one, are not kept; a script has no one to ask later.
+    if(!studio->console || studio->mode == TIC_START_MODE || getConfig(studio)->cli || strstr(studio->rom.name, TIC_LOCAL))
+        return;
+
+    if(studio->mode == TIC_CODE_MODE)
+        codeFlush(studio->code);
+
+    CartHash hash;
+    char path[TICNAME_MAX];
+
+    md5(&studio->tic->cart, sizeof(tic_cartridge), hash.data);
+
+    if(memcmp(hash.data, studio->cart.hash.data, sizeof hash) == 0)
+        unsaved_drop(&studio->unsaved.file);
+    else if(unsavedPath(studio, path, sizeof path))
+        unsaved_keep(&studio->unsaved.file, path, studio->rom.launched, hash.data, &studio->tic->cart);
+}
+
 // A cart with C compiles before it runs, when its source changed since its
 // module was made: 1 runs now, 0 can't run (the console says why), -1 is
 // compiling, and the run comes when it ends (pollCompile), the studio
@@ -2461,6 +2538,9 @@ void runGame(Studio* studio, RunOrigin origin)
         memset(fftNormalizedMaxData, 0, sizeof(fftNormalizedMaxData[0]) * FFT_SIZE);
     }
 
+    // a cart that hangs or a crash takes the program down from here
+    keepUnsaved(studio);
+
     if(console_replay(studio->console))
         studioGoto(studio, TIC_CONSOLE_MODE, StudioGoScreen);
     else
@@ -2575,6 +2655,39 @@ static void gitCommand(Studio* studio, const char* text)
 }
 #endif
 
+static bool copiesOf(Studio* studio, char* folder, char* name, size_t size)
+{
+    return (size_t)snprintf(folder, size, "%s", tic_fs_pathroot(studio->fs, "")) < size &&
+           rom_backup_name(&studio->romDeps, name, size);
+}
+
+static s32 listCopies(Studio* studio)
+{
+    char folder[TICNAME_MAX], name[TICNAME_MAX];
+
+    return copiesOf(studio, folder, name, sizeof folder) ? backup_list(folder, name, studio->copies) : 0;
+}
+
+static bool openCopy(Studio* studio, s32 index)
+{
+    char folder[TICNAME_MAX], name[TICNAME_MAX];
+
+    if(index < 1 || index > listCopies(studio) || !copiesOf(studio, folder, name, sizeof folder))
+        return false;
+
+    const BackupCopy* copy = &studio->copies[index - 1];
+    s32 size = 0;
+    void* data = backup_read(folder, name, copy, &size);
+    const bool opened = data && size > 0 && rom_replace_bytes(&studio->romDeps, copy->ext, data, size);
+
+    free(data);
+
+    if(opened)
+        notInFile(studio);
+
+    return opened;
+}
+
 static void serveConsole(Studio* studio)
 {
     ConsoleAsk ask;
@@ -2663,6 +2776,15 @@ static void serveConsole(Studio* studio)
                 rom_convert_cart(&studio->romDeps, ask.name, onConsoleConverted, save);
                 break;
             }
+
+            case CONSOLE_ASK_CART_COPIES:
+                answer.copies = studio->copies;
+                answer.copiesCount = listCopies(studio);
+                break;
+
+            case CONSOLE_ASK_CART_BACK:
+                answer.ok = openCopy(studio, ask.index);
+                break;
 
             // Both answer with the written path, or nothing when they could not
             // write it.
@@ -3855,6 +3977,132 @@ void studio_keyboard_state(Studio* studio, const bool* state)
     tic_core_set_keyboard_state(studio->tic, state);
 }
 
+#if defined(BUILD_EDITORS)
+// The file it was of, if its folder is still there; if not, a cart with no file.
+static void nameUnsaved(Studio* studio, const UnsavedCart* cart)
+{
+    const char* slash = strrchr(cart->cart, '/');
+    const char* name = slash ? slash + 1 : cart->cart;
+    char dir[TICNAME_MAX];
+
+    snprintf(dir, sizeof dir, "%.*s", slash ? (s32)(slash - cart->cart) : 0, cart->cart);
+
+    studio->rom = (CartName){0};
+
+    if(!*cart->cart)
+        return;
+
+    if(cart->launched)
+    {
+        rom_set_cart_name(&studio->romDeps, recent_file_name(cart->cart), cart->cart);
+        studio->rom.launched = true;
+    }
+    else if(!*dir || fs_isdir(tic_fs_pathroot(studio->fs, dir)))
+    {
+        tic_fs_homedir(studio->fs);
+
+        if(*dir)
+            tic_fs_changedir(studio->fs, dir);
+
+        rom_set_cart_name(&studio->romDeps, name, tic_fs_path(studio->fs, name));
+    }
+}
+
+static void onUnsavedConfirmed(Studio* studio, bool yes, void* data)
+{
+    UnsavedCart* cart = data;
+    bool done;
+
+    if(yes)
+    {
+        nameUnsaved(studio, cart);
+        done = rom_replace_bytes(&studio->romDeps, CART_EXT, cart->data, cart->size);
+
+        if(done)
+        {
+            // in this studio's file before it leaves the other one
+            notInFile(studio);
+            keepUnsaved(studio);
+            console_refresh(studio->console);
+        }
+
+        showPopupMessage(studio, done ? "it is back, and not saved yet" : "it could not be opened");
+    }
+    else
+    {
+        // Not lost: `backup` has it.
+        char folder[TICNAME_MAX], name[TICNAME_MAX];
+
+        snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(studio->fs, ""));
+        done = *cart->cart
+                   ? (cart->launched ? backup_name(folder, cart->cart, name, sizeof name) : snprintf(name, sizeof name, "%s", cart->cart) > 0)
+                   : snprintf(name, sizeof name, "%s", BACKUP_UNTITLED) > 0;
+
+        if(done && backup_add(folder, name, CART_EXT, cart->data, cart->size))
+            showPopupMessage(studio, "`backup` has it, if you need it");
+    }
+
+    if(done)
+        unsaved_remove(cart);
+
+    free(cart->data);
+    free(cart);
+}
+
+static void askUnsaved(Studio* studio)
+{
+    UnsavedCart* cart = malloc(sizeof(UnsavedCart));
+
+    if(!cart || !unsaved_find(&studio->unsaved.file, cart))
+    {
+        free(cart);
+        return;
+    }
+
+    static char Name[STUDIO_TEXT_BUFFER_WIDTH - 10];
+    static const char* Rows[] =
+        {
+            "UNSAVED WORK",
+            "Ticotico closed before you saved",
+            Name,
+            "Do you want it back?",
+        };
+
+    recent_shorten(*cart->cart ? recent_file_name(cart->cart) : "a cart with no name", Name, sizeof Name);
+
+    confirmDialog(studio, Rows, COUNT_OF(Rows), onUnsavedConfirmed, cart);
+}
+
+// Every ten seconds, and never while a cart runs: hashing and writing it could
+// drop a frame of the game. A run keeps it before it starts.
+static void checkUnsaved(Studio* studio)
+{
+    enum
+    {
+        Start = TIC80_FRAMERATE / 2,
+        Every = TIC80_FRAMERATE * 10,
+    };
+
+    if(studio->mode == TIC_START_MODE || studio->mode == TIC_RUN_MODE || studio->mode == TIC_MENU_MODE)
+        return;
+
+    studio->unsaved.ticks++;
+
+    // the console has made its first cart by then
+    if(studio->unsaved.look && studio->unsaved.ticks == Start && studio->mode == TIC_CONSOLE_MODE)
+    {
+        studio->unsaved.look = false;
+        askUnsaved(studio);
+    }
+
+    if(studio->unsaved.ticks >= Every)
+    {
+        studio->unsaved.ticks = 0;
+        keepUnsaved(studio);
+    }
+}
+#endif
+
 void studio_tick(Studio* studio, tic80_input input)
 {
     tic_mem* tic = studio->tic;
@@ -3866,7 +4114,10 @@ void studio_tick(Studio* studio, tic80_input input)
 
     // A script's carts are not the ones a person opened.
     if(!getConfig(studio)->cli)
+    {
         recent_update(&studio->recent, &studio->rom);
+        checkUnsaved(studio);
+    }
 #endif
 #if defined(BUILD_EDITORS) || defined(BUILD_SURF)
     tic_net_start(studio->net);
@@ -4159,6 +4410,17 @@ void exitGame(Studio* studio)
     studioGoto(studio, studio->runState.origin, StudioGoClose);
 }
 
+void studio_away(Studio* studio)
+{
+#if defined(BUILD_EDITORS)
+    // one that closes with a question has its answer already
+    if(!studio->alive)
+        keepUnsaved(studio);
+#else
+    (void)studio;
+#endif
+}
+
 void studio_delete(Studio* studio)
 {
     {
@@ -4176,6 +4438,8 @@ void studio_delete(Studio* studio)
             freeSfx(studio->banks.sfx[i]);
             freeMusic(studio->banks.music[i]);
         }
+
+        studio_away(studio);
 
         freeCode(studio->code);
         console_free(studio->console);
@@ -4602,10 +4866,13 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
     }
 
     recent_init(&studio->recent, studio->fs);
+    unsaved_init(&studio->unsaved.file, tic_fs_pathroot(studio->fs, ""));
 
     // Only when nothing else was asked of this start.
     const bool opened = !args.cart && !args.cmd && !args.cli && !args.codeexport && !args.codeimport &&
                         studio->config->data.options.openLast && loadRecent(studio, 0);
+
+    studio->unsaved.look = !args.cart && !args.cmd && !args.cli && !args.codeexport && !args.codeimport;
 
     studio->console = console_create(&(ConsoleDeps){
         .tic = studio->tic,

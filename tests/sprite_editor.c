@@ -1202,6 +1202,133 @@ static void testScanline(void)
 
 static tic_bpp ReportedBpp;
 
+static u8 vbank0Pixel(s32 x, s32 y)
+{
+    tic_core* core = (tic_core*)Tic;
+    tic_vram* vram = core->state.vbank.id ? &core->state.vbank.mem : &core->memory.ram->vram;
+
+    return tic_tool_peek4(vram->screen.data, (u32)(y * TIC80_WIDTH + x));
+}
+
+static void fillTile(s32 tile, u8 color)
+{
+    for(s32 i = 0; i < TIC_SPRITESIZE * TIC_SPRITESIZE; i++)
+        tic_tool_poke4(Tic->cart.banks[0].tiles.data[tile].data, i, color);
+}
+
+static void tap(tic_key key, bool shift)
+{
+    noMouse();
+    press(tic_key_unknown);
+    frame();
+    press(key);
+    if(shift) alsoDown(tic_key_shift);
+    frame();
+    press(tic_key_unknown);
+}
+
+static void testPlay(void)
+{
+    // The picture of the window in the sheet's bottom right corner.
+    enum
+    {
+        X = 220,
+        Y = 100,
+        CtrlY = 124,
+    };
+
+    setup();
+
+    for(s32 i = 1; i < 5; i++)
+        fillTile(i, (u8)(i + 1));
+
+    tap(tic_key_p, false);
+    assert(Sprite_.play.on);
+    assert(Sprite_.play.frames == 2);
+    assert(vbank0Pixel(X, Y) == 2);
+
+    // The next sprite takes its turn, then the first one again.
+    noMouse();
+    for(s32 i = 0; i < 15; i++)
+        frame();
+    assert(vbank0Pixel(X, Y) == 3);
+    for(s32 i = 0; i < 15; i++)
+        frame();
+    assert(vbank0Pixel(X, Y) == 2);
+
+    // More frames and another speed, and both stop at their ends.
+    tap(tic_key_period, false);
+    assert(Sprite_.play.frames == 3);
+    for(s32 i = 0; i < 20; i++)
+        tap(tic_key_comma, false);
+    assert(Sprite_.play.frames == 2);
+    for(s32 i = 0; i < 20; i++)
+        tap(tic_key_comma, true);
+    assert(Sprite_.play.speed == 0);
+    tap(tic_key_period, true);
+    assert(Sprite_.play.speed == 1);
+
+    // Going to a frame keeps the animation; leaving it starts another.
+    tap(tic_key_right, false);
+    assert(Sprite_.spritePos.x == 2);
+    assert(Sprite_.play.start.x == 1);
+    tap(tic_key_right, false);
+    assert(Sprite_.play.start.x == 3);
+
+    // A click on the window reaches its buttons and not the sheet under it.
+    noMouse();
+    pointer(235, CtrlY);
+    hold(235, CtrlY);
+    frame();
+    click(235, CtrlY);
+    frame();
+    assert(Sprite_.play.frames == 3);
+    assert(Sprite_.spritePos.x == 3 && Sprite_.spritePos.y == 0);
+    assert(strcmp(Tooltip, "FRAMES: 3") == 0 || strcmp(Tooltip, "FRAMES: 2") == 0);
+
+    // The frames under the window send it to another corner.
+    noMouse();
+    pointer(150, 60);
+    Sprite_.spritePos = (tic_point){13, 14};
+    fillTile(14 * TIC_SPRITESHEET_COLS + 13, 7);
+    frame();
+    assert(Sprite_.play.start.y == 14);
+    assert(vbank0Pixel(X, 20) == 7);
+
+    // 16x16 frames go on at the row below, and stop at the page's end.
+    spriteSetSize(&Sprite_, 16);
+    Sprite_.play.frames = 16;
+    Sprite_.spritePos = (tic_point){12, 0};
+    fillTile(2 * TIC_SPRITESHEET_COLS, 9);
+    Sprite_.play.speed = 0;
+    frame();
+    assert(Sprite_.play.size == 16);
+    frame();
+    frame();
+    assert(vbank0Pixel(X, Y - 10) == 9);
+    Sprite_.spritePos = (tic_point){14, 14};
+    for(s32 i = 0; i < 20; i++)
+        frame();
+    assert(Sprite_.play.start.y == 14);
+
+    // Another depth starts again too, and P stops it.
+    spriteSetSize(&Sprite_, 64);
+    spriteSetBpp(&Sprite_, tic_bpp_1);
+    frame();
+    assert(Sprite_.play.blit.mode == tic_bpp_1 && Sprite_.play.size == 64);
+    tap(tic_key_p, false);
+    assert(!Sprite_.play.on);
+
+    // The button under the canvas does the same.
+    noMouse();
+    pointer(27, 88);
+    click(27, 88);
+    frame();
+    assert(Sprite_.play.on);
+
+    puts("animation preview ok");
+}
+
 static void onBppChanged(void* host, tic_bpp bpp)
 {
     (void)host;
@@ -1278,6 +1405,7 @@ int main(void)
     testTooltip();
     testScanline();
     testBpp();
+    testPlay();
 
     free(Clipboard);
     tic_core_close(Tic);

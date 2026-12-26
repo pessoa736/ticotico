@@ -62,6 +62,12 @@
 #include <unistd.h>
 #endif
 
+#if (defined(__TIC_LINUX__) || defined(__TIC_MACOSX__)) && !defined(__EMSCRIPTEN__)
+#define TIC_FILE_LOCK
+#include <fcntl.h>
+#include <sys/file.h>
+#endif
+
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
@@ -3089,6 +3095,55 @@ bool fs_replace(const char* path, const void* data, s32 size)
     return moved;
 #endif
 }
+
+#if defined(__TIC_WINDOWS__)
+intptr_t fs_lock(const char* path)
+{
+    const FsString* pathString = utf8ToString(path);
+    const HANDLE file = CreateFileW(pathString, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+
+    freeString(pathString);
+    return file == INVALID_HANDLE_VALUE ? 0 : (intptr_t)file;
+}
+
+void fs_unlock(intptr_t lock, const char* path)
+{
+    CloseHandle((HANDLE)lock);
+    fs_remove(path);
+}
+#elif defined(TIC_FILE_LOCK)
+intptr_t fs_lock(const char* path)
+{
+    const int file = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+
+    if(file < 0)
+        return 0;
+
+    if(flock(file, LOCK_EX | LOCK_NB) == 0)
+        return file + 1;
+
+    close(file);
+    return 0;
+}
+
+void fs_unlock(intptr_t lock, const char* path)
+{
+    fs_remove(path);
+    close((int)lock - 1);
+}
+#else
+intptr_t fs_lock(const char* path)
+{
+    (void)path;
+    return 1;
+}
+
+void fs_unlock(intptr_t lock, const char* path)
+{
+    (void)lock;
+    (void)path;
+}
+#endif
 
 void* fs_read(const char* path, s32* size)
 {

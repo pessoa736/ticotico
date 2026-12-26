@@ -25,6 +25,7 @@
 #include "tic.h"
 #include "api.h"
 #include "cart.h"
+#include "studio/backup.h"
 #include "studio/export.h"
 #include "studio/fs.h"
 #include "studio/lines.h"
@@ -120,6 +121,8 @@ typedef enum
     CONSOLE_ASK_CART_LOADED,  // take the loaded cart's identity, or refresh
     CONSOLE_ASK_CART_SAVE,    // save the cart under this name
     CONSOLE_ASK_CART_CONVERT, // make a .tico of this .tic, or of the open one
+    CONSOLE_ASK_CART_COPIES,  // the copies from before each save
+    CONSOLE_ASK_CART_BACK,    // open copy `index`, 1 the newest
     CONSOLE_ASK_EXPORT_SFX,   // write sample `index` to `name`
     CONSOLE_ASK_EXPORT_MUSIC, // write track `index` of bank `bank` to `name`
     CONSOLE_ASK_GIT,          // the git screen, doing what `name` says
@@ -139,7 +142,7 @@ typedef struct
     const char* name;
     bool clear;
 
-    s32 index; // EXPORT_SFX / EXPORT_MUSIC
+    s32 index; // EXPORT_SFX / EXPORT_MUSIC / CART_BACK
     s32 bank;  // EXPORT_MUSIC
     s32 line;  // CODE: the 1-based source line, 0 for none
 
@@ -163,9 +166,12 @@ typedef struct
 struct ConsoleAnswer
 {
     bool yes;         // CONFIRM
-    bool ok;          // EXPORT_SFX / EXPORT_MUSIC: it was written
+    bool ok;          // EXPORT_SFX / EXPORT_MUSIC: it was written; CART_BACK: it is open
     fs_result result; // CART_SAVE, CART_CONVERT: the filesystem's answer
     const char* name; // the cart's name after the ask: LOADED, SAVE, CONVERT
+
+    const BackupCopy* copies; // CART_COPIES, the newest first
+    s32 copiesCount;
 };
 
 struct Console
@@ -228,6 +234,7 @@ struct Console
     // The flow that asked, picking itself up when the answer comes.
     void (*onAnswer)(Console*, const ConsoleAnswer*);
 
+    s32 copyIndex;                // the copy `backup 3` asks for
     char loadedName[TICNAME_MAX]; // the resolved name the host is told about
     char opened[TICNAME_MAX];     // the cart this start began with, if the host opened one
     char promptDir[TICNAME_MAX];  // the path the last printed prompt names

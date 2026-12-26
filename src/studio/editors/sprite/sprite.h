@@ -128,6 +128,19 @@ struct Sprite
         s32 pos;
     } flags;
 
+    // The animation preview: `frames` sprites of the canvas size, read from the
+    // tile at `start` to the right, then on the rows below.
+    struct
+    {
+        bool on;
+        tic_point start;
+        tic_blit blit;
+        u8 size;
+        s32 frames;
+        s32 speed; // index in PlaySpeeds
+        u32 ticks;
+    } play;
+
     enum
     {
         SPRITE_DRAW_MODE,
@@ -187,4 +200,5 @@ void spriteSetSize(Sprite*, s32 size);
 void spriteSetBrushSize(Sprite*, s32 size);
 void spriteSetMode(Sprite*, s32 mode);
 void spritePaletteChanged(Sprite*);
+void spriteTogglePlay(Sprite*);
 void spriteToolAction(Sprite*, s32 tool);

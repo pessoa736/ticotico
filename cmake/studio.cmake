@@ -72,6 +72,9 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/lines.c
         ${TIC80LIB_DIR}/studio/recent.c
         ${TIC80LIB_DIR}/studio/meter.c
+        # The carts from before each save, and what was not saved.
+        ${TIC80LIB_DIR}/studio/backup.c
+        ${TIC80LIB_DIR}/studio/unsaved.c
         # The export commands the bar sends: the name, the suffix and the
         # arguments, tested without the studio.
         ${TIC80LIB_DIR}/studio/export.c
@@ -136,7 +139,6 @@ if(BUILD_EDITORS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH
 
     # The server an assistant talks to, `--mcp`: it needs the same threads.
     target_sources(tic80studio PRIVATE
-        ${TIC80LIB_DIR}/studio/backup.c
         ${TIC80LIB_DIR}/studio/mcp/mcp.c
         ${TIC80LIB_DIR}/studio/mcp/mcptools.c
         ${TIC80LIB_DIR}/studio/mcp/mcpplay.c

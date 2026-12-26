@@ -2115,13 +2115,13 @@ jobs:
           cmake -B build-tests "${generator[@]}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DBUILD_STATIC=ON -DBUILD_WITH_ALL=ON -DBUILD_SOKOL=OFF -DBUILD_SDL=OFF -DBUILD_TESTS=ON
           cmake --build build-tests --config Release --parallel 4 --target \
-            lua-test lua55-test js-test ts-test multi-test cartree-test cartfiles-test card-test ccompile-test vpu-test code-text-test code-suggest-test typecheck-test lsp-test code-editor-test git-test git-login-test folder-test mcp-test git-screen-test api-conformance
+            lua-test lua55-test js-test ts-test multi-test cartree-test cartfiles-test card-test ccompile-test vpu-test code-text-test code-suggest-test typecheck-test lsp-test code-editor-test git-test git-login-test folder-test mcp-test backup-test git-screen-test api-conformance
 
       - name: Run them
         shell: bash
         run: |
           ctest --test-dir build-tests -C Release --output-on-failure \
-            -R '^(lua-test|lua55-test|js-test|ts-test|multi-test|cartree-test|cartfiles-test|card-test|ccompile-test|vpu-test|code-text-test|code-suggest-test|typecheck-test|lsp-test|code-editor-test|git-test|git-login-test|folder-test|mcp-test|git-screen-test|api-conformance)$'
+            -R '^(lua-test|lua55-test|js-test|ts-test|multi-test|cartree-test|cartfiles-test|card-test|ccompile-test|vpu-test|code-text-test|code-suggest-test|typecheck-test|lsp-test|code-editor-test|git-test|git-login-test|folder-test|mcp-test|backup-test|git-screen-test|api-conformance)$'
 
   # === The pre-release ===
   # Every platform built: a push to master with a new feature in it publishes

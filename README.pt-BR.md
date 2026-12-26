@@ -17,6 +17,8 @@ O nome vem do tico-tico, um passarinho que existe em quase todo o Brasil.
 | **git** | Uma tela de git (ALT+7) com commit, histórico, branches, pull e push, no computador e no Android. Tiles e mapas aparecem como imagem, e os conflitos são resolvidos parte por parte |
 | **Editor de código** | Sugestões enquanto você digita, tipos e erros conferidos pelo TypeScript ou pelo LuaLS, se você os puser na pasta, buscar e substituir, ir para a definição |
 | **Assistentes de IA** | `ticotico --mcp` é um servidor para o Claude e outros assistentes: eles criam um cart, desenham, rodam e veem a tela, enquanto você o tem aberto no editor |
+| **Cópias de segurança** | O que você não salvou volta depois de uma queda, e `backup` abre qualquer um dos últimos 20 saves de um cart |
+| **Prévia de animação** | P no editor de sprites toca o sprite escolhido e os seguintes enquanto você desenha, na velocidade que o cart vai usar |
 | **Clock** | Um clock de 3,58 MHz, como nos consoles da época, para os carts que pedem. F10 mostra quanto dele o jogo gasta |
 | **vVPU** | Milhares de vetores movidos e desenhados numa chamada só, em 64 KB próprios |
 | **Visual** | Passarinho, abertura e paleta TICOTICO próprios. As outras paletas ficam no menu do editor de sprites |
@@ -70,7 +72,7 @@ Carts em C são compilados pelo [clang](https://clang.llvm.org) do seu computado
 
 - Todo cart do TIC-80 deve rodar aqui do mesmo jeito. Se algum não rodar, é um bug: [conte para a gente](https://github.com/pessoa736/ticotico/issues).
 - Um cart que só usa o que o TIC-80 tem também roda lá: `save meujogo.tic` grava com a extensão antiga.
-- Vários arquivos, TypeScript, Lua 5.5, C, o clock e a vVPU só existem aqui. O `export` junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C num cart WASM, então esses também rodam nos jogadores do TIC-80.
+- Vários arquivos, TypeScript, Lua 5.5, C, o clock e a vVPU só existem aqui. O `export` faz um jogo com o jogador do próprio Ticotico, então tudo isso roda nele. Ele também junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C num cart WASM, então o cart que vai dentro também roda no TIC-80.
 - Um cart não vê nada do seu computador: nenhum arquivo fora do cart, nenhum comando e nenhuma rede.
 
 ## Compilar

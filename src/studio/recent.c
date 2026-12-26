@@ -31,7 +31,7 @@ bool recent_outside(const char* path)
 
 // A launch may have named the file from the folder the program started in,
 // which is another one the next time.
-static bool wholePath(const char* path, char* out, s32 size)
+bool recent_whole_path(const char* path, char* out, s32 size)
 {
     if(recent_outside(path))
         return snprintf(out, size, "%s", path) < size;
@@ -48,7 +48,7 @@ static bool wholePath(const char* path, char* out, s32 size)
 static bool cartPath(const Recent* recent, const CartName* cart, char* out, s32 size)
 {
     if(cart->launched)
-        return wholePath(cart->path, out, size);
+        return recent_whole_path(cart->path, out, size);
 
     if(!fs_exists(tic_fs_path(recent->fs, cart->name)))
         return false;
@@ -119,6 +119,25 @@ static const char* pathEnd(const char* path, s32 parts)
     return ptr;
 }
 
+void recent_shorten(const char* name, char* out, s32 size)
+{
+    // The name's end tells carts apart better than its start: "snake-2.tico".
+    const s32 length = (s32)strlen(name);
+
+    if(length < size)
+        snprintf(out, size, "%s", name);
+    else
+    {
+        name += length - (size - 3);
+
+        // not from the middle of a character
+        while(((u8)*name & 0xc0) == 0x80)
+            name++;
+
+        snprintf(out, size, "..%s", name);
+    }
+}
+
 void recent_label(const Recent* recent, s32 index, char* out, s32 size)
 {
     const char* path = recent_path(recent, index);
@@ -138,19 +157,10 @@ void recent_label(const Recent* recent, s32 index, char* out, s32 size)
             break;
         }
 
-    // The name's end tells carts apart better than its start: "snake-2.tico".
-    const s32 length = (s32)strlen(name);
+    recent_shorten(name, out, size);
+}
 
-    if(length < size)
-        snprintf(out, size, "%s", name);
-    else
-    {
-        name += length - (size - 3);
-
-        // not from the middle of a character
-        while(((u8)*name & 0xc0) == 0x80)
-            name++;
-
-        snprintf(out, size, "..%s", name);
-    }
+const char* recent_file_name(const char* path)
+{
+    return pathEnd(path, 1);
 }

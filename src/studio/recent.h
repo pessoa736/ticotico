@@ -31,3 +31,13 @@ void recent_label(const Recent* recent, s32 index, char* out, s32 size);
 
 // Whether the path is a whole one, and not one from the studio's folder.
 bool recent_outside(const char* path);
+
+// The path from the root, for one that may count from the folder the program
+// started in. False when it can't be told.
+bool recent_whole_path(const char* path, char* out, s32 size);
+
+// The end of a name that is too long for `out`, after two dots.
+void recent_shorten(const char* name, char* out, s32 size);
+
+// The last part of a path.
+const char* recent_file_name(const char* path);

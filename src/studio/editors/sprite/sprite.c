@@ -1413,6 +1413,283 @@ static void updateSpriteSize(Sprite* sprite, s32 size)
     }
 }
 
+// The animation preview plays the sprites that follow the selected one in a
+// small window over the sheet, so the frames can be drawn while they play.
+
+// How many ticks a frame stays on the screen, the number a cart divides by.
+static const u8 PlaySpeeds[] = {1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 45, 60};
+
+enum
+{
+    PlayFramesMin = 2,
+    PlayFramesMax = 16,
+    PlayFramesDefault = 2,
+    PlaySpeedDefault = 9, // 15 ticks, 4 frames a second
+
+    PlayPictureSize = 32, // a 64x64 sprite takes its own size
+    PlayRowHeight = TIC_FONT_HEIGHT + 2,
+    PlayRows = 2,
+};
+
+// The frame's rectangle on the sheet page; false when the page ends before it.
+static bool playFrame(const Sprite* sprite, s32 index, tic_rect* rect)
+{
+    const s32 size = sprite->play.size / TIC_SPRITESIZE;
+    const s32 left = sprite->play.start.x % size;
+    const s32 cols = (TIC_SPRITESHEET_COLS - left) / size;
+    const s32 cell = sprite->play.start.x / size + index;
+    const s32 row = sprite->play.start.y + cell / cols * size;
+
+    if(row + size > TIC_SPRITESHEET_COLS)
+        return false;
+
+    *rect = (tic_rect){(left + cell % cols * size) * TIC_SPRITESIZE, row * TIC_SPRITESIZE, sprite->play.size, sprite->play.size};
+    return true;
+}
+
+static s32 playFrames(const Sprite* sprite)
+{
+    tic_rect rect;
+    s32 count = 0;
+
+    while(count < sprite->play.frames && playFrame(sprite, count, &rect))
+        count++;
+
+    return count;
+}
+
+static void restartPlay(Sprite* sprite)
+{
+    sprite->play.start = sprite->spritePos;
+    sprite->play.blit = sprite->blit;
+    sprite->play.size = sprite->canvasSize;
+    sprite->play.ticks = 0;
+}
+
+void spriteTogglePlay(Sprite* sprite)
+{
+    sprite->play.on = !sprite->play.on;
+
+    if(sprite->play.on)
+        restartPlay(sprite);
+}
+
+// Going to another frame of the animation to draw it keeps the animation;
+// a sprite outside it, or another page or size, starts one there.
+static void followSelection(Sprite* sprite)
+{
+    const tic_blit* blit = &sprite->play.blit;
+
+    if(sprite->play.size == sprite->canvasSize && blit->bank == sprite->blit.bank &&
+       blit->page == sprite->blit.page && blit->mode == sprite->blit.mode)
+    {
+        const s32 x = getIndexPosX(sprite);
+        const s32 y = getIndexPosY(sprite);
+        tic_rect rect;
+
+        for(s32 i = 0; i < sprite->play.frames && playFrame(sprite, i, &rect); i++)
+            if(x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h)
+                return;
+    }
+
+    restartPlay(sprite);
+}
+
+static void setPlayFrames(Sprite* sprite, s32 delta)
+{
+    sprite->play.frames = CLAMP(sprite->play.frames + delta, PlayFramesMin, PlayFramesMax);
+}
+
+static void setPlaySpeed(Sprite* sprite, s32 delta)
+{
+    sprite->play.speed = CLAMP(sprite->play.speed + delta, 0, (s32)COUNT_OF(PlaySpeeds) - 1);
+    sprite->play.ticks = 0;
+}
+
+static bool playOverlaps(const Sprite* sprite, const tic_rect* window)
+{
+    tic_rect rect;
+
+    for(s32 i = 0; i < sprite->play.frames && playFrame(sprite, i, &rect); i++)
+        if(SheetX + rect.x < window->x + window->w && window->x < SheetX + rect.x + rect.w &&
+           SheetY + rect.y < window->y + window->h && window->y < SheetY + rect.y + rect.h)
+            return true;
+
+    return false;
+}
+
+// The window takes the first corner of the sheet that leaves the frames in sight.
+static tic_rect playWindow(const Sprite* sprite)
+{
+    const s32 picture = MAX(PlayPictureSize, (s32)sprite->play.size);
+    const s32 w = picture + 2;
+    const s32 h = picture + 2 + PlayRowHeight * PlayRows;
+    const s32 right = SheetX + TIC_SPRITESHEET_SIZE - w;
+    const s32 bottom = SheetY + TIC_SPRITESHEET_SIZE - h;
+
+    const tic_rect corners[] =
+        {
+            {right, bottom, w, h},
+            {right, SheetY, w, h},
+            {SheetX, bottom, w, h},
+            {SheetX, SheetY, w, h},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(corners); i++)
+        if(!playOverlaps(sprite, &corners[i]))
+            return corners[i];
+
+    return corners[0];
+}
+
+// The pointer is on the window, or was pressed there: the sheet leaves it alone.
+static bool playOwnsMouse(Sprite* sprite)
+{
+    if(!sprite->play.on)
+        return false;
+
+    const tic_rect window = playWindow(sprite);
+
+    return mousePos(sprite, &window) || mouseDown(sprite, &window, tic_mouse_left);
+}
+
+static void drawPlay(Sprite* sprite)
+{
+    const s32 frames = playFrames(sprite);
+    tic_rect rect;
+
+    if(frames == 0 || !playFrame(sprite, (s32)(sprite->play.ticks / PlaySpeeds[sprite->play.speed] % (u32)frames), &rect))
+        return;
+
+    const tic_rect window = playWindow(sprite);
+    const s32 pixel = (window.w - 2) / rect.w;
+
+    for(s32 y = 0; y < rect.h; y++)
+        for(s32 x = 0; x < rect.w; x++)
+            tic_api_rect(sprite->tic, window.x + 1 + x * pixel, window.y + 1 + y * pixel, pixel, pixel,
+                         tic_tilesheet_getpix(&sprite->sheet, rect.x + x, rect.y + y));
+}
+
+// A value between a minus and a plus, as wide as the window.
+static void drawPlayRow(Sprite* sprite, const tic_rect* row, const char* text, const char* tip, void (*change)(Sprite*, s32))
+{
+    enum
+    {
+        GlyphInset = 2, // the 3x3 glyph starts at (2,2) in its tile
+        GlyphSize = 3,
+        HitWidth = 9,
+    };
+
+    tic_mem* tic = sprite->tic;
+
+    if(mousePos(sprite, row))
+        sprite->deps.tooltip(sprite->deps.host, tip);
+
+    const struct
+    {
+        s32 x;
+        s32 hit;
+        u8 icon;
+        s32 delta;
+    } Buttons[] =
+        {
+            {row->x + 2, row->x, tic_icon_tinyminus, -1},
+            {row->x + row->w - 2 - GlyphSize, row->x + row->w - HitWidth, tic_icon_tinyplus, +1},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Buttons); i++)
+    {
+        const tic_rect rect = {Buttons[i].hit, row->y, HitWidth, row->h};
+        const bool over = mousePos(sprite, &rect);
+
+        if(over)
+        {
+            ui_cursor(tic, tic_cursor_hand);
+
+            if(mouseClicked(sprite, &rect, tic_mouse_left))
+                change(sprite, Buttons[i].delta);
+        }
+
+        ui_icon(tic, sprite->view->cartTiles, Buttons[i].icon, Buttons[i].x - GlyphInset, row->y + 2 - GlyphInset,
+                over ? tic_color_light_grey : tic_color_white);
+    }
+
+    const s32 width = (s32)strlen(text) * TIC_ALTFONT_WIDTH - 1;
+    tic_api_print(tic, text, row->x + (row->w - width) / 2, row->y + 1, tic_color_white, true, 1, true);
+}
+
+static void drawPlayVBank1(Sprite* sprite)
+{
+    tic_mem* tic = sprite->tic;
+    const tic_rect window = playWindow(sprite);
+    const s32 picture = window.w - 2;
+
+    tic_api_rect(tic, window.x, window.y, window.w, window.h, tic_color_grey);
+    // The clear color shows the picture on the main screen.
+    tic_api_rect(tic, window.x + 1, window.y + 1, picture, picture, tic_color_cyan);
+    tic_api_rectb(tic, window.x - 1, window.y - 1, window.w + 2, window.h + 2, tic_color_white);
+
+    const s32 frames = playFrames(sprite);
+    const s32 ticks = PlaySpeeds[sprite->play.speed];
+    char text[24];
+    char tip[STUDIO_TEXT_BUFFER_WIDTH];
+
+    tic_rect row = {window.x, window.y + window.h - PlayRowHeight * PlayRows, window.w, PlayRowHeight};
+
+    snprintf(text, sizeof text, "%i/%i", (s32)(sprite->play.ticks / (u32)ticks % (u32)MAX(frames, 1)) + 1, frames);
+    snprintf(tip, sizeof tip, "FRAMES: %i", frames);
+    drawPlayRow(sprite, &row, text, tip, setPlayFrames);
+
+    row.y += PlayRowHeight;
+    snprintf(text, sizeof text, "%iT", ticks);
+    snprintf(tip, sizeof tip, "TICKS PER FRAME: %i", ticks);
+    drawPlayRow(sprite, &row, text, tip, setPlaySpeed);
+}
+
+static void drawPlayButton(Sprite* sprite)
+{
+    const tic_rect rect = {CanvasX, CanvasY + CanvasH + 1, TIC_SPRITESIZE, TIC_SPRITESIZE};
+    const u8 icon = sprite->play.on ? tic_icon_stop : tic_icon_right;
+    bool over = false;
+
+    if(mousePos(sprite, &rect))
+    {
+        ui_cursor(sprite->tic, tic_cursor_hand);
+        over = true;
+
+        sprite->deps.tooltip(sprite->deps.host, sprite->play.on ? "STOP ANIMATION [P]" : "PLAY ANIMATION [P]");
+
+        if(mouseClicked(sprite, &rect, tic_mouse_left))
+            spriteTogglePlay(sprite);
+    }
+
+    ui_icon(sprite->tic, sprite->view->cartTiles, icon, rect.x, rect.y + 1, tic_color_black);
+    ui_icon(sprite->tic, sprite->view->cartTiles, icon, rect.x, rect.y, over ? tic_color_light_grey : tic_color_white);
+}
+
+static bool processPlayKeys(Sprite* sprite)
+{
+    if(keyPressed(sprite, tic_key_p))
+    {
+        spriteTogglePlay(sprite);
+        return true;
+    }
+
+    if(!sprite->play.on)
+        return false;
+
+    void (*change)(Sprite*, s32) = tic_api_key(sprite->tic, tic_key_shift) ? setPlaySpeed : setPlayFrames;
+
+    if(keyPressed(sprite, tic_key_comma))
+        change(sprite, -1);
+    else if(keyPressed(sprite, tic_key_period))
+        change(sprite, +1);
+    else
+        return false;
+
+    return true;
+}
+
 static void drawSheetVBank1(Sprite* sprite, s32 x, s32 y)
 {
     tic_mem* tic = sprite->tic;
@@ -1436,7 +1713,7 @@ static void drawSheetVBank1(Sprite* sprite, s32 x, s32 y)
         }
     }
 
-    if(mousePos(sprite, &rect))
+    if(mousePos(sprite, &rect) && !playOwnsMouse(sprite))
     {
         ui_cursor(sprite->tic, tic_cursor_hand);
 
@@ -2242,7 +2519,7 @@ static void processKeyboard(Sprite* sprite)
                 spriteSetBpp(sprite, bpp);
             }
         }
-        else
+        else if(!processPlayKeys(sprite))
         {
             if(hasCanvasSelection(sprite))
             {
@@ -2394,6 +2671,11 @@ void sprite_tick(Sprite* sprite)
     processKeyboard(sprite);
 
     drawSheet(sprite, SheetX, SheetY);
+    if(sprite->play.on)
+    {
+        followSelection(sprite);
+        drawPlay(sprite);
+    }
     drawCanvas(sprite, CanvasX, CanvasY);
     drawPalette(sprite, PaletteX, PaletteY);
 
@@ -2425,6 +2707,7 @@ void sprite_tick(Sprite* sprite)
 
         drawCanvasVBank1(sprite, 24, 20);
         drawMoveButtons(sprite);
+        drawPlayButton(sprite);
 
         if(sprite->flags.show)
         {
@@ -2438,9 +2721,13 @@ void sprite_tick(Sprite* sprite)
 
         drawPaletteVBank1(sprite, 24, 112);
         drawSheetVBank1(sprite, TIC80_WIDTH - TIC_SPRITESHEET_SIZE - 1, SheetY);
+
+        if(sprite->play.on)
+            drawPlayVBank1(sprite);
     }
 
     sprite->tickCounter++;
+    sprite->play.ticks++;
 }
 
 static void emptyDone(void* data)
@@ -2519,6 +2806,11 @@ void initSprite(Sprite* sprite, const SpriteDeps* deps, tic_tiles* src, tic_pale
                 .focus = -1,
             },
         .brush.size = 1,
+        .play =
+            {
+                .frames = PlayFramesDefault,
+                .speed = PlaySpeedDefault,
+            },
         .draw =
             {
                 .start = false,

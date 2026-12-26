@@ -56,6 +56,14 @@ typedef void (*rom_save_done)(const char* name, fs_result result, void* data);
 void rom_set_cart_name(const RomDeps* deps, const char* name, const char* path);
 
 bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s32 size);
+
+// The open cart with other bytes, and still the same file: a copy from before a
+// save, or what was not saved. `ext` says what the bytes are.
+bool rom_replace_bytes(const RomDeps* deps, const char* ext, const void* bytes, s32 size);
+
+// What the open cart's copies go by, backup.h.
+bool rom_backup_name(const RomDeps* deps, char* out, size_t size);
+
 bool rom_load_cart(const RomDeps* deps, const char* path);
 void rom_load_cart_async(const RomDeps* deps, const char* path, s32 token, fs_done_cb done, void* data);
 void rom_reload_cart(const RomDeps* deps);

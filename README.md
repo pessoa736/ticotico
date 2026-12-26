@@ -17,6 +17,8 @@ The name comes from the *tico-tico*, the rufous-collared sparrow, a small bird f
 | **git** | A git screen (ALT+7) with commit, history, branches, pull and push, on the computer and on Android. Tiles and maps show as pictures, and conflicts are solved piece by piece |
 | **Code editor** | Suggestions as you type, types and errors checked with TypeScript or LuaLS, when you add them, find and replace, go to definition |
 | **AI assistants** | `ticotico --mcp` is a server for Claude and other assistants: they make a cart, draw, run it and see the screen, while you have it open in the editor |
+| **Safety copies** | What you have not saved comes back after a crash, and `backup` opens any of the last 20 saves of a cart |
+| **Animation preview** | P in the sprite editor plays the selected sprite and the next ones while you draw them, at the speed your cart will use |
 | **Clock** | A 3.58 MHz clock, as in the consoles of the time, for the carts that ask for it. F10 shows how much of it the game spends |
 | **vVPU** | Thousands of vectors moved and drawn in one call, in 64 KB of their own |
 | **Look** | Its own bird, opening and TICOTICO palette. The other palettes are in the sprite editor's menu |
@@ -70,7 +72,7 @@ C carts are compiled by the [clang](https://clang.llvm.org) of your computer. Th
 
 - Every TIC-80 cart is meant to run here the same way. If one doesn't, that is a bug: [tell us](https://github.com/pessoa736/ticotico/issues).
 - A cart that uses only what TIC-80 has runs there too: `save mygame.tic` writes the old extension.
-- Several files, TypeScript, Lua 5.5, C, the clock and the vVPU exist only here. `export` joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C cart into a WASM one, so those run in TIC-80's players too.
+- Several files, TypeScript, Lua 5.5, C, the clock and the vVPU exist only here. `export` makes a game with Ticotico's own player, so all of that runs in it. It also joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C cart into a WASM one, so the cart inside runs on TIC-80 too.
 - A cart sees nothing of your computer: no files outside the cart, no commands and no network.
 
 ## Build
