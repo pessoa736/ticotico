@@ -39,7 +39,24 @@ if(LINUX AND NOT USE_NAETT)
 endif()
 
 if(USE_NAETT)
-    add_library(naett STATIC ${THIRDPARTY_DIR}/naett/naett.c)
+    set(NAETT_SRC ${THIRDPARTY_DIR}/naett/naett.c)
+
+    # On Android, naett connects before it says which method it wants: a PUT
+    # and a DELETE go out as a POST. The build takes a corrected copy. git
+    # looks for no repository here, so the build folder can be anywhere.
+    if(ANDROID)
+        set(NAETT_BUILD_ROOT ${CMAKE_CURRENT_BINARY_DIR}/vendor/naett)
+        configure_file(${NAETT_SRC} ${NAETT_BUILD_ROOT}/naett.c COPYONLY)
+        execute_process(
+            COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}/vendor
+                    ${GIT_EXECUTABLE} apply --ignore-whitespace ${CMAKE_SOURCE_DIR}/patches/naett-android-method.patch
+            WORKING_DIRECTORY ${NAETT_BUILD_ROOT}
+            COMMAND_ERROR_IS_FATAL ANY
+        )
+        set(NAETT_SRC ${NAETT_BUILD_ROOT}/naett.c)
+    endif()
+
+    add_library(naett STATIC ${NAETT_SRC})
     target_include_directories(naett PUBLIC ${THIRDPARTY_DIR}/naett)
 
     if(WIN32)
