@@ -335,17 +335,32 @@ static void testSpeed(void)
         used += (size_t)sprintf(text + used, "local function fn_%d(a, b)\n  local v_%d = a + b -- note\n  return v_%d\nend\n", i, i, i);
 
     SuggestSource source = {.text = text, .size = (s32)used};
-    const clock_t start = clock();
-    const s32 rounds = 200;
 
-    for(s32 i = 0; i < rounds; i++)
+    // The fastest of a few turns: a shared machine that stops for others now
+    // and then makes a turn slower, and never one faster than the code is.
+    enum
     {
-        text[10] = (char)('a' + i % 20); // another text each round, so each one reads it
-        suggest_index(&S, &Lua, &source, 1);
-        suggest_query(&S, &Lua, "fn_", 3, false);
-    }
+        Turns = 20,
+        Rounds = 10
+    };
 
-    const double ms = 1000.0 * (double)(clock() - start) / CLOCKS_PER_SEC / rounds;
+    double ms = 0;
+
+    for(s32 turn = 0; turn < Turns; turn++)
+    {
+        const clock_t start = clock();
+
+        for(s32 i = 0; i < Rounds; i++)
+        {
+            text[10] = (char)('a' + (turn * Rounds + i) % 20); // another text each round, so each one reads it
+            suggest_index(&S, &Lua, &source, 1);
+            suggest_query(&S, &Lua, "fn_", 3, false);
+        }
+
+        const double took = 1000.0 * (double)(clock() - start) / CLOCKS_PER_SEC / Rounds;
+
+        ms = turn ? MIN(ms, took) : took;
+    }
 
     printf("index of %zu bytes and a query: %.3f ms\n", used, ms);
 
