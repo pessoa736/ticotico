@@ -57,7 +57,6 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Uma chave fixa, no segredo `ANDROID_KEY` do repo, assina todas as versões, e daí em diante uma atualiza a outra sem apagar os carts. A Build confere o certificado
 - O console avisa quando sai um lançamento mais novo do Ticotico, e um clique abre a página. A comparação é pela hora do commit; `CHECK_NEW_VERSION` desliga
 - SURF, estante e login usam o `tic80.com`, e não mais o site de testes. Um login feito antes precisa ser refeito
-- O `export` html, win e mac ainda baixa o jogador do site de testes do TIC-80 (etapa 17)
 
 ### Pequenas melhorias de uso (26/12)
 
@@ -70,6 +69,16 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Os botões de aparência do menu do editor foram para o submenu VIEW, porque o fim do menu saía da tela
 - Conserto no Linux: fechar o programa logo depois de abrir podia dar falha de segmentação, na biblioteca de rede (`patches/naett-linux-exit.patch`)
 - Os testes passaram no Linux, no Windows e no macOS. Nada disto foi aberto num celular
+
+### Cópias, prévia de animação e `export` próprio (26/12)
+
+Com estas três, a etapa 17 (qualidade de vida) terminou.
+
+- **O que não foi salvo volta.** Se o programa cair, a bateria acabar ou a janela fechar no X, a próxima abertura oferece o cart de volta. O que está nos editores é guardado a cada 10 segundos em `.local/unsaved`
+- **Os últimos 20 saves de cada cart** ficam em `.local/backup`: `backup` mostra a lista e `backup 3` abre o terceiro, sem mudar o arquivo até você salvar. O servidor MCP usa as mesmas cópias
+- **Prévia de animação:** P no editor de sprites, ou o botão embaixo do desenho, toca o sprite escolhido e os seguintes enquanto você desenha. `,` e `.` mudam quantos quadros; com SHIFT, a velocidade, em ticks por quadro
+- **O jogo exportado roda tudo o que roda aqui:** `export` win, linux, linuxarm, mac, macintel e html usam o jogador do último lançamento do Ticotico. No Windows e no Linux, o jogo para o próprio sistema sai sem internet. Só o `alone=1` do PRO segue com os jogadores do TIC-80
+- Conferido: um cart em TypeScript que chama Lua 5.5 rodou exportado no navegador, no Windows (pelo Wine) e no Linux. Falta abrir um jogo exportado num Mac e usar as cópias num celular
 
 ### README (26/12)
 
@@ -133,7 +142,7 @@ O cart pode guardar a linguagem num chunk próprio, e o oficial perde esse chunk
 - `require "nome"`: módulo normal na mesma linguagem, ponte entre linguagens diferentes (passam número, booleano e texto)
 - Lua 5.3, Lua 5.5 e JS chamam e são chamados; WASM, Fennel, MoonScript e YueScript só são chamados
 - Erro com a linha certa do cart, em qualquer arquivo (Lua e JS)
-- `export` html, win e mac juntam tudo num script só quando dá (só Lua 5.3 ou só JS); senão avisam que o cart só roda no player do fork. O `export linux` local usa o executável do fork
+- O `export` junta tudo num script só quando dá (só Lua 5.3 ou só JS), e aí o cart que vai dentro do jogo roda também no TIC-80
 - `help files`
 
 ### Lançamentos

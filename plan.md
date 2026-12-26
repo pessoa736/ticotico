@@ -21,7 +21,7 @@ O `main` do seu [fork do TIC-80](https://github.com/pessoa736/TIC-80) é igual a
 | `.gitmodules` sem `quickjs`, `wasm3` e outros 8 | JS e WASM nem baixam | Resolvido |
 | 367 commits atrás do oficial, 18 à frente | Um merge direto dá conflito em 11 arquivos; o pior é o `console.c`, com cerca de 1.300 linhas suas | Resolvido, mas suas 18 mudanças precisam ser portadas à mão |
 | Template de Rust antigo | Falha no link com Rust 1.97 (`undefined symbol: btn`) | Resolvido |
-| `export` baixa o player do tic80.com | O jogo exportado roda no player oficial, sem nada do fork | Ver a seção de vários scripts |
+| `export` baixa o player do tic80.com | O jogo exportado roda no player oficial, sem nada do fork | Resolvido em 26/12: o `export` usa o jogador do Ticotico |
 
 O GitHub aceita [um fork por conta](https://lists.boost.org/archives/list/boost@lists.boost.org/thread/HJXHURCFA3DJBBTBW2FUIGI2I4DNQEZA/) para cada repositório. Por isso este foi reaproveitado, em vez de criar outro:
 
@@ -260,7 +260,7 @@ O player oficial não conhece nada disso. O export “achata” o cart sempre qu
 | Só Rust | Um cart `wasm` | Sim |
 | Duas linguagens ou mais, Rhai ou Lua 5.5 | Player do seu fork | Não |
 
-No Linux, o `export linux` do oficial atual já usa o próprio executável como player, então o último caso funciona nele. Para Windows e web, o seu fork precisa publicar os próprios players no GitHub Releases.
+Desde 26/12, o jogo exportado leva o jogador do Ticotico, então todos os casos rodam. Achatar continua valendo para o cart que vai dentro dele.
 
 ## Projeto num repo git
 

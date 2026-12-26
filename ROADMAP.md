@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`061db47`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`a9da8d3`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -10,15 +10,14 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`061db47`
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
-| 3 | [17. Qualidade de vida](#17-qualidade-de-vida) | Cópia de segurança, prévia de animação, exportar com o jogador próprio | Nada |
-| 4 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
-| 5 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
-| 6 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 7 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 8 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
+| 3 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
+| 4 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
+| 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), o clock em Lua, JS e TypeScript (9), as pequenas melhorias da 17 e o README (16).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), o clock em Lua, JS e TypeScript (9), a qualidade de vida (17) e o README (16).
 
 **Esperando você:**
 
@@ -32,27 +31,12 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 14 páginas: instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 15 páginas: instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Enviar as 14 páginas
+- [ ] Enviar as 15 páginas
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
-
-### 17. Qualidade de vida
-
-As pequenas já estão prontas (veja o [CHANGELOG](CHANGELOG.md#pequenas-melhorias-de-uso-2612)).
-
-**Médias**
-
-- [ ] Cópia de segurança: recuperar o que não foi salvo se o programa fechar, e guardar as últimas versões de cada save. O servidor MCP já guarda a cópia antes de cada save (`src/studio/backup.c`); falta o editor usar a mesma
-- [ ] Prévia de animação no editor de sprites
-
-**Grande**
-
-- [ ] `export` com os jogadores do Ticotico. Hoje html, Windows e Mac baixam o jogador do TIC-80, então um cart com TypeScript, Lua 5.5, vVPU ou vários scripts de linguagens diferentes não roda exportado. A Build já compila jogadores de exportação; falta publicá-los e apontar para eles
-
-**Pronto quando** um cart em TypeScript exportado para html roda no navegador.
 
 ### 18. Servidor MCP
 
