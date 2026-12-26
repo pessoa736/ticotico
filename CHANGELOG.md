@@ -30,6 +30,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Nome:** a janela, os menus, o `help` e o `--version` dizem Ticotico. A pasta dos carts ainda se chama `TIC-80` (`TIC_FOLDER`), até existir a cópia para uma nova
 - **Versão própria:** a data do commit, como nos lançamentos. A do TIC-80 de base aparece no `help version` e no `--version`
 
+### Carts `.tico` (26/12)
+
+- Os carts são salvos como `.tico`. O conteúdo é o mesmo do `.tic`; só a extensão muda, e `save jogo.tic` ainda grava um `.tic` para abrir no TIC-80
+- `load jogo` abre o `jogo.tico` ou, se não houver, o `jogo.tic`. Um `.tic` aberto continua sendo salvo como `.tic` até ser convertido
+- **CONVERT:** `convert` faz o `.tico` do cart aberto, `convert jogo` o de um arquivo e `convert all` o de todos os `.tic` da pasta. No SURF, é o botão X. O `.tic` fica como estava, e um `.tico` que já existe não é substituído
+- Continuam `.tic`, porque são procurados por esse nome: a configuração e os carts de início em `.local`, e o `cart.tic` dentro de um export html
+
 ### Fork em dia (20/12)
 
 - Código antigo (Lua 5.4) guardado em `antigo/lua54`; `main` trazido para o commit atual do oficial (1.5-dev)
@@ -99,7 +106,7 @@ O cart fica ligado a um repo seu, em qualquer servidor `https`, por uma linha no
   - **CONFLICTS:** o que mudou dos dois lados num PULL ou num MERGE (tile, fileira do mapa, som, linhas de código), lado a lado, para escolher com KEEP e fechar com FINISH MERGE
 - O branch em uso começa sendo o que o site abre, `main`, `master` ou outro: o servidor diz qual é em cada PULL e PUSH, e o daqui passa a ter esse nome. Até o `ticotico-2026.12.25-29afe3b` era sempre `main`, e num repo que abre na `master` o cart ficava num branch que a página não mostrava
 - SWITCH pergunta antes de trocar um cart com mudança sem commit, e DELETE diz quantos commits não estão em nenhum outro branch
-- PULL e PUSH rodam numa thread, então o editor não espera a rede. COMMIT, PULL e FINISH MERGE também salvam o `.tic`, quando ele tem nome, para o arquivo nunca ficar atrás do repo
+- PULL e PUSH rodam numa thread, então o editor não espera a rede. COMMIT, PULL e FINISH MERGE também salvam o arquivo do cart, quando ele tem nome, para o arquivo nunca ficar atrás do repo
 - O endereço é pedido na tela, que escreve a linha `repo:`. O nome e o e-mail do autor são perguntados no primeiro commit
 - **Login do GitHub com um código**, sem criar token: quando o servidor pergunta quem é, a tela mostra um código, e COPY AND OPEN copia e abre a página do GitHub onde ele é digitado, neste aparelho ou em outro. Quando você autoriza lá, o clone, o PULL ou o PUSH que esperava continua sozinho. O código vale 15 minutos, e a tela aguenta a rede cair e o celular deixar o editor parado atrás do navegador
 - Ele pede para escrever só em repos públicos, ou também nos privados quando o do cart é privado. LOGIN, ao lado de PUSH, troca o login ou sai (SIGN OUT). Se o login não enxerga o repo, essa caixa abre sozinha. A permissão é retirada no GitHub, em *Settings > Applications*

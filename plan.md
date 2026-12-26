@@ -235,7 +235,7 @@ end
 ...
 ```
 
-Manter um texto só evita mexer no formato `.tic`, no `.png` e no projeto em texto. E `@@@` já é o marcador de bookmark do TIC-80 oficial, então dá para pular de arquivo em arquivo antes mesmo de existirem abas.
+Manter um texto só evita mexer no formato do cart, no `.png` e no projeto em texto. E `@@@` já é o marcador de bookmark do TIC-80 oficial, então dá para pular de arquivo em arquivo antes mesmo de existirem abas.
 
 ### Regras
 
@@ -268,15 +268,15 @@ O TIC-80 salva no disco ou na estante (`shelf`) da sua conta no tic80.com. O for
 
 Quem faz o trabalho é a [libgit2](https://github.com/libgit2/libgit2), uma biblioteca em C que compila para Windows, macOS, Linux, Android e iOS. A licença dela, GPLv2 com exceção de linkagem, permite usá-la num programa MIT como o TIC-80. Só uma mudança dentro da própria libgit2 teria de ter o código publicado.
 
-### Dentro do .tic, ou numa pasta se você quiser
+### Dentro do cart, ou numa pasta se você quiser
 
-Por padrão, nada sai do `.tic`. Os scripts já são arquivos virtuais dentro dele (as linhas `-- @@@ file:`), e o git trata o cart como uma árvore de arquivos montada na memória: cada script e cada parte, como tiles, mapa e sons, vira um arquivo de texto no commit. A libgit2 consegue montar commit sem pasta no disco, e o repo local fica escondido na pasta do app. No celular, isso evita lidar com pastas.
+Por padrão, nada sai do arquivo do cart. Os scripts já são arquivos virtuais dentro dele (as linhas `-- @@@ file:`), e o git trata o cart como uma árvore de arquivos montada na memória: cada script e cada parte, como tiles, mapa e sons, vira um arquivo de texto no commit. A libgit2 consegue montar commit sem pasta no disco, e o repo local fica escondido na pasta do app. No celular, isso evita lidar com pastas.
 
 A pasta de verdade é opcional: o comando `project <nome>` abre o cart como pasta, para quem quer editar os arquivos em outro programa. O formato dos arquivos é o mesmo nos dois casos.
 
 ### Vincular um cart
 
-Uma linha no cabeçalho liga o cart ao repo. Ela vai junto no `.tic`, e para o TIC-80 oficial é só um comentário:
+Uma linha no cabeçalho liga o cart ao repo. Ela vai junto no arquivo do cart, e para o TIC-80 oficial é só um comentário:
 
 ```lua
 -- title: Meu jogo
@@ -300,7 +300,7 @@ Os comandos `git clone`, `git commit`, `git pull`, `git push`, `git branch`, `gi
 
 Seis escolhas que apareceram ao fazer:
 
-- **COMMIT e PULL também salvam o `.tic`.** Sem isso, o arquivo ficava na versão de antes, e a próxima edição dele desfazia, sem avisar, o que o PULL trouxe.
+- **COMMIT e PULL também salvam o arquivo do cart.** Sem isso, o arquivo ficava na versão de antes, e a próxima edição dele desfazia, sem avisar, o que o PULL trouxe.
 - **O PULL pede um commit antes.** Ele junta duas versões guardadas, então nada que você ainda não guardou corre risco.
 - **O branch em uso é o que o site abre.** O GitHub chama o branch de um repo novo de `main`, mas outros servidores, e quem mudou essa opção, usam `master` ou outro nome. O servidor diz qual é em cada PULL e PUSH, e o Ticotico usa esse. No começo ele mandava sempre para a `main`, e num repo que abre na `master` o cart não aparecia na página.
 - **O módulo compilado de um cart em C não vai para o repo**, só a fonte: o PC compila de novo.
@@ -446,7 +446,7 @@ São telas do programa rodando, com a paleta TICOTICO e a letra dele. A coluna d
 | Janela, menus, console, `help`, executável, ícones, app do Android | Sim | É o que você vê |
 | Pasta dos carts e da configuração | Sim, copiando a antiga | Hoje é a mesma do TIC-80, e um mexe na configuração do outro |
 | Aviso de versão nova | Sim | Hoje anuncia a versão do TIC-80 |
-| Formato `.tic`, `TIC()`, `tic80.h`, `tic80.d.ts`, `tic80.rs`, `TIC80_*` | Não | Trocar quebraria carts e projetos que já existem |
+| Conteúdo do arquivo do cart (`.tico` ou `.tic`), `TIC()`, `tic80.h`, `tic80.d.ts`, `tic80.rs`, `TIC80_*` | Não | Trocar quebraria carts e projetos que já existem |
 | SURF e login do site | Não | São do tic80.com de verdade |
 | `LICENSE`, avisos de copyright nos arquivos, lista de créditos | Não | A licença MIT exige; o seu nome entra ao lado |
 
@@ -468,7 +468,7 @@ O README do `master` ainda é o do TIC-80: manda baixar o TIC-80, comprar a vers
 
 | Ferramenta | O que faz |
 | --- | --- |
-| `cart_new`, `cart_open`, `cart_save` | Criar, abrir e salvar um `.tic` da pasta |
+| `cart_new`, `cart_open`, `cart_save` | Criar, abrir e salvar um `.tico` da pasta |
 | `file_list`, `file_read`, `file_write` | Os arquivos de código e de dados do cart |
 | `run` | Roda N quadros com botões, teclas ou mouse, e devolve a tela, o `trace`, o erro com a linha e o gasto do clock |
 | `asset_read`, `asset_write` | Tiles, mapa, paleta e sons, no mesmo texto que o git usa; tiles também como imagem |
