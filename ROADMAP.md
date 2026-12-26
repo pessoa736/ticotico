@@ -2,15 +2,15 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`74a0c9ee`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`52c03b3`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Mascote, cart de início, abertura, nome e pasta própria (a paleta está pronta) | Você escolher o mascote; o nome não espera |
+| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Ícones, pasta própria, executável, Android, aviso de versão nova e SURF | Nada |
 | 2 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
-| 3 | [16. README e wiki](#16-readme-e-wiki) | Tudo | O nome, para as imagens; a wiki, a primeira página |
+| 3 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
 | 4 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
 | 5 | [17. Qualidade de vida](#17-qualidade-de-vida), o resto | Cópia de segurança, exportar com o jogador próprio | Nada |
 | 6 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
@@ -24,7 +24,6 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 **Esperando você:**
 
-- Escolher o mascote (etapa 15)
 - Criar a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki) (etapa 16)
 - Conferir se **Enable Device Flow** está marcado no [app do GitHub](https://github.com/settings/developers), e entrar uma vez pela tela de git (etapa 6)
 - [Abrir o PR](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1) da linguagem perdida (etapa 2)
@@ -33,21 +32,16 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 15. Nome e identidade
 
-Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta TICOTICO, a primeira parte, já está no `master`.
+Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura e o nome nas telas já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
 
 O que não muda, para os carts abrirem igual nos dois: o formato `.tic`, a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
 
 **Visual**
 
-- [ ] Mascote: escolher entre os dois esboços ([figura](img/identidade.png))
-- [ ] Cart de início: o mascote do TIC-80 sai dos 18 carts de `new` (17 em `demos/` e o de C, que só existe pronto em `build/assets/`) e dos 5 de `templates/`. O código do "HELLO WORLD!" fica o mesmo
-- [ ] Abertura: o nome grande, as quatro listras, a versão e `based on TIC-80`. As mesmas linhas no topo do console. `--skip` continua pulando
 - [ ] Ícones a partir do mesmo desenho: Windows, macOS, Linux, web, Android, 3DS, Switch, e a moldura do cart `.png` (`build/cart.png`)
 
 **Nome**
 
-- [ ] Janela, menu, `QUIT`, textos do `help` e linha de comando: quase tudo sai de `TIC_NAME` (`src/studio/system.h`) e de umas 20 frases soltas
-- [ ] Versão própria, a data do lançamento, com a do TIC-80 de base ao lado. Hoje aparece só `1.5.52-dev`, que é do TIC-80
 - [ ] Pasta própria. Hoje o Ticotico usa a mesma do TIC-80 (`com.nesbox.tic/TIC-80`), então os dois no mesmo PC dividem carts e configuração. Na primeira abertura, ele copia a pasta antiga e não apaga nada
 - [ ] Executável `ticotico`, com o nome novo nos pacotes, na Build e nos atalhos do Linux
 - [ ] Android: id e nome próprios, e uma chave fixa de assinatura, **os três na mesma versão**. Hoje cada Build usa uma chave descartável, e atualizar pede desinstalar, o que apaga os carts do celular. O id novo instala ao lado do antigo, então dá tempo de copiar os carts

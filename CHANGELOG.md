@@ -23,6 +23,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Os carts antigos não mudam de cor. No formato `.tic`, "a paleta padrão" ainda quer dizer SWEETIE 16, aqui e no TIC-80, e um teste cuida disso
 - As cores, de 0 a 15: `0b0709 5a0c1f d6141f f7961a efd48a bcbd4e 6f7d2e 15323c 8b3216 1f7480 ff6f4e 48b3c5 fdf9ef c9b8a3 8b7466 362528`
 
+### Abertura, mascote e nome (26/12)
+
+- **Abertura:** o tico-tico chega voando, pousa na última letra do nome grande e canta, sobre quatro listras, com a versão e `based on TIC-80`. Aparece e some aos poucos e dura 5,5 segundos; um clique, ENTER ou ESC pula, e `--skip` continua valendo. O console começa com as mesmas linhas
+- **Cart de início:** o tico-tico no lugar do mascote do TIC-80 nos 18 carts de `new` e nos 5 de `templates/`. O código dos carts é o mesmo. O desenho não usa a cor 14, que é a transparente deles
+- **Nome:** a janela, os menus, o `help` e o `--version` dizem Ticotico. A pasta dos carts ainda se chama `TIC-80` (`TIC_FOLDER`), até existir a cópia para uma nova
+- **Versão própria:** a data do commit, como nos lançamentos. A do TIC-80 de base aparece no `help version` e no `--version`
+
 ### Fork em dia (20/12)
 
 - Código antigo (Lua 5.4) guardado em `antigo/lua54`; `main` trazido para o commit atual do oficial (1.5-dev)
