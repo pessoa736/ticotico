@@ -16,6 +16,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Repositório público, então a Build é de graça
 - O download do firmware do Raspberry Pi é tentado de novo quando o servidor recusa um arquivo: uma recusa derrubava a Build e o pre-release
 
+### Paleta própria (26/12)
+
+- **TICOTICO**: 16 cores quentes puxadas pelo vermelho, com preto quase absoluto, branco e um amarelo desbotado. É a do estúdio, a dos carts de `new` em todas as linguagens e a dos modelos de `templates/`
+- No editor de sprites, é a primeira do menu PALETTE. A SWEETIE 16, a de sempre, continua lá, logo depois
+- Os carts antigos não mudam de cor. No formato `.tic`, "a paleta padrão" ainda quer dizer SWEETIE 16, aqui e no TIC-80, e um teste cuida disso
+- As cores, de 0 a 15: `0b0709 5a0c1f d6141f f7961a efd48a bcbd4e 6f7d2e 15323c 8b3216 1f7480 ff6f4e 48b3c5 fdf9ef c9b8a3 8b7466 362528`
+
 ### Fork em dia (20/12)
 
 - Código antigo (Lua 5.4) guardado em `antigo/lua54`; `main` trazido para o commit atual do oficial (1.5-dev)
