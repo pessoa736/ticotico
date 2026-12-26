@@ -51,6 +51,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Na web e no Android, que já têm um espaço só deles, nada mudou. O Android troca junto com o id do app
 - Um branch pode rodar os testes de Windows e macOS antes de ser juntado, pelo botão Run workflow da Build
 
+### Executável `ticotico` (26/12)
+
+- `ticotico.exe` no Windows e `ticotico` no Linux e no macOS; `ticotico.3dsx` e `ticotico.nro` nos consoles. Um atalho ou script que chama `tic80` precisa trocar
+- O pacote `.deb`, o menu do Linux e o `.app` do macOS têm nome, ícone e página próprios, e cabem no mesmo computador que um TIC-80 instalado. Um `.tico` abre no Ticotico, e um `.tic` pode abrir nos dois
+- Os arquivos da Build se chamam `ticotico-windows`, `ticotico-linux` e assim por diante, e os comandos dos modelos de `templates/` chamam `ticotico`
+- Continuam `tic80`: o player da web (`tic80.js` e `tic80.wasm`, que as páginas procuram por esse nome), o alvo do CMake e o Android, que muda junto com o id e a chave
+
 ### Fork em dia (20/12)
 
 - Código antigo (Lua 5.4) guardado em `antigo/lua54`; `main` trazido para o commit atual do oficial (1.5-dev)
