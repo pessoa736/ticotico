@@ -1,6 +1,6 @@
 # Plano do Ticotico
 
-Começou em 20 de dezembro de 2026, como o plano da patch do TIC-80, e foi revisado em 25 de dezembro · Davi
+Começou em 20 de dezembro de 2026, como o plano da patch do TIC-80, e foi revisado em 26 de dezembro · Davi
 
 O [ROADMAP.md](ROADMAP.md) tem o que falta fazer, em forma de lista de tarefas, e o [CHANGELOG.md](CHANGELOG.md) tem o que já está pronto. Aqui ficam as medidas e os motivos de cada escolha.
 
@@ -426,27 +426,76 @@ Medido em 21 de dezembro, neste PC, com os mesmos dois testes em cada linguagem 
 
 Na PicoC, passar uma vez por todos os pixels da tela leva 27 ms, mais que um quadro inteiro (16,7 ms). Ela também travou num `fib` escrito com `?:`. Foi escolhido o caminho compilado, e já está pronto (ver o [CHANGELOG](CHANGELOG.md)).
 
+## Identidade
+
+Planejada em 26 de dezembro, a partir do seu pedido: cart de início sem o mascote do TIC-80, "baseado no TIC-80" na abertura, o nome certo em todo lugar e uma cara própria.
+
+![Hoje, e os dois esboços: a abertura em cima e o cart novo embaixo](img/identidade.png)
+
+São telas do programa rodando, com a paleta TICOTICO e a letra dele. A coluna da esquerda é o que aparece hoje; as outras são carts de esboço.
+
+- **Mascote:** um tico-tico de 16x16, o tamanho do mascote atual, com a cabeça listrada e a nuca ferrugem do pássaro de verdade. O A fica de lado e pousa no nome. O B olha de frente e cabe melhor num ícone quadrado. Recomendo o A: a silhueta se reconhece até pequena.
+- **Marca:** o nome em vermelho, a cor principal da paleta, com as quatro listras (vermelho, coral, laranja e amarelo desbotado). As listras podem se repetir no ícone, no README e na wiki.
+- **Abertura:** a tela pisca como hoje, as listras entram, o pássaro pousa no fim do nome e aparece `based on TIC-80`. Cabe nos dois segundos que a abertura já dura.
+- **Som:** o toque de hoje vem do TIC-80. Um próprio, curto, imitando o canto do tico-tico, troca só um efeito do `config.js`.
+
+### O que muda de nome e o que fica
+
+| Parte | Vira Ticotico | Motivo |
+| --- | --- | --- |
+| Janela, menus, console, `help`, executável, ícones, app do Android | Sim | É o que você vê |
+| Pasta dos carts e da configuração | Sim, copiando a antiga | Hoje é a mesma do TIC-80, e um mexe na configuração do outro |
+| Aviso de versão nova | Sim | Hoje anuncia a versão do TIC-80 |
+| Formato `.tic`, `TIC()`, `tic80.h`, `tic80.d.ts`, `tic80.rs`, `TIC80_*` | Não | Trocar quebraria carts e projetos que já existem |
+| SURF e login do site | Não | São do tic80.com de verdade |
+| `LICENSE`, avisos de copyright nos arquivos, lista de créditos | Não | A licença MIT exige; o seu nome entra ao lado |
+
+Duas trocas podem fazer alguém achar que perdeu carts, e por isso vão com cuidado: a pasta (copiar, nunca mover) e o id do Android (o app novo instala ao lado do antigo).
+
+## README e wiki
+
+O README do `master` ainda é o do TIC-80: manda baixar o TIC-80, comprar a versão PRO dele e entrar na comunidade dele. A wiki do Ticotico está ligada, mas sem nenhuma página.
+
+**README**, em inglês e curto: a imagem da abertura; uma frase do que é e de onde vem; o que muda do TIC-80, numa tabela; downloads; os primeiros passos; como compilar; compatibilidade; créditos e licença. As instruções longas de compilação vão para a wiki.
+
+**Wiki:** Home · Install · Files in a cart · TypeScript · C · Lua 5.5 · vVPU · Clock · Git · Editor checks · Palette · MCP · Compatibility with TIC-80 · Reference. A última sai do próprio programa, com `export help`. O texto da wiki do TIC-80 não é copiado, porque ela não diz sob qual licença está; o que é igual ganha um link.
+
+## Servidor MCP
+
+[MCP](https://modelcontextprotocol.io) é o protocolo que o Claude e outros assistentes usam para chamar ferramentas de fora. Com ele, você pede "faz o inimigo pular" e o assistente edita o cart, roda e olha a tela antes de responder. Já existe um para o PICO-8, mas [ele só lê e analisa os arquivos](https://glama.ai/mcp/servers/@EBonura/pico8-mcp-server): a página dele não fala em rodar o jogo nem em ver a tela.
+
+**Dentro do programa.** `ticotico --mcp` conversa pela entrada e pela saída padrão, sem janela, sem porta de rede e sem Python ou Node. A parte arriscada já funciona: os esboços acima saíram do estúdio inteiro rodando sem janela, com teclas de mentira e a tela gravada.
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `cart_new`, `cart_open`, `cart_save` | Criar, abrir e salvar um `.tic` da pasta |
+| `file_list`, `file_read`, `file_write` | Os arquivos de código e de dados do cart |
+| `run` | Roda N quadros com botões, teclas ou mouse, e devolve a tela, o `trace`, o erro com a linha e o gasto do clock |
+| `asset_read`, `asset_write` | Tiles, mapa, paleta e sons, no mesmo texto que o git usa; tiles também como imagem |
+| `check` | Os problemas que o editor mostraria |
+| `help` | A API e as teclas, direto do `help` |
+
+**Cuidados**
+
+- Só abre e salva dentro da pasta passada ao ligar. O cart continua sem acesso à máquina.
+- Não faz `push` nem usa o seu login. Mandar para o GitHub continua sendo você, na tela de git.
+- Guarda uma cópia antes de cada save.
+- O protocolo mudou em 28 de julho: a [versão nova](https://modelcontextprotocol.io/specification/2026-07-28/changelog) tirou a apresentação inicial entre os dois lados. O servidor atende essa e a anterior, porque nem todo assistente troca ao mesmo tempo.
+- A saída padrão só pode ter mensagens do protocolo, e o modo `--cli` escreve o console ali. No `--mcp`, o texto do console vai dentro das respostas.
+
+Fica no PC. No Android e na web não há como um assistente abrir o programa assim.
+
 ## Ordem de trabalho
 
-A ordem começa pelo que é pequeno e já está provado, e deixa o Rhai por último porque nada depende dele.
+A ordem do que falta, com as tarefas, está no [ROADMAP.md](ROADMAP.md#ordem); o que já foi feito, no [CHANGELOG.md](CHANGELOG.md). Esta é de 26 de dezembro:
 
-1. **Arrumar o fork.** Feito em 20 de dezembro: um clone limpo compila e passa nos 48 testes do oficial, e o repositório foi renomeado para `TIC-80`.
-2. **`fix/lang-chunk`.** O branch já está no pessoa736/TIC-80 e passou nos testes. Falta abrir o PR, que serve para conhecer o processo com uma mudança de uma linha.
-3. **Lua 5.5.** Pronto quando um cart com `-- lua: 5.5` roda no 5.5 e um sem a linha continua no 5.3.
-4. **TypeScript.** Pronto quando o cart roda e o VS Code completa a API com o `tic80.d.ts`.
-5. **Vários scripts, só o motor.** `require` funcionando, sem abas. O código inteiro continua numa tela só, navegando por bookmark.
-6. **Git.** Primeiro a libgit2, depois a tela, o login com código e, por último, a pasta. A tela e o login estão prontos. Pronto de vez quando um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
-7. **Rust.** Compilar e rodar já está provado; falta ligar o Ctrl+R. Pronto quando o erro do `rustc` aparece no console.
-8. **vVPU.** Primeiro o núcleo em C com a RAM própria, depois Lua, JS, TypeScript e Rust.
-9. **Clock.** O contador do Lua e a lentidão. Os contadores das outras linguagens entram quando elas chegarem. Pronto quando um cart com `-- clock: 3.58` fica lento no mesmo ponto em Lua e em TypeScript.
-10. **Vários scripts, a interface.** O cart como cartão de memória: uma tela própria com blocos de 1 KB (64, ou 512 no PRO) para criar, renomear, copiar, apagar e abrir arquivos, de código ou de dados (`.txt`, `.json`, `.csv`). O editor de código mostra um arquivo por vez, e a opção ALL FILES volta ao código inteiro.
-11. **`io` e `os` só do fantasy computer.** Ler os arquivos do próprio cart e o relógio, nada da máquina. Pronto para Lua 5.3 e 5.5.
-12. **Rhai.** Com o contador do clock.
-13. **Help.** Cada feature já atualiza o `help` da sua parte: `spec`, `ram`, `api`, `commands`, `keys` e `license`. No fim, uma revisão confere o `help` inteiro com tudo junto.
-14. **C.** Compilado pelo `clang` do PC. Pronto.
-15. **Nome e identidade.** Ícone, tela de abertura, README e nome dentro do programa, como Ticotico.
-
-A mesma ordem, só com as tarefas que faltam, está no [ROADMAP.md](ROADMAP.md); o que já foi feito está no [CHANGELOG.md](CHANGELOG.md).
+1. **Nome e identidade primeiro.** O README, a wiki e as imagens mostram o programa, então fazer antes evita refazer. E quanto mais cedo a pasta e a assinatura do Android mudarem, menos carts precisam ser levados de um lugar para o outro.
+2. **As pequenas melhorias**, porque custam pouco e você usa todo dia.
+3. **README e wiki.**
+4. **Servidor MCP.** Antes do Rust, porque ajuda a fazer e a testar o resto.
+5. **O resto da qualidade de vida**, com a exportação usando o jogador próprio.
+6. **Rust**, com a vVPU e o contador de ciclos dele e do C.
+7. **Editor, pasta do git, Rhai e a revisão do `help`.** O Rhai fica por último entre as linguagens porque nada depende dele, e o `help` fecha tudo.
 
 ## Contribuir com o oficial
 
