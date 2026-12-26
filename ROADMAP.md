@@ -9,7 +9,7 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`b884cea`
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
-| 2 | [18. Servidor MCP](#18-servidor-mcp) | Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), já testado no Linux | Os testes no Windows e no Mac |
+| 2 | [18. Servidor MCP](#18-servidor-mcp) | Juntar o [PR 11](https://github.com/pessoa736/ticotico/pull/11), já testado no Linux, no Windows e no Mac | Você juntar |
 | 3 | [17. Qualidade de vida](#17-qualidade-de-vida) | Cópia de segurança, prévia de animação, exportar com o jogador próprio | Nada |
 | 4 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
 | 5 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
