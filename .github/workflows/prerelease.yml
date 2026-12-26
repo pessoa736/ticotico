@@ -1,13 +1,13 @@
-name: Pre-release
+name: Release
 
-# Publishes the players as a pre-release each time a Build of master passes
+# Publishes the players as a release each time a Build of master passes
 # with a new feature in it: a commit since the last ticotico-* tag whose
 # subject starts with "feat" (feat: ..., feat(...): ...) or merges a feat/
 # branch. build.yml calls it as its last job, on a push to master, once every
 # platform has built. The players are the free ones, without PRO: the PRO
 # builds go to a private Drive, by hand.
 #
-# It can also run from the Actions tab (Pre-release, Run workflow), which
+# It can also run from the Actions tab (Release, Run workflow), which
 # publishes the last Build of master that passed whatever its commits are.
 
 on:
@@ -132,4 +132,4 @@ jobs:
           NOTES
           } > notes.md
           gh release create "$tag" players/* -R "$GITHUB_REPOSITORY" --target "$sha" \
-            --prerelease --title "Ticotico ${tag#ticotico-}" --notes-file notes.md
+            --latest --title "Ticotico ${tag#ticotico-}" --notes-file notes.md
