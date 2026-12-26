@@ -8,7 +8,7 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`8072886`
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Pasta própria, executável, Android, aviso de versão nova e SURF | Nada |
+| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Executável, Android, aviso de versão nova e SURF | Nada |
 | 2 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
 | 3 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
 | 4 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
@@ -32,13 +32,12 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 15. Nome e identidade
 
-Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura, os ícones e o nome nas telas já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
+Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura, os ícones, o nome nas telas e a pasta própria já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
 
 O que não muda, para os carts abrirem igual nos dois: o formato `.tic`, a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
 
 **Nome**
 
-- [ ] Pasta própria. Hoje o Ticotico usa a mesma do TIC-80 (`com.nesbox.tic/TIC-80`), então os dois no mesmo PC dividem carts e configuração. Na primeira abertura, ele copia a pasta antiga e não apaga nada
 - [ ] Executável `ticotico`, com o nome novo nos pacotes, na Build e nos atalhos do Linux
 - [ ] Android: id e nome próprios, e uma chave fixa de assinatura, **os três na mesma versão**. Hoje cada Build usa uma chave descartável, e atualizar pede desinstalar, o que apaga os carts do celular. O id novo instala ao lado do antigo, então dá tempo de copiar os carts
 

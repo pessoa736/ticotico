@@ -444,7 +444,7 @@ São telas do programa rodando, com a paleta TICOTICO e a letra dele. A coluna d
 | Parte | Vira Ticotico | Motivo |
 | --- | --- | --- |
 | Janela, menus, console, `help`, executável, ícones, app do Android | Sim | É o que você vê |
-| Pasta dos carts e da configuração | Sim, copiando a antiga | Hoje é a mesma do TIC-80, e um mexe na configuração do outro |
+| Pasta dos carts e da configuração | Sim, copiando a antiga | Era a mesma do TIC-80, e um mexia na configuração do outro |
 | Aviso de versão nova | Sim | Hoje anuncia a versão do TIC-80 |
 | Formato `.tic`, `TIC()`, `tic80.h`, `tic80.d.ts`, `tic80.rs`, `TIC80_*` | Não | Trocar quebraria carts e projetos que já existem |
 | SURF e login do site | Não | São do tic80.com de verdade |

@@ -27,7 +27,7 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 
 - **Abertura:** o tico-tico chega voando, pousa na última letra do nome grande e canta, sobre quatro listras, com a versão e `based on TIC-80`. Aparece e some aos poucos e dura 5,5 segundos; um clique, ENTER ou ESC pula, e `--skip` continua valendo. O console começa com as mesmas linhas
 - **Cart de início:** o tico-tico no lugar do mascote do TIC-80 nos 18 carts de `new` e nos 5 de `templates/`. O código dos carts é o mesmo. O desenho não usa a cor 14, que é a transparente deles
-- **Nome:** a janela, os menus, o `help` e o `--version` dizem Ticotico. A pasta dos carts ainda se chama `TIC-80` (`TIC_FOLDER`), até existir a cópia para uma nova
+- **Nome:** a janela, os menus, o `help` e o `--version` dizem Ticotico.
 - **Versão própria:** a data do commit, como nos lançamentos. A do TIC-80 de base aparece no `help version` e no `--version`
 
 ### Ícones (26/12)
@@ -36,6 +36,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - `tools/icons.py` desenha todos a partir dos pixels do pássaro. O ícone da janela e a marca do menu saem dos tiles do `config.js`
 - A moldura dos carts `.png` tem as cores da paleta, o pássaro e `based on TIC-80`
 - Na web, o fundo em volta do jogo é o preto da paleta, e a página e o app instalado se chamam Ticotico
+
+### Pasta própria (26/12)
+
+- No computador, os carts, a configuração e os logins do git ficam na pasta `Ticotico`, separada da do TIC-80: `%APPDATA%\Ticotico` no Windows, `~/Library/Application Support/Ticotico` no macOS e `~/.local/share/Ticotico` no Linux
+- Na primeira abertura, a pasta do TIC-80 é copiada inteira, uma vez só, e nada nela muda. Depois disso, o que você salva num programa não aparece no outro. Se a cópia falhar, o Ticotico segue com a pasta antiga e tenta de novo na próxima abertura
+- Na web e no Android, que já têm um espaço só deles, nada mudou. O Android troca junto com o id do app
+- Um branch pode rodar os testes de Windows e macOS antes de ser juntado, pelo botão Run workflow da Build
 
 ### Fork em dia (20/12)
 
