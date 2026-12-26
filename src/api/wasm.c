@@ -166,6 +166,27 @@ static tic_core* getWasmCore(IM3Runtime ctx)
     return (tic_core*)ctx->userdata;
 }
 
+// A host that wants the cart to end (core.h) is heard at every call of the API:
+// a loop that calls none of it, in a module, has nothing that asks.
+static M3Result stopAsked(IM3Runtime runtime)
+{
+    const tic_core* core = getWasmCore(runtime);
+
+    return core->stop && *core->stop ? "stopped, it did not end in time" : m3Err_none;
+}
+
+#undef m3ApiReturn
+#undef m3ApiSuccess
+#define m3ApiReturn(VALUE)         \
+    {                              \
+        *raw_return = (VALUE);     \
+        return stopAsked(runtime); \
+    }
+#define m3ApiSuccess()             \
+    {                              \
+        return stopAsked(runtime); \
+    }
+
 m3ApiRawFunction(wasmtic_line)
 {
     (void)_ctx;

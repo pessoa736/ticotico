@@ -34,6 +34,7 @@
 #include <process.h>
 #else
 #include <pthread.h>
+#include <time.h>
 #endif
 
 // A lock with its signal, and a thread with a deep stack: the little the
@@ -68,6 +69,10 @@ static inline void lockGive(Lock* l)
 static inline void signalWait(Signal* s, Lock* l)
 {
     SleepConditionVariableCS(s, l, INFINITE);
+}
+static inline void signalWaitFor(Signal* s, Lock* l, s32 ms)
+{
+    SleepConditionVariableCS(s, l, (DWORD)ms);
 }
 static inline void signalSend(Signal* s)
 {
@@ -119,6 +124,21 @@ static inline void lockGive(Lock* l)
 static inline void signalWait(Signal* s, Lock* l)
 {
     pthread_cond_wait(s, l);
+}
+static inline void signalWaitFor(Signal* s, Lock* l, s32 ms)
+{
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += ms / 1000;
+    until.tv_nsec += (long)(ms % 1000) * 1000000;
+
+    if(until.tv_nsec >= 1000000000)
+    {
+        until.tv_sec++;
+        until.tv_nsec -= 1000000000;
+    }
+
+    pthread_cond_timedwait(s, l, &until);
 }
 static inline void signalSend(Signal* s)
 {

@@ -86,6 +86,17 @@
 #define SOFT_CMD_PARAM(macro)
 #endif
 
+// The server for an assistant answers it before there is a studio (mcp/mcp.h);
+// here it is one more line of the help.
+#if defined(TIC_MCP)
+// clang-format off
+#   define MCP_CMD_PARAM(macro)                                 \
+    macro(mcp, int, BOOLEAN, "", "serve the carts to an AI assistant (MCP), with no window")
+// clang-format on
+#else
+#define MCP_CMD_PARAM(macro)
+#endif
+
 // A layer that fixes the swap interval with the window has nothing to switch.
 #if !defined(VSYNC_ALWAYS_ON)
 // clang-format off
@@ -109,6 +120,7 @@
     macro(cmd,          char*,  STRING,     "=<str>",   "run commands in the console")      \
     macro(keepcmd,      int,    BOOLEAN,    "",         "re-execute commands on every run") \
     macro(version,      int,    BOOLEAN,    "",         "print program version")            \
+    MCP_CMD_PARAM(macro)                                                                    \
     CRT_CMD_PARAM(macro)
 // clang-format on
 
