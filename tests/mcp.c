@@ -12,6 +12,8 @@
 #include "studio/backup.h"
 #include "studio/fs.h"
 #include "studio/jdoc.h"
+#include "studio/net.h"
+#include "studio/system.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -21,6 +23,45 @@
 #define FOLDER "mcp-test-files/"
 
 static Mcp* Server;
+
+// --- What the server never calls ----------------------------------------------
+
+// The files of fs.c ask for the network and the file manager, and a linker
+// that keeps every function wants the three of them.
+
+void tic_net_get(tic_net* net, const char* url, net_get_callback callback, void* calldata)
+{
+    (void)net;
+    (void)url;
+    (void)callback;
+    (void)calldata;
+
+    assert(!"the server went to the network");
+}
+
+void tic_net_request(tic_net* net, net_method method, const char* url, const net_header* headers, s32 headersCount, const void* body, s32 bodySize, net_request_callback callback, void* calldata)
+{
+    (void)net;
+    (void)method;
+    (void)url;
+    (void)headers;
+    (void)headersCount;
+    (void)body;
+    (void)bodySize;
+    (void)callback;
+    (void)calldata;
+
+    assert(!"the server went to the network");
+}
+
+void tic_sys_open_path(const char* path)
+{
+    (void)path;
+
+    assert(!"the server opened a folder");
+}
+
+// --- The folder ---------------------------------------------------------------
 
 // The files an earlier run left.
 static bool wipeFile(const char* name, const char* title, const char* hash, s32 id, void* data, bool dir)
