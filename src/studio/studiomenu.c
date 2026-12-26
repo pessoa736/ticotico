@@ -1138,7 +1138,7 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     // file to write.
     menubarEnable(MenubarTic, COUNT_OF(MenubarTic), MenuActionSave, studioCart(studio)->name[0] != '\0');
 
-    // The home stop carries the TIC-80 mark in both layouts; compact draws the
+    // The home stop carries the tico-tico in both layouts; compact draws the
     // icon alone, full keeps the title beside it.
     for(s32 i = 0; i < COUNT_OF(MenubarCategories); i++)
         if(MenubarCategories[i].items == MenubarTic)

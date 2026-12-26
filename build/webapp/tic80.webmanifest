@@ -1,7 +1,7 @@
 {
-  "background_color": "#1a1c2c",
-  "theme_color": "#f4f4f4",
-  "description": "TIC-80 is a fantasy computer for making, playing and sharing tiny games.",
+  "background_color": "#0b0709",
+  "theme_color": "#efd48a",
+  "description": "Ticotico is a fantasy computer for making, playing and sharing tiny games, based on TIC-80.",
   "display": "fullscreen",
   "icons": [
     {
@@ -23,7 +23,7 @@
       "purpose": "any maskable"
     }
   ],
-  "name": "TIC-80 Tiny Computer",
-  "short_name": "TIC-80",
+  "name": "Ticotico tiny computer",
+  "short_name": "Ticotico",
   "start_url": "index.html"
 }
