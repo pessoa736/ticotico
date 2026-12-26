@@ -466,10 +466,10 @@ static void testLoadBareName(void)
         Host* host = hostNew("load bare");
         putCart(host, Files[i]);
 
-        ConsoleAsk ask = hostTick(host);
+        hostTick(host);
         hostAnswer(host, (ConsoleAnswer){.name = ""});
 
-        ask = hostTick(host);
+        ConsoleAsk ask = hostTick(host);
         assert(ask.kind == CONSOLE_ASK_CART_LOADED);
         assert(strcmp(ask.name, Files[i]) == 0);
         hostAnswer(host, (ConsoleAnswer){.name = Files[i]});
