@@ -36,7 +36,7 @@
 // the studio, so it links and is tested alone.
 //
 // The compiler itself, typescript.js and the lib.*.d.ts beside it, is not
-// part of the program: it is the file the person puts in the TIC-80 folder
+// part of the program: it is the file the person puts in the Ticotico folder
 // (or points TIC80_TYPESCRIPT at). Where that file comes from is
 // typeckLoadCompiler in typecheck.c, and nothing else knows.
 
@@ -108,7 +108,7 @@ typedef struct Typeck Typeck;
 // Whether this build can check at all: it has QuickJS and threads.
 bool typeck_supported(void);
 
-// Where the compiler is, for a TIC-80 folder: the TIC80_TYPESCRIPT variable
+// Where the compiler is, for a Ticotico folder: the TIC80_TYPESCRIPT variable
 // if it names a file, else `<folder>/typescript/typescript.js`. Fills `out`
 // and tells whether the file is there.
 bool typeck_find(const char* folder, char* out, s32 size);

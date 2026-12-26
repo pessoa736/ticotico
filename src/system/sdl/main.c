@@ -24,6 +24,7 @@
 #include "tools.h"
 #include "tilesheet.h"
 #include "tic_assert.h"
+#include "../folder.h"
 
 #include "ext/fft.h"
 #include <stdlib.h>
@@ -1577,9 +1578,7 @@ static const char* getAppFolder()
 
 #else
 
-    char* path = SDL_GetPrefPath(TIC_PACKAGE, TIC_FOLDER);
-    strcpy(appFolder, path);
-    SDL_free(path);
+    strcpy(appFolder, folder_desktop());
 
 #endif
 

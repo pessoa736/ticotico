@@ -36,7 +36,7 @@
 // Whether this build can start a server.
 bool lsp_supported(void);
 
-// Where the server is, for a TIC-80 folder: the TIC80_LUALS variable if it
+// Where the server is, for a Ticotico folder: the TIC80_LUALS variable if it
 // names a file, else `<folder>/luals/bin/lua-language-server`, else the
 // program of that name on the PATH. Fills `out` and tells whether it was found.
 bool lsp_find(const char* folder, char* out, s32 size);

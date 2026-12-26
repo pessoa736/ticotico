@@ -220,6 +220,10 @@ if(BUILD_SDL)
 
     set(TIC80_SRC src/system/sdl/main.c)
 
+    if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT NINTENDO_SWITCH)
+        set(TIC80_SRC ${TIC80_SRC} src/system/folder.c)
+    endif()
+
     if(WIN32)
 
         configure_file("${PROJECT_SOURCE_DIR}/build/windows/tic80.rc.in" "${PROJECT_SOURCE_DIR}/build/windows/tic80.rc")
