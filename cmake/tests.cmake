@@ -368,6 +368,7 @@ if(BUILD_TESTS)
     add_executable(console-test
         ${CMAKE_SOURCE_DIR}/tests/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/screens/console.c
+        ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c
         ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c
         ${CMAKE_SOURCE_DIR}/src/studio/account.c
@@ -393,6 +394,8 @@ if(BUILD_TESTS)
     add_executable(studio-services-test
         ${CMAKE_SOURCE_DIR}/tests/studio_services.c
         ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+        ${CMAKE_SOURCE_DIR}/src/studio/lines.c
+        ${CMAKE_SOURCE_DIR}/src/studio/recent.c
         ${CMAKE_SOURCE_DIR}/src/studio/config.c
         ${CMAKE_SOURCE_DIR}/src/studio/rom.c
         ${CMAKE_SOURCE_DIR}/src/ext/json.c

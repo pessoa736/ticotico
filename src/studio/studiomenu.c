@@ -23,6 +23,7 @@
 #include "studiomenu.h"
 #include "config.h"
 #include "export.h"
+#include "recent.h"
 #include "rom.h"
 #include "editors/code/code.h"
 #include "editors/sprite/sprite.h"
@@ -508,6 +509,7 @@ enum
     OptionIntegerScale,
     OptionAutohide,
     OptionCompact,
+    OptionOpenLast,
 #if defined(BUILD_SURF)
     OptionAutosave,
 #endif
@@ -544,6 +546,10 @@ static void menubarOption(void* data, s32 id)
         case OptionCompact:
             bar->compact = !bar->compact;
             config->data.options.compactBar = bar->compact;
+            break;
+
+        case OptionOpenLast:
+            config->data.options.openLast = !config->data.options.openLast;
             break;
 
 #if defined(BUILD_SURF)
@@ -731,8 +737,9 @@ static MenuBarItem MenubarOptions[] =
         MENU_TOGGLE("INTEGER SCALE", NULL, menubarOption, OptionIntegerScale),
         MENU_TOGGLE("AUTOHIDE MENU", NULL, menubarOption, OptionAutohide),
         MENU_TOGGLE("COMPACT BAR", NULL, menubarOption, OptionCompact),
-#if defined(BUILD_SURF)
         MENU_SEPARATOR,
+        MENU_TOGGLE("OPEN LAST CART", NULL, menubarOption, OptionOpenLast),
+#if defined(BUILD_SURF)
         MENU_TOGGLE("SAVE SURF CARTS", NULL, menubarOption, OptionAutosave),
 #endif
 };
@@ -938,9 +945,22 @@ static const MenuBarItem MenubarEdit[] =
         MENU_ITEM_COLOR("PASTE", "CTRL+V", menubarAction, MenuActionPaste, tic_icon_paste, tic_color_yellow),
 };
 
+// The carts opened last, the newest first; filled by studiomenu_sync.
+static MenuBarItem MenubarRecentItems[RECENT_MAX];
+static char MenubarRecentLabels[RECENT_MAX][24];
+static MenuBarCategory MenubarRecentMenu = {"RECENT", MenubarRecentItems, 0, false, 0, -1, 0, false};
+
+static void menubarRecent(void* data, s32 id)
+{
+    StudioMenuContext* ctx = data;
+
+    studiomenu_recent_open(ctx->studio, id);
+}
+
 static MenuBarItem MenubarTic[] =
     {
         MENU_ITEM("NEW", NULL, NULL, 0),
+        MENU_SUBMENU("RECENT", &MenubarRecentMenu),
         MENU_ITEM("RUN", "CTRL+R", menubarAction, MenuActionRun),
         MENU_ITEM("RESUME", NULL, menubarAction, MenuActionResume),
         MENU_ITEM("SAVE", "CTRL+S", menubarAction, MenuActionSave),
@@ -1002,7 +1022,8 @@ static const MenuBarItem* const MenubarSfxPins[] =
 enum
 {
     MenubarNewMax = MAX_SUPPORTED_LANGS,
-    MenubarNewIndex = 0, // NEW, RUN, RESUME, SAVE, EXPORT
+    MenubarNewIndex = 0,
+    MenubarRecentIndex = 1,
 };
 
 static MenuBarItem MenubarNewItems[MenubarNewMax];
@@ -1086,6 +1107,26 @@ MenuBarCategory* studiomenu_more(void)
 #endif
 }
 
+static void syncMenubarRecent(Studio* studio)
+{
+    s32 count = 0;
+
+    for(; count < RECENT_MAX; count++)
+    {
+        char* label = MenubarRecentLabels[count];
+
+        studiomenu_recent_label(studio, count, label, sizeof MenubarRecentLabels[count]);
+
+        if(!*label)
+            break;
+
+        MenubarRecentItems[count] = (MenuBarItem)MENU_ITEM(label, NULL, menubarRecent, count);
+    }
+
+    MenubarRecentMenu.count = count;
+    MenubarTic[MenubarRecentIndex].enabled = count > 0;
+}
+
 static void menubarCheck(MenuBarItem* items, s32 count, s32 id, bool on)
 {
     for(s32 i = 0; i < count; i++)
@@ -1147,6 +1188,8 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     // RESUME only means something while a paused run is still in the core.
     menubarEnable(MenubarTic, COUNT_OF(MenubarTic), MenuActionResume, studio_run_paused(studio));
 
+    syncMenubarRecent(studio);
+
     // SAVE writes the cart under the name it holds; without one there is no
     // file to write.
     menubarEnable(MenubarTic, COUNT_OF(MenubarTic), MenuActionSave, studioCart(studio)->name[0] != '\0');
@@ -1172,6 +1215,7 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionIntegerScale, config->data.options.integerScale);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutohide, bar->autohide);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionCompact, bar->compact);
+    menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionOpenLast, config->data.options.openLast);
 #if defined(BUILD_SURF)
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutosave, config->data.options.autosave);
 #endif

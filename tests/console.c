@@ -8,6 +8,7 @@
 #include "studio/account.h"
 #include "studio/fs.h"
 #include "studio/fsmount.h"
+#include "studio/paths.h"
 #include "core/core.h"
 #include "fontmap.h"
 #include "tools.h"
@@ -1660,6 +1661,105 @@ static void testWrapAtBufferEnd(void)
 
     hostFree(host);
     puts("wrap at buffer end ok");
+}
+
+// Types a command, and presses ENTER.
+static void enterCommand(Host* host, const char* command)
+{
+    tic_sys_clipboard_set(command);
+    pressKey(host, tic_key_v, tic_key_ctrl);
+    hostTick(host);
+    pressKey(host, tic_key_return, 0);
+    hostTick(host);
+    pressKey(host, 0, 0);
+    hostTick(host);
+}
+
+static const char* recall(Host* host, tic_key key)
+{
+    pressKey(host, key, 0);
+    hostTick(host);
+    pressKey(host, 0, 0);
+    hostTick(host);
+
+    return host->console->input.text;
+}
+
+// The commands typed are there in the next run, all but one with a password.
+static void testHistoryKept(void)
+{
+    char root[] = "/tmp/tic80-history-XXXXXX";
+    assert(mkdtemp(root));
+
+    Host* host = hostNewAt(root, NULL);
+    tic_fs_makedir(host->fs, TIC_LOCAL);
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+    enterCommand(host, "nothing one");
+    enterCommand(host, "nothing https://name:secret@site/cart");
+    enterCommand(host, "nothing https://site/@two");
+    enterCommand(host, "nothing https://site/@two");
+
+    // In the same run, the one with the password is there too.
+    assert(strcmp(recall(host, tic_key_up), "nothing https://site/@two") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing https://name:secret@site/cart") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing one") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing one") == 0);
+    assert(strcmp(recall(host, tic_key_down), "nothing https://name:secret@site/cart") == 0);
+    assert(strcmp(recall(host, tic_key_down), "nothing https://site/@two") == 0);
+    assert(strcmp(recall(host, tic_key_down), "") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing https://site/@two") == 0);
+
+    hostFree(host);
+
+    host = hostNewAt(root, NULL);
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+    assert(strcmp(recall(host, tic_key_up), "nothing https://site/@two") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing one") == 0);
+    assert(strcmp(recall(host, tic_key_up), "nothing one") == 0);
+
+    // The oldest go when there are too many.
+    for(s32 i = 0; i < 120; i++)
+    {
+        char command[32];
+        snprintf(command, sizeof command, "nothing %i", i);
+        enterCommand(host, command);
+    }
+
+    assert(host->console->history.lines.count == 100);
+    assert(strcmp(host->console->history.lines.items[0], "nothing 20") == 0);
+
+    remove(tic_fs_pathroot(host->fs, TIC_LOCAL "history.txt"));
+    tic_fs_deldir(host->fs, TIC_LOCAL);
+    tic_fs_deldir(host->fs, "");
+
+    free(Clipboard);
+    Clipboard = NULL;
+    hostFree(host);
+
+    puts("history kept ok");
+}
+
+// A cart the host opened for this start stays, and the console says its name.
+static void testOpened(void)
+{
+    Host* host = hostNew(NULL);
+
+    snprintf(host->console->opened, sizeof host->console->opened, "%s", "last.tico");
+    strcpy(host->tic->cart.code.data, "-- mine");
+
+    ConsoleAsk ask = hostTick(host);
+
+    assert(ask.kind == CONSOLE_ASK_NONE);
+    assert(strcmp(host->tic->cart.code.data, "-- mine") == 0);
+    assert(said(host, "cart last.tico loaded"));
+
+    hostFree(host);
+
+    puts("opened cart ok");
 }
 
 // On the buffer's last row the prompt has room for one line: a recalled
@@ -3341,6 +3441,8 @@ int main(void)
     testMiddlePaste();
     testWrapAtBufferEnd();
     testHistoryAtBufferEnd();
+    testHistoryKept();
+    testOpened();
     testPasteAtBufferEnd();
     testExportHelp();
     testErrorLink();
