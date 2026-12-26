@@ -2647,10 +2647,11 @@ enum
 static int jsClockInterrupt(JSRuntime* rt, void* opaque)
 {
     (void)rt;
-    ((tic_core*)opaque)->clock.used += JS_CLOCK_STEP;
+    tic_core* core = opaque;
+    core->clock.used += JS_CLOCK_STEP;
 
-    // a clock slows the cart down, it never stops it
-    return 0;
+    // a clock slows the cart down, it never stops it: only its host does
+    return core->stop && *core->stop;
 }
 
 static bool initJavascript(tic_mem* tic, const char* code)
@@ -2665,7 +2666,7 @@ static bool initJavascript(tic_mem* tic, const char* code)
 
     tic_core* core = (tic_core*)tic;
 
-    if(core->clock.budget)
+    if(core->clock.budget || core->stop)
         JS_SetInterruptHandler(rt, jsClockInterrupt, core);
     core->currentVM = ctx;
     JS_SetContextOpaque(ctx, core);

@@ -377,6 +377,7 @@ if(BUILD_TESTS)
     add_executable(console-test
         ${CMAKE_SOURCE_DIR}/tests/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/screens/console.c
+        ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
         ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c
         ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c
@@ -541,12 +542,38 @@ if(BUILD_TESTS)
         add_executable(lsp-test
             ${CMAKE_SOURCE_DIR}/tests/lsp.c
             ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
+            ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
         )
         add_dependencies(lsp-test lsp-fake-server)
         target_compile_definitions(lsp-test PRIVATE TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
         target_include_directories(lsp-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include ${THIRDPARTY_DIR}/jsmn)
         target_link_libraries(lsp-test PRIVATE Threads::Threads)
         tic80_add_test(lsp-test)
+    endif()
+
+    # The server an assistant talks to, asked by lines of JSON over a folder of
+    # carts, with no studio.
+    if(BUILD_WITH_LUA AND BUILD_WITH_LUA55 AND BUILD_WITH_JS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI AND NOT ANDROID)
+        add_executable(mcp-test
+            ${CMAKE_SOURCE_DIR}/tests/mcp.c
+            ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcp.c
+            ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcptools.c
+            ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcpplay.c
+            ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcptext.c
+            ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+            ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
+            ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
+            ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c
+            ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c
+            ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
+            ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
+            ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+            ${CMAKE_SOURCE_DIR}/src/ext/json.c
+        )
+        target_include_directories(mcp-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+        target_compile_definitions(mcp-test PRIVATE BUILD_EDITORS)
+        target_link_libraries(mcp-test PRIVATE lua lua55 js tic80core zip Threads::Threads)
+        tic80_add_test(mcp-test)
     endif()
 
     # The type checker alone: the TypeScript compiler on its thread. It needs
@@ -591,6 +618,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggest.c
         ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
         ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
+        ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/text.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/find.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/vi.c
@@ -601,7 +629,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/ext/history.c
     )
 
-    target_include_directories(code-editor-test PRIVATE ${CMAKE_BINARY_DIR})
+    target_include_directories(code-editor-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
     target_link_libraries(code-editor-test PRIVATE tic80core)
 
     # the language server client behind the editor, against the test's server
@@ -609,7 +637,6 @@ if(BUILD_TESTS)
         find_package(Threads REQUIRED)
         add_dependencies(code-editor-test lsp-fake-server)
         target_compile_definitions(code-editor-test PRIVATE TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
-        target_include_directories(code-editor-test PRIVATE ${THIRDPARTY_DIR}/jsmn)
         target_link_libraries(code-editor-test PRIVATE Threads::Threads)
     endif()
 

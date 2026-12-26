@@ -16,6 +16,7 @@ The name comes from the *tico-tico*, the rufous-collared sparrow, a small bird f
 | **Languages** | TypeScript, Lua 5.5 and C, next to the ones TIC-80 has |
 | **git** | A git screen (ALT+7) with commit, history, branches, pull and push, on the computer and on Android. Tiles and maps show as pictures, and conflicts are solved piece by piece |
 | **Code editor** | Suggestions as you type, types and errors checked with TypeScript or LuaLS, when you add them, find and replace, go to definition |
+| **AI assistants** | `ticotico --mcp` is a server for Claude and other assistants: they make a cart, draw, run it and see the screen, while you have it open in the editor |
 | **Clock** | A 3.58 MHz clock, as in the consoles of the time, for the carts that ask for it. F10 shows how much of it the game spends |
 | **vVPU** | Thousands of vectors moved and drawn in one call, in 64 KB of their own |
 | **Look** | Its own bird, opening and TICOTICO palette. The other palettes are in the sprite editor's menu |

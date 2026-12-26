@@ -25,6 +25,9 @@
 #include "tilesheet.h"
 #include "tic_assert.h"
 #include "../folder.h"
+#if defined(TIC_MCP)
+#include "studio/mcp/mcp.h"
+#endif
 
 #include "ext/fft.h"
 #include <stdlib.h>
@@ -2299,6 +2302,11 @@ s32 determineMaximumScale()
 
 static s32 start(s32 argc, char** argv, const char* folder)
 {
+#if defined(TIC_MCP)
+    if(mcp_requested(argc, argv))
+        return mcp_main(argc, argv, folder);
+#endif
+
 #if defined(__MACOSX__)
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
 #endif

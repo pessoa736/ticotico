@@ -29,6 +29,9 @@
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(TIC_DATA_PATH)
 #include "../folder.h"
 #endif
+#if defined(TIC_MCP)
+#include "studio/mcp/mcp.h"
+#endif
 #if defined(TOUCH_INPUT_SUPPORT)
 #include "controls.h"
 #endif
@@ -1809,6 +1812,11 @@ int main(int argc, char* argv[])
 
 #if defined(_WIN32)
     const bool command = command_requested(argc, argv);
+#endif
+
+#if defined(TIC_MCP)
+    if(mcp_requested(argc, argv))
+        return mcp_main(argc, argv, platform.appFolder);
 #endif
 
     if(cli)

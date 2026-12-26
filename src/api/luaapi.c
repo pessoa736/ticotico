@@ -2797,8 +2797,18 @@ static void clockHook(lua_State* lua, lua_Debug* ar)
     tic_core* core = lua_touserdata(lua, -1);
     lua_pop(lua, 1);
 
-    if(core)
-        core->clock.used += LUA_CLOCK_STEP;
+    if(!core)
+        return;
+
+    core->clock.used += LUA_CLOCK_STEP;
+
+    if(core->stop && *core->stop)
+    {
+        luaL_where(lua, 0);
+        lua_pushliteral(lua, "stopped, it did not end in time");
+        lua_concat(lua, 2);
+        lua_error(lua);
+    }
 }
 
 void luaapi_init(tic_core* core)
@@ -2826,8 +2836,9 @@ void luaapi_init(tic_core* core)
 
     openVec(core);
 
-    // the clock: every LUA_CLOCK_STEP instructions are as many cycles
-    if(core->clock.budget)
+    // the clock: every LUA_CLOCK_STEP instructions are as many cycles, and a
+    // host that can stop the cart is asked at the same time
+    if(core->clock.budget || core->stop)
     {
         lua_State* lua = core->currentVM;
 

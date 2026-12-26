@@ -76,6 +76,7 @@ if(BUILD_EDITORS)
         # arguments, tested without the studio.
         ${TIC80LIB_DIR}/studio/export.c
         ${TIC80LIB_DIR}/studio/screens/console.c
+        ${TIC80LIB_DIR}/studio/helptext.c
         ${TIC80LIB_DIR}/studio/clipboard.c
         ${TIC80LIB_DIR}/studio/editors/code/text.c
         ${TIC80LIB_DIR}/studio/editors/code/find.c
@@ -87,6 +88,7 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/typecheck.c
         # The language server client (LuaLS), a process on a thread; a stub where there is none
         ${TIC80LIB_DIR}/studio/lsp.c
+        ${TIC80LIB_DIR}/studio/jdoc.c
         ${TIC80LIB_DIR}/studio/editors/code/code.c
         ${TIC80LIB_DIR}/studio/editors/sprite/sprite.c
         ${TIC80LIB_DIR}/studio/editors/map/map.c
@@ -131,6 +133,16 @@ if(BUILD_EDITORS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH
     find_package(Threads REQUIRED)
     target_compile_definitions(tic80studio PRIVATE TIC_LSP)
     target_link_libraries(tic80studio PRIVATE Threads::Threads)
+
+    # The server an assistant talks to, `--mcp`: it needs the same threads.
+    target_sources(tic80studio PRIVATE
+        ${TIC80LIB_DIR}/studio/backup.c
+        ${TIC80LIB_DIR}/studio/mcp/mcp.c
+        ${TIC80LIB_DIR}/studio/mcp/mcptools.c
+        ${TIC80LIB_DIR}/studio/mcp/mcpplay.c
+        ${TIC80LIB_DIR}/studio/mcp/mcptext.c
+    )
+    target_compile_definitions(tic80studio PUBLIC TIC_MCP)
 endif()
 
 # C: the cart's tic80.h and tic80.c, inside the studio (studio/ccompile.c)

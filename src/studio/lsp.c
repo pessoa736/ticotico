@@ -27,10 +27,8 @@
 #if defined(TIC_LSP)
 
 #include "api.h"
+#include "jdoc.h"
 #include "threads.h"
-
-#define JSMN_STATIC
-#include <jsmn.h>
 
 #include <ctype.h>
 #include <errno.h>
@@ -486,63 +484,10 @@ static void postText(Lsp* lsp, const char* body)
     lockGive(&lsp->lock);
 }
 
-// A string of JSON, quoted: the text of a cart goes through here.
-static char* quote(const char* text)
-{
-    size_t size = 3;
-
-    for(const char* c = text; *c; c++)
-        size += *c == '"' || *c == '\\' || (u8)*c < 0x20 ? 6 : 1;
-
-    char* out = malloc(size);
-
-    if(!out)
-        return NULL;
-
-    char* at = out;
-    *at++ = '"';
-
-    for(const char* c = text; *c; c++)
-    {
-        switch(*c)
-        {
-            case '"':
-                *at++ = '\\';
-                *at++ = '"';
-                break;
-            case '\\':
-                *at++ = '\\';
-                *at++ = '\\';
-                break;
-            case '\n':
-                *at++ = '\\';
-                *at++ = 'n';
-                break;
-            case '\r':
-                *at++ = '\\';
-                *at++ = 'r';
-                break;
-            case '\t':
-                *at++ = '\\';
-                *at++ = 't';
-                break;
-            default:
-                if((u8)*c < 0x20)
-                    at += sprintf(at, "\\u%04x", (u8)*c);
-                else
-                    *at++ = *c;
-        }
-    }
-
-    *at++ = '"';
-    *at = 0;
-    return out;
-}
-
 // A notification with a text in it: `before` and `after` around the quoted text.
 static void sendWithText(Lsp* lsp, const char* before, const char* text, const char* after)
 {
-    char* quoted = quote(text);
+    char* quoted = jdoc_quote(text);
 
     if(!quoted)
         return;
@@ -581,88 +526,18 @@ static void uriOf(u32 cart, const char* name, char* out, size_t size)
 
 // --- What the server says -----------------------------------------------------
 
-typedef struct
+// A string into a buffer, cut to it and on one line, or nothing when there is
+// none.
+static void textOf(const JDoc* json, s32 value, char* out, size_t size)
 {
-    const char* json;
-    jsmntok_t* tokens;
-    s32 count;
+    char* text = jdoc_string(json, value);
 
-} Parsed;
+    snprintf(out, size, "%s", text ? text : "");
+    free(text);
 
-// The index after the value at `i`, children and all.
-static s32 skip(const Parsed* p, s32 i)
-{
-    s32 pending = 1;
-
-    while(pending > 0 && i < p->count)
-    {
-        pending += p->tokens[i].size - 1;
-        i++;
-    }
-
-    return i;
-}
-
-// The value of `key` in the object at `object`, or -1.
-static s32 member(const Parsed* p, s32 object, const char* key)
-{
-    if(object < 0 || object >= p->count || p->tokens[object].type != JSMN_OBJECT)
-        return -1;
-
-    s32 i = object + 1;
-
-    for(s32 pair = 0; pair < p->tokens[object].size; pair++)
-    {
-        const jsmntok_t* name = &p->tokens[i];
-
-        if(name->type == JSMN_STRING && (size_t)(name->end - name->start) == strlen(key) && !strncmp(p->json + name->start, key, (size_t)(name->end - name->start)))
-            return i + 1;
-
-        i = skip(p, i + 1);
-    }
-
-    return -1;
-}
-
-static void tokenText(const Parsed* p, s32 i, char* out, size_t size)
-{
-    out[0] = 0;
-
-    if(i < 0)
-        return;
-
-    size_t at = 0;
-
-    for(s32 c = p->tokens[i].start; c < p->tokens[i].end && at + 1 < size; c++)
-    {
-        char ch = p->json[c];
-
-        if(ch == '\\' && c + 1 < p->tokens[i].end)
-        {
-            ch = p->json[++c];
-
-            switch(ch)
-            {
-                case 'n':
-                case 'r':
-                case 't': ch = ' '; break;
-                case 'u':
-                    c += 4;
-                    ch = '?';
-                    break;
-                default: break;
-            }
-        }
-
-        out[at++] = ch;
-    }
-
-    out[at] = 0;
-}
-
-static s32 tokenInt(const Parsed* p, s32 i)
-{
-    return i < 0 ? 0 : atoi(p->json + p->tokens[i].start);
+    for(char* c = out; *c; c++)
+        if((u8)*c < 0x20)
+            *c = ' ';
 }
 
 // The document of an address, which a server can write in a way of its own,
@@ -701,43 +576,43 @@ static Doc* docOfUri(Lsp* lsp, const char* uri)
     return NULL;
 }
 
-static void publish(Lsp* lsp, const Parsed* p, s32 params)
+static void publish(Lsp* lsp, const JDoc* p, s32 params)
 {
     char uri[LspUri + 32];
-    tokenText(p, member(p, params, "uri"), uri, sizeof uri);
+    textOf(p, jdoc_member(p, params, "uri"), uri, sizeof uri);
 
-    const s32 list = member(p, params, "diagnostics");
+    const s32 list = jdoc_member(p, params, "diagnostics");
 
     lockTake(&lsp->lock);
     Doc* doc = docOfUri(lsp, uri);
 
-    if(doc && list >= 0 && p->tokens[list].type == JSMN_ARRAY)
+    if(doc && jdoc_kind(p, list) == JDocArray)
     {
         doc->count = 0;
 
         // the errors and the warnings, and then, of the hints, the unused
         // names: most carts do not ask for them, and they take no one's place
         for(s32 pass = 0; pass < 2; pass++)
-            for(s32 n = 0, item = list + 1; n < p->tokens[list].size; n++, item = skip(p, item))
+            for(s32 n = 0, item = list + 1; n < jdoc_size(p, list); n++, item = jdoc_skip(p, item))
             {
                 char code[48];
-                tokenText(p, member(p, item, "code"), code, sizeof code);
+                textOf(p, jdoc_member(p, item, "code"), code, sizeof code);
 
-                const s32 severity = tokenInt(p, member(p, item, "severity"));
+                const s32 severity = jdoc_int(p, jdoc_member(p, item, "severity"), 0);
                 const bool unused = !strncmp(code, "unused", 6);
 
                 if(unused != (pass == 1) || (!unused && severity != 1 && severity != 2) || doc->count >= LspProblemsPerFile)
                     continue;
 
-                const s32 start = member(p, member(p, item, "range"), "start");
+                const s32 start = jdoc_member(p, jdoc_member(p, item, "range"), "start");
 
                 doc->unused[doc->count] = unused;
                 TypeckProblem* problem = &doc->problems[doc->count++];
                 copyText(problem->file, sizeof problem->file, doc->name);
-                problem->line = tokenInt(p, member(p, start, "line")) + 1;
-                problem->column = tokenInt(p, member(p, start, "character")) + 1;
+                problem->line = jdoc_int(p, jdoc_member(p, start, "line"), 0) + 1;
+                problem->column = jdoc_int(p, jdoc_member(p, start, "character"), 0) + 1;
                 problem->error = severity == 1;
-                tokenText(p, member(p, item, "message"), problem->message, sizeof problem->message);
+                textOf(p, jdoc_member(p, item, "message"), problem->message, sizeof problem->message);
             }
 
         lsp->state = TypeckIdle;
@@ -780,7 +655,7 @@ static char* settingsText(Lsp* lsp)
 
 // The server asks for its settings by section and takes an answer for each, in
 // their order: the ones above for "Lua", nothing for what it asks of an editor.
-static void answerSettings(Lsp* lsp, const Parsed* p, const char* id)
+static void answerSettings(Lsp* lsp, const JDoc* p, const char* id)
 {
     enum
     {
@@ -788,8 +663,8 @@ static void answerSettings(Lsp* lsp, const Parsed* p, const char* id)
         MaxItems = 32,
     };
 
-    const s32 items = member(p, member(p, 0, "params"), "items");
-    const s32 count = items >= 0 && p->tokens[items].type == JSMN_ARRAY ? MIN(p->tokens[items].size, MaxItems) : 0;
+    const s32 items = jdoc_member(p, jdoc_member(p, 0, "params"), "items");
+    const s32 count = jdoc_kind(p, items) == JDocArray ? MIN(jdoc_size(p, items), MaxItems) : 0;
 
     char* settings = settingsText(lsp);
     const size_t size = 64 + strlen(id) + (size_t)count * ((settings ? strlen(settings) : 0) + sizeof ",null");
@@ -799,10 +674,10 @@ static void answerSettings(Lsp* lsp, const Parsed* p, const char* id)
     {
         size_t used = (size_t)snprintf(body, size, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":[", id);
 
-        for(s32 n = 0, i = items + 1; n < count; n++, i = skip(p, i))
+        for(s32 n = 0, i = items + 1; n < count; n++, i = jdoc_skip(p, i))
         {
             char section[64];
-            tokenText(p, member(p, i, "section"), section, sizeof section);
+            textOf(p, jdoc_member(p, i, "section"), section, sizeof section);
             used += (size_t)snprintf(body + used, size - used, "%s%s", n ? "," : "", strcmp(section, "Lua") ? "null" : settings);
         }
 
@@ -814,76 +689,51 @@ static void answerSettings(Lsp* lsp, const Parsed* p, const char* id)
     free(body);
 }
 
-static void handle(Lsp* lsp, const char* json, s32 size)
+static void handle(Lsp* lsp, const char* text, s32 size)
 {
-    jsmn_parser parser;
-    s32 capacity = 256;
-    jsmntok_t* tokens = malloc((size_t)capacity * sizeof *tokens);
-    s32 count;
+    JDoc json;
 
-    if(!tokens)
+    if(!jdoc_parse(&json, text, (size_t)size))
         return;
 
-    for(;;)
+    const s32 id = jdoc_member(&json, 0, "id");
+    const s32 method = jdoc_member(&json, 0, "method");
+
+    char name[64];
+    textOf(&json, method, name, sizeof name);
+
+    if(method >= 0 && !strcmp(name, "textDocument/publishDiagnostics"))
+        publish(lsp, &json, jdoc_member(&json, 0, "params"));
+    else if(method >= 0 && id >= 0)
     {
-        jsmn_init(&parser);
-        count = jsmn_parse(&parser, json, (size_t)size, tokens, (unsigned)capacity);
+        // a request of the server's, whose id goes back as it came: a
+        // number, or a string with its quotes
+        const s32 quotes = jdoc_kind(&json, id) == JDocString ? 1 : 0;
+        s32 length = 0;
+        const char* raw = jdoc_raw(&json, id, &length);
+        char number[64];
+        snprintf(number, sizeof number, "%.*s", length + 2 * quotes, raw - quotes);
 
-        if(count != JSMN_ERROR_NOMEM)
-            break;
-
-        capacity *= 2;
-        jsmntok_t* bigger = realloc(tokens, (size_t)capacity * sizeof *tokens);
-
-        if(!bigger)
+        if(!strcmp(name, "workspace/configuration"))
+            answerSettings(lsp, &json, number);
+        else
         {
-            free(tokens);
-            return;
-        }
-
-        tokens = bigger;
-    }
-
-    if(count > 0 && tokens[0].type == JSMN_OBJECT)
-    {
-        const Parsed p = {json, tokens, count};
-        const s32 id = member(&p, 0, "id");
-        const s32 method = member(&p, 0, "method");
-
-        char name[64];
-        tokenText(&p, method, name, sizeof name);
-
-        if(method >= 0 && !strcmp(name, "textDocument/publishDiagnostics"))
-            publish(lsp, &p, member(&p, 0, "params"));
-        else if(method >= 0 && id >= 0)
-        {
-            // a request of the server's, whose id goes back as it came: a
-            // number, or a string with its quotes
-            const s32 quotes = tokens[id].type == JSMN_STRING ? 1 : 0;
-            char number[64];
-            snprintf(number, sizeof number, "%.*s", tokens[id].end - tokens[id].start + 2 * quotes, json + tokens[id].start - quotes);
-
-            if(!strcmp(name, "workspace/configuration"))
-                answerSettings(lsp, &p, number);
-            else
-            {
-                // answered with nothing, so it goes on
-                char reply[128];
-                snprintf(reply, sizeof reply, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":null}", number);
-                postText(lsp, reply);
-            }
-        }
-        else if(method < 0 && id >= 0 && tokenInt(&p, id) == 1)
-        {
-            // the answer to `initialize`
-            lockTake(&lsp->lock);
-            lsp->ready = true;
-            signalSend(&lsp->signal);
-            lockGive(&lsp->lock);
+            // answered with nothing, so it goes on
+            char reply[128];
+            snprintf(reply, sizeof reply, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":null}", number);
+            postText(lsp, reply);
         }
     }
+    else if(method < 0 && jdoc_int(&json, id, 0) == 1)
+    {
+        // the answer to `initialize`
+        lockTake(&lsp->lock);
+        lsp->ready = true;
+        signalSend(&lsp->signal);
+        lockGive(&lsp->lock);
+    }
 
-    free(tokens);
+    jdoc_free(&json);
 }
 
 // The end of it, unless it was asked for: the program's name and what it did.

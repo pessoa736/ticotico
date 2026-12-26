@@ -728,6 +728,28 @@ bool tic_core_clock_counted(const tic_script* script)
     return false;
 }
 
+void tic_core_add_clock_line(char* code, size_t size, const tic_script* script)
+{
+    if(!script || !tic_core_clock_counted(script) || *tic_tool_metatag(code, "clock", script->singleComment))
+        return;
+
+    char line[64], tag[64];
+    snprintf(line, sizeof line, "%s clock: %s\n", script->singleComment, TIC_CLOCK_DEFAULT);
+    snprintf(tag, sizeof tag, "%s script:", script->singleComment);
+
+    char* at = strstr(code, tag);
+    at = at ? strchr(at, '\n') : NULL;
+    at = at ? at + 1 : code;
+
+    const size_t length = strlen(code), added = strlen(line);
+
+    if(length + added >= size)
+        return;
+
+    memmove(at + added, at, length - (size_t)(at - code) + 1);
+    memcpy(at, line, added);
+}
+
 bool tic_core_script_ready(tic_mem* memory)
 {
     return ((tic_core*)memory)->currentVM != NULL;

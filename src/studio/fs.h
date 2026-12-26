@@ -154,6 +154,17 @@ bool fs_exists(const char* name);
 bool fs_isdir(const char* path);
 void* fs_read(const char* path, s32* size);
 bool fs_write(const char* path, const void* data, s32 size);
+bool fs_mkdir(const char* path);
+bool fs_remove(const char* path);
+
+// Every folder of a path that is not there yet, from the one at `from` on; what
+// comes after the last slash is a file's name and is not one.
+void fs_mkdirs(const char* path, size_t from);
+
+// The file with other bytes, in one step: they are written beside it and take
+// its place whole, so an editor that looks at the file never reads half of it,
+// and a disk that fills leaves the old one.
+bool fs_replace(const char* path, const void* data, s32 size);
 void fs_enum(const char* path, fs_list_callback callback, void* data);
 
 const char* fs_apppath();

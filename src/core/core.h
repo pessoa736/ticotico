@@ -308,6 +308,12 @@ typedef struct tic_core
         u64 vpuUsed;
     } clock;
 
+    // Set by a host that runs a cart with nobody at the ESC key, and turned
+    // true by it to end a TIC that does not return: the Lua family, JS and
+    // TypeScript then fail with an error on the line they are at. NULL, as in
+    // the studio, asks nothing of them.
+    const volatile bool* stop;
+
     // The vVPU's own 64 KB (vpu.h), in words for the floats' alignment.
     struct
     {
@@ -400,6 +406,11 @@ u64 tic_core_clock_budget(const char* mhz);
 // The language counts cycles for the clock: the Lua family, JS and
 // TypeScript, for now.
 bool tic_core_clock_counted(const tic_script* script);
+
+// A new cart keeps the pace of an old console: puts a "clock: 3.58" line after
+// the script line of a code in `size` bytes, when the language counts cycles
+// and the code has no such line.
+void tic_core_add_clock_line(char* code, size_t size, const tic_script* script);
 
 // The text of any file of the running cart, the main one too ("main.lua"),
 // by its name with the extension; NULL when there is none. It lives as long

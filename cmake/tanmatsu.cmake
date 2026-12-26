@@ -49,6 +49,7 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/screens/mainmenu.c
     ${TIC80_SRC}/studio/screens/start.c
     ${TIC80_SRC}/studio/screens/console.c
+    ${TIC80_SRC}/studio/helptext.c
     ${TIC80_SRC}/studio/screens/surf.c
     ${TIC80_BACKEND}/net.c
     # The shared half: tic_net_get, bridged onto the backend's tic_net_request.
@@ -63,6 +64,7 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/editors/code/suggest.c
     ${TIC80_SRC}/studio/typecheck.c
     ${TIC80_SRC}/studio/lsp.c
+    ${TIC80_SRC}/studio/jdoc.c
     ${TIC80_SRC}/studio/editors/code/code.c
     ${TIC80_SRC}/studio/editors/sprite/sprite.c
     ${TIC80_SRC}/studio/editors/map/map.c

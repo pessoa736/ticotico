@@ -3014,6 +3014,82 @@ bool fs_write(const char* name, const void* buffer, s32 size)
 #endif
 }
 
+bool fs_mkdir(const char* path)
+{
+#if defined(BAREMETALPI)
+    return f_mkdir(path) == FR_OK;
+#else
+    const FsString* pathString = utf8ToString(path);
+    const bool made = tic_mkdir(pathString) == 0;
+    freeString(pathString);
+    return made;
+#endif
+}
+
+void fs_mkdirs(const char* path, size_t from)
+{
+    char part[TICNAME_MAX];
+
+    for(size_t i = from; i < sizeof part && path[i]; i++)
+        if(path[i] == '/')
+        {
+            memcpy(part, path, i);
+            part[i] = '\0';
+            fs_mkdir(part);
+        }
+}
+
+bool fs_remove(const char* path)
+{
+#if defined(BAREMETALPI)
+    return f_unlink(path) == FR_OK;
+#else
+    const FsString* pathString = utf8ToString(path);
+    const bool removed = tic_remove(pathString) == 0;
+    freeString(pathString);
+    return removed;
+#endif
+}
+
+bool fs_replace(const char* path, const void* data, s32 size)
+{
+#if defined(BAREMETALPI)
+    return fs_write(path, data, size);
+#else
+    char beside[TICNAME_MAX];
+
+    if((size_t)snprintf(beside, sizeof beside, "%s.new", path) >= sizeof beside)
+        return false;
+
+    if(!fs_write(beside, data, size))
+    {
+        fs_remove(beside);
+        return false;
+    }
+
+    const FsString* from = utf8ToString(beside);
+    const FsString* to = utf8ToString(path);
+
+#if defined(__TIC_WINDOWS__)
+    const bool moved = MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    const bool moved = rename(from, to) == 0;
+#endif
+
+    freeString(from);
+    freeString(to);
+
+    if(!moved)
+        fs_remove(beside);
+
+#if defined(__EMSCRIPTEN__)
+    syncfs();
+#endif
+
+    return moved;
+#endif
+}
+
 void* fs_read(const char* path, s32* size)
 {
 #if defined(BAREMETALPI)
