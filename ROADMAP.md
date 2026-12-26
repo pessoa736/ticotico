@@ -2,13 +2,13 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`52c03b3`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`8072886`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Ícones, pasta própria, executável, Android, aviso de versão nova e SURF | Nada |
+| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Pasta própria, executável, Android, aviso de versão nova e SURF | Nada |
 | 2 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
 | 3 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
 | 4 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
@@ -32,13 +32,9 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 15. Nome e identidade
 
-Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura e o nome nas telas já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
+Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura, os ícones e o nome nas telas já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
 
 O que não muda, para os carts abrirem igual nos dois: o conteúdo do arquivo do cart (a extensão agora é `.tico`, e o `.tic` continua abrindo), a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
-
-**Visual**
-
-- [ ] Ícones a partir do mesmo desenho: Windows, macOS, Linux, web, Android, 3DS, Switch, e a moldura do cart `.png` (`build/cart.png`)
 
 **Nome**
 
