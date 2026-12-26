@@ -5784,27 +5784,51 @@ static void onReleaseGet(const net_get_data* data)
         return;
 
     Console* console = (Console*)data->calldata;
-    const char* json = (const char*)data->done.data;
-    const char* release = memchr(json, '{', data->done.size);
-    s32 size = release ? data->done.size - (s32)(release - json) : 0;
 
-    // The list's own brackets are left out.
-    while(size && release[size - 1] != '}')
-        size--;
+    // The answer is a list, and the parser reads an object.
+    static const char Open[] = "{\"releases\":";
+    const s32 size = (s32)STRLEN(Open) + data->done.size + 1;
+    char* json = malloc(size);
 
-    if(!size || !json_parse(release, size))
+    if(!json)
         return;
 
-    char tag[TICNAME_MAX] = {0};
-    char time[TICNAME_MAX] = {0};
+    memcpy(json, Open, STRLEN(Open));
+    memcpy(json + STRLEN(Open), data->done.data, data->done.size);
+    json[size - 1] = '}';
+
+    // GitHub orders the versions of one day by their names, which end in a
+    // commit: the newest is the one of the latest time, wherever it is.
+    char newest[TICNAME_MAX] = TIC_VERSION_TIME;
     char date[11] = {0};
     char hash[8] = {0};
 
-    if(!json_has("tag_name", 0) || !json_string("tag_name", 0, tag, sizeof tag) ||
-       !json_has("created_at", 0) || !json_string("created_at", 0, time, sizeof time) ||
-       strncmp(tag, Prefix, STRLEN(Prefix)) != 0 ||
-       sscanf(tag + STRLEN(Prefix), "%10[0-9.]-%7[0-9a-f]", date, hash) != 2 ||
-       strcmp(time, TIC_VERSION_TIME) <= 0)
+    const s32 list = json_parse(json, size) ? json_array("releases", 0) : 0;
+    const s32 count = list ? json_array_size(list) : 0;
+
+    for(s32 i = 0; i < count; i++)
+    {
+        const s32 item = json_array_item(list, i);
+        char tag[TICNAME_MAX] = {0};
+        char time[TICNAME_MAX] = {0};
+        char tagDate[sizeof date] = {0};
+        char tagHash[sizeof hash] = {0};
+
+        if(json_has("tag_name", item) && json_string("tag_name", item, tag, sizeof tag) &&
+           json_has("created_at", item) && json_string("created_at", item, time, sizeof time) &&
+           strncmp(tag, Prefix, STRLEN(Prefix)) == 0 &&
+           sscanf(tag + STRLEN(Prefix), "%10[0-9.]-%7[0-9a-f]", tagDate, tagHash) == 2 &&
+           strcmp(time, newest) > 0)
+        {
+            strcpy(newest, time);
+            strcpy(date, tagDate);
+            strcpy(hash, tagHash);
+        }
+    }
+
+    free(json);
+
+    if(!date[0])
         return;
 
     // Whatever was printed there meanwhile stays.

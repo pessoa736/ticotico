@@ -3200,6 +3200,15 @@ static const char* releaseJson(const char* tag, const char* time)
     return json;
 }
 
+// GitHub's order for versions of one day: by the commit in the name, so the
+// newest can come after an older one.
+static const char* unorderedJson(void)
+{
+    return "[{\"tag_name\": \"ticotico-2999.12.31-9084830\", \"created_at\": \"2999-12-31T12:24:57Z\", \"assets\": []},"
+           "{\"tag_name\": \"ticotico-2999.12.31-8ff60bc\", \"created_at\": \"2999-12-31T12:57:32Z\", \"assets\": []},"
+           "{\"tag_name\": \"ticotico-2999.12.31-8072886\", \"created_at\": \"2999-12-31T10:35:12Z\", \"assets\": []}]";
+}
+
 static void clickText(Host* host, s32 offset)
 {
     tic_point point =
@@ -3254,6 +3263,12 @@ static void testNewVersion(void)
         clickText(host, offset + 14);
         assert(openedUrl[0] == '\0');
 
+        hostFree(host);
+    }
+
+    {
+        Host* host = hostRelease(unorderedJson());
+        assert(said(host, " new version 2999.12.31 (8ff60bc)"));
         hostFree(host);
     }
 

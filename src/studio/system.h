@@ -65,9 +65,9 @@
 #define TIC_ASSETS TIC_WEBSITE_PROTOCOL "dev.tic80.com"
 #endif
 // Where Ticotico's versions come out: the page, and what GitHub says of the
-// newest one. Every version is a pre-release, which `releases/latest` skips.
+// last ones. Each is a pre-release, which `releases/latest` skips.
 #define TIC_RELEASES     "https://github.com/pessoa736/ticotico/releases"
-#define TIC_RELEASES_API "https://api.github.com/repos/pessoa736/ticotico/releases?per_page=1"
+#define TIC_RELEASES_API "https://api.github.com/repos/pessoa736/ticotico/releases?per_page=10"
 #define TIC_COPYRIGHT    TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
 
 #ifdef __cplusplus
