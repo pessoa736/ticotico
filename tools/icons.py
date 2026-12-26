@@ -176,13 +176,13 @@ def write(path, data):
 
 
 def main():
-    write("build/linux/tic80.png", png(scene(256)))
+    write("build/linux/ticotico.png", png(scene(256)))
     write("build/windows/icon.ico", ico([head(16), scene(24), head(32), scene(48), head(64), scene(256)]))
 
     # The kinds with a size in points: 16 and 32 in the screens of twice the
     # pixels, then 128, 256 and 512.
     write(
-        "build/macosx/tic80.icns",
+        "build/macosx/ticotico.icns",
         icns([(b"ic11", head(32)), (b"ic12", head(64)), (b"ic07", scene(128)), (b"ic08", scene(256, 9)), (b"ic09", scene(512, 18))]),
     )
 

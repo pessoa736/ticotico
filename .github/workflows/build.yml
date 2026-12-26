@@ -70,10 +70,10 @@ jobs:
           rem The universal export stub is this same binary (console.c appends
           rem the cart to it), so keep it before Build Pro overwrites it below.
           rem It goes into a directory of its own: upload-artifact names the file
-          rem in the artifact by its basename, and package.sh looks for tic80.exe
-          rem in there — a file called tic80-export.exe would fail packaging.
+          rem in the artifact by its basename, and package.sh looks for ticotico.exe
+          rem in there — a file called ticotico-export.exe would fail packaging.
           if not exist "%GITHUB_WORKSPACE%\stub" mkdir "%GITHUB_WORKSPACE%\stub"
-          copy /Y bin\tic80.exe "%GITHUB_WORKSPACE%\stub\tic80.exe" || exit /b 1
+          copy /Y bin\ticotico.exe "%GITHUB_WORKSPACE%\stub\ticotico.exe" || exit /b 1
 
       # A release exe is signed through SignPath Foundation. The stub copied
       # above stays unsigned; a main push or a pull request skips all three.
@@ -83,8 +83,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows-unsigned"
-          path: build/bin/tic80.exe
+          name: "ticotico-windows-unsigned"
+          path: build/bin/ticotico.exe
 
       - name: Sign the release exe
         if: startsWith(github.ref, 'refs/tags/v')
@@ -104,8 +104,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          Copy-Item signed/tic80.exe build/bin/tic80.exe -Force
-          $sig = Get-AuthenticodeSignature build/bin/tic80.exe
+          Copy-Item signed/ticotico.exe build/bin/ticotico.exe -Force
+          $sig = Get-AuthenticodeSignature build/bin/ticotico.exe
           if ($null -eq $sig.SignerCertificate) { throw "the signed exe has no signer" }
           Write-Host "signer: $($sig.SignerCertificate.Subject)"
           Write-Host "status: $($sig.Status)"
@@ -123,9 +123,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows"
+          name: "ticotico-windows"
           path: |
-            build/bin/tic80.exe
+            build/bin/ticotico.exe
 
       - name: Build Pro
         shell: cmd
@@ -141,10 +141,10 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows-pro"
+          name: "ticotico-windows-pro"
           retention-days: 1
           path: |
-            build/bin/tic80.exe
+            build/bin/ticotico.exe
 
       # The universal stub: every free export asks for /export/<ver>/<system>,
       # with no language suffix. It keeps its editors, as it did in 1.1 — a
@@ -157,9 +157,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows-export"
+          name: "ticotico-windows-export"
           path: |
-            stub/tic80.exe
+            stub/ticotico.exe
 
       # The per-language stubs a PRO alone export asks for
       # (/export/<ver>/<system><lang>, console.c exportGame): one binary per
@@ -219,7 +219,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows-export-langs"
+          name: "ticotico-windows-export-langs"
           path: |
             stubs/*
 
@@ -276,30 +276,30 @@ jobs:
           # cart to it), so keep it before Build Pro overwrites it below. It goes
           # into a directory of its own: upload-artifact names the file in the
           # artifact by its basename, and package.sh looks for a file called
-          # tic80 in there — one called tic80-export would fail packaging.
+          # ticotico in there — one called ticotico-export would fail packaging.
           mkdir -p "$GITHUB_WORKSPACE/stub"
-          cp bin/tic80 "$GITHUB_WORKSPACE/stub/tic80"
+          cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
       - name: Export help (learn.md)
         run: |
           cd build
-          ./bin/tic80 --cli --fs=. --cmd='export help learn.md'
+          ./bin/ticotico --cli --fs=. --cmd='export help learn.md'
           mv learn.md ../learn.md
 
       - name: Deploy learn.md
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-learn"
+          name: "ticotico-learn"
           path: learn.md
 
       - name: Deploy
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux"
+          name: "ticotico-linux"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       - name: Build Pro
         run: |
@@ -314,10 +314,10 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-pro"
+          name: "ticotico-linux-pro"
           retention-days: 1
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       # No build here: the universal stub is the binary the Build step kept
       # aside — the same configuration, and building it again was a full engine
@@ -326,9 +326,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-export"
+          name: "ticotico-linux-export"
           path: |
-            stub/tic80
+            stub/ticotico
 
       # The per-language stubs a PRO alone export asks for
       # (/export/<ver>/<system><lang>, console.c exportGame): one binary per
@@ -388,7 +388,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-export-langs"
+          name: "ticotico-linux-export-langs"
           path: |
             stubs/*
 
@@ -455,17 +455,17 @@ jobs:
           # cart to it), so keep it before Build Pro overwrites it below. It goes
           # into a directory of its own: upload-artifact names the file in the
           # artifact by its basename, and package.sh looks for a file called
-          # tic80 in there — one called tic80-export would fail packaging.
+          # ticotico in there — one called ticotico-export would fail packaging.
           mkdir -p "$GITHUB_WORKSPACE/stub"
-          cp bin/tic80 "$GITHUB_WORKSPACE/stub/tic80"
+          cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
       - name: Deploy
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-arm64"
+          name: "ticotico-linux-arm64"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       - name: Build Pro
         run: |
@@ -480,10 +480,10 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-arm64-pro"
+          name: "ticotico-linux-arm64-pro"
           retention-days: 1
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       # No build here: the universal stub is the binary the Build step kept
       # aside — the same configuration, and building it again was a full engine
@@ -492,9 +492,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-arm64-export"
+          name: "ticotico-linux-arm64-export"
           path: |
-            stub/tic80
+            stub/ticotico
 
       # The per-language stubs a PRO alone export asks for
       # (/export/<ver>/<system><lang>, console.c exportGame): one binary per
@@ -554,7 +554,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-arm64-export-langs"
+          name: "ticotico-linux-arm64-export-langs"
           path: |
             stubs/*
 
@@ -611,16 +611,16 @@ jobs:
           mkdir -p build/linux/share/applications
           mkdir -p build/linux/share/mime/packages
           mkdir -p build/linux/share/icons
-          cp build/linux/tic80.desktop build/linux/share/applications/
-          cp build/linux/tic80.xml build/linux/share/mime/packages/
-          cp build/linux/tic80.png build/linux/share/icons/
+          cp build/linux/ticotico.desktop build/linux/share/applications/
+          cp build/linux/ticotico.xml build/linux/share/mime/packages/
+          cp build/linux/ticotico.png build/linux/share/icons/
 
       - name: Deploy
         uses: actions/upload-artifact@v6
         with:
-          name: "tic80-linux-arm64-gles"
+          name: "ticotico-linux-arm64-gles"
           path: |
-            build/linux/bin/tic80
+            build/linux/bin/ticotico
             build/linux/bin/*.so
             build/linux/lib/*.so
             build/linux/share/*
@@ -654,8 +654,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-nintendo-3ds"
-          path: build/bin/tic80.3dsx
+          name: "ticotico-nintendo-3ds"
+          path: build/bin/ticotico.3dsx
 
   # === Nintendo Switch build ===
   nintendo-switch:
@@ -686,8 +686,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-nintendo-switch"
-          path: build/bin/tic80.nro
+          name: "ticotico-nintendo-switch"
+          path: build/bin/ticotico.nro
 
   # === MacOS 15 / arm64 ===
   macos-arm64:
@@ -734,17 +734,17 @@ jobs:
           # cart to it), so keep it before Build Pro overwrites it below. It goes
           # into a directory of its own: upload-artifact names the file in the
           # artifact by its basename, and package.sh looks for a file called
-          # tic80 in there — one called tic80-export would fail packaging.
+          # ticotico in there — one called ticotico-export would fail packaging.
           mkdir -p "$GITHUB_WORKSPACE/stub"
-          cp bin/tic80 "$GITHUB_WORKSPACE/stub/tic80"
+          cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
       - name: Deploy
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-arm64"
+          name: "ticotico-macos-arm64"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       - name: Build Pro
         run: |
@@ -759,10 +759,10 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-arm64-pro"
+          name: "ticotico-macos-arm64-pro"
           retention-days: 1
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       # No build here: the universal stub is the binary the Build step kept
       # aside — the same configuration, and building it again was a full engine
@@ -771,9 +771,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-arm64-export"
+          name: "ticotico-macos-arm64-export"
           path: |
-            stub/tic80
+            stub/ticotico
 
       # The per-language stubs a PRO alone export asks for
       # (/export/<ver>/<system><lang>, console.c exportGame): one binary per
@@ -833,7 +833,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-arm64-export-langs"
+          name: "ticotico-macos-arm64-export-langs"
           path: |
             stubs/*
 
@@ -872,17 +872,17 @@ jobs:
             -DCMAKE_C_FLAGS="-arch arm64" -DCMAKE_CXX_FLAGS="-arch arm64" \
             -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel
-          file bin/tic80 | tee /dev/stderr | grep -q arm64
+          file bin/ticotico | tee /dev/stderr | grep -q arm64
           mkdir -p "$GITHUB_WORKSPACE/stub"
-          cp bin/tic80 "$GITHUB_WORKSPACE/stub/tic80"
+          cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
       - name: Deploy Export Stub
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-arm64-cross-export"
+          name: "ticotico-macos-arm64-cross-export"
           path: |
-            stub/tic80
+            stub/ticotico
 
   # === MacOS 15 / x86_64 ===
   macos:
@@ -934,17 +934,17 @@ jobs:
           # cart to it), so keep it before Build Pro overwrites it below. It goes
           # into a directory of its own: upload-artifact names the file in the
           # artifact by its basename, and package.sh looks for a file called
-          # tic80 in there — one called tic80-export would fail packaging.
+          # ticotico in there — one called ticotico-export would fail packaging.
           mkdir -p "$GITHUB_WORKSPACE/stub"
-          cp bin/tic80 "$GITHUB_WORKSPACE/stub/tic80"
+          cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
       - name: Deploy
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos"
+          name: "ticotico-macos"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       - name: Build Pro
         run: |
@@ -963,10 +963,10 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-pro"
+          name: "ticotico-macos-pro"
           retention-days: 1
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
       # No build here: the universal stub is the binary the Build step kept
       # aside — the same configuration, and building it again was a full engine
@@ -975,9 +975,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-export"
+          name: "ticotico-macos-export"
           path: |
-            stub/tic80
+            stub/ticotico
 
       # The per-language stubs a PRO alone export asks for
       # (/export/<ver>/<system><lang>, console.c exportGame): one binary per
@@ -1041,7 +1041,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-export-langs"
+          name: "ticotico-macos-export-langs"
           path: |
             stubs/*
 
@@ -1071,14 +1071,14 @@ jobs:
           cmake -S . -B build -G "Visual Studio 17 2022" -DCMAKE_BUILD_TYPE=Release -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=On -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build --config Release --parallel
           echo "sdl build: $((SECONDS - start))s"
-          du -h build/bin/tic80.exe
+          du -h build/bin/ticotico.exe
 
       - uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-windows-sdl"
+          name: "ticotico-windows-sdl"
           path: |
-            build/bin/tic80.exe
+            build/bin/ticotico.exe
 
   sdl-linux:
     runs-on: ubuntu-22.04
@@ -1118,14 +1118,14 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=On -DBUILD_WITH_ALL=ON
           cmake --build build --parallel
           echo "sdl build: $((SECONDS - start))s"
-          du -h build/bin/tic80
+          du -h build/bin/ticotico
 
       - uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-linux-sdl"
+          name: "ticotico-linux-sdl"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
   sdl-macos:
     runs-on: macos-15
@@ -1162,14 +1162,14 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DBUILD_SDL=ON -DBUILD_SOKOL=OFF -DBUILD_SDLGPU=On -DBUILD_WITH_ALL=ON
           cmake --build build --parallel 3
           echo "sdl build: $((SECONDS - start))s"
-          du -h build/bin/tic80
+          du -h build/bin/ticotico
 
       - uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-macos-sdl"
+          name: "ticotico-macos-sdl"
           path: |
-            build/bin/tic80
+            build/bin/ticotico
 
   # === Android (SDL) ===
   sdl-android:
@@ -1253,7 +1253,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-android-sdl"
+          name: "ticotico-android-sdl"
           path: build/android/tic80.apk
 
   # === Android (sokol) ===
@@ -1411,14 +1411,14 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-android"
+          name: "ticotico-android"
           path: build/android-sokol/tic80.apk
 
       - name: Deploy the browser-only APK
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-android-surf"
+          name: "ticotico-android-surf"
           path: build/android-sokol/tic80-surf.apk
  
   # === Raspberry PI 1 Bare Metal ===
@@ -1475,7 +1475,7 @@ jobs:
       - name: Deploy
         uses: actions/upload-artifact@v4
         with:
-          name: "tic80-rpi-baremetal"
+          name: "ticotico-rpi-baremetal"
           path: |
             vendor/circle-stdlib/libs/circle/boot/config.txt
             vendor/circle-stdlib/libs/circle/boot/kernel.img
@@ -1539,7 +1539,7 @@ jobs:
       - name: Deploy
         uses: actions/upload-artifact@v4
         with:
-          name: "tic80-rpi2-baremetal"
+          name: "ticotico-rpi2-baremetal"
           path: |
             vendor/circle-stdlib/libs/circle/boot/bcm2710-rpi-zero-2-w.dtb
             vendor/circle-stdlib/libs/circle/boot/config.txt
@@ -1604,7 +1604,7 @@ jobs:
       - name: Deploy
         uses: actions/upload-artifact@v4
         with:
-          name: "tic80-rpi3-baremetal"
+          name: "ticotico-rpi3-baremetal"
           path: |
             vendor/circle-stdlib/libs/circle/boot/bcm2710-rpi-zero-2-w.dtb
             vendor/circle-stdlib/libs/circle/boot/config.txt
@@ -1669,7 +1669,7 @@ jobs:
       - name: Deploy
         uses: actions/upload-artifact@v4
         with:
-          name: "tic80-rpi4-5-baremetal"
+          name: "ticotico-rpi4-5-baremetal"
           path: |
             vendor/circle-stdlib/libs/circle/boot/bcm2711-rpi-4-b.dtb
             vendor/circle-stdlib/libs/circle/boot/bcm2711-rpi-cm4.dtb
@@ -1710,9 +1710,9 @@ jobs:
       # which keeps its editors — ESC opens the IDE there, the way it does on
       # the universal player — while a PRO alone export hands out a build that
       # must not, so only that one is built with -DBUILD_EDITORS=OFF. The
-      # site's set is staged into tic80-html-players, a directory per
+      # site's set is staged into ticotico-html-players, a directory per
       # language with the loader already renamed to the tic80.js a page asks
-      # for; the stubs stay flat in tic80-html, where package.sh turns a pair
+      # for; the stubs stay flat in ticotico-html, where package.sh turns a pair
       # into html<lang> and the dev instance reads them as they are.
 
       # The two sets are built on different triggers, because their consumers
@@ -1732,7 +1732,7 @@ jobs:
       # The player builds run first, and take each pair back out of build/bin as
       # they stage it: the pass writes the stub names there, and on a run where
       # the stubs step below is gated off those files would otherwise ride the
-      # tic80-html artifact as editorful "stubs" — the one thing the two readers
+      # ticotico-html artifact as editorful "stubs" — the one thing the two readers
       # of the flat names (package.sh, deploy-dev-stubs.sh) must never be handed.
       # What the job leaves in build/bin is the universal trio, and the
       # editorless pairs only when the stubs step ran.
@@ -1900,7 +1900,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-html"
+          name: "ticotico-html"
           path: |
             build/bin/*
 
@@ -1913,7 +1913,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-html-players"
+          name: "ticotico-html-players"
           path: build/players/*
 
   # === HTML, WebGPU backend ===
@@ -2026,7 +2026,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: "tic80-html-webgpu"
+          name: "ticotico-html-webgpu"
           path: build/players-webgpu/*
 
   # === What Ticotico adds to TIC-80, on every desktop platform ===

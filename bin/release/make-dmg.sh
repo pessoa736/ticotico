@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a macOS .dmg and a zipped .app from a raw mac artifact (tic80 +
+# Build a macOS .dmg and a zipped .app from a raw mac artifact (ticotico +
 # dylibs). Runs on a macOS runner (hdiutil, notarytool). The bundle comes from
 # the build/macosx template resources and is staged with an /Applications
 # shortcut for drag-and-drop install.
@@ -17,8 +17,8 @@
 #   version  full "1.2.0"
 #   shortver "1.2" (first two segments; the file-name version)
 #   name     suffix without "mac", e.g. "" for Intel or "-arm64"
-#            → out/tic80-v<shortver>-mac<name>.dmg
-#            → out/tic80-v<shortver>-mac<name>.app.zip (the same bundle, for
+#            → out/ticotico-v<shortver>-mac<name>.dmg
+#            → out/ticotico-v<shortver>-mac<name>.app.zip (the same bundle, for
 #              itch.io, whose launcher takes an .app rather than a dmg)
 
 set -euo pipefail
@@ -29,10 +29,10 @@ VER="${3:?version}"
 SHORT="${4:?shortver}"
 NAME="${5:-}" # "" or "-arm64"
 
-BUNDLE="TIC-80.app"
+BUNDLE="Ticotico.app"
 STAGE=".dmg-stage"
-DMG="$OUT/tic80-v$SHORT-mac$NAME.dmg"
-APP_ZIP="$OUT/tic80-v$SHORT-mac$NAME.app.zip"
+DMG="$OUT/ticotico-v$SHORT-mac$NAME.dmg"
+APP_ZIP="$OUT/ticotico-v$SHORT-mac$NAME.app.zip"
 WORK=""
 KEYCHAIN=""
 old_keychains=()
@@ -66,10 +66,10 @@ sed \
     -e "s/@VERSION_MINOR@/$MINOR/" \
     -e "s/@VERSION_REVISION@/$PATCH/" \
     -e "s/@VERSION_YEAR@/$(date +%Y)/" \
-    build/macosx/tic80.plist.in >"$BUNDLE/Contents/Info.plist"
+    build/macosx/ticotico.plist.in >"$BUNDLE/Contents/Info.plist"
 
-cp build/macosx/tic80.icns "$BUNDLE/Contents/Resources/"
-install -m755 "$ART/tic80" "$BUNDLE/Contents/MacOS/tic80"
+cp build/macosx/ticotico.icns "$BUNDLE/Contents/Resources/"
+install -m755 "$ART/ticotico" "$BUNDLE/Contents/MacOS/ticotico"
 if compgen -G "$ART"/*.dylib >/dev/null; then
     cp "$ART"/*.dylib "$BUNDLE/Contents/MacOS/"
 fi
@@ -86,7 +86,7 @@ if [ "$SIGN" = 1 ]; then
         exit 1
     fi
 
-    WORK="$(mktemp -d "${TMPDIR:-/tmp}/tic80-notarize.XXXXXX")"
+    WORK="$(mktemp -d "${TMPDIR:-/tmp}/ticotico-notarize.XXXXXX")"
     KEYCHAIN="$WORK/signing.keychain-db"
     CERT_FILE="$WORK/cert.p12"
     KEYCHAIN_PASSWORD="$(uuidgen)"
@@ -127,7 +127,7 @@ if [ "$SIGN" = 1 ]; then
     done
     # Hardened runtime blocks unsigned custom-runtime dylibs; the release ships
     # every built-in runtime, so it needs no library-validation entitlement.
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$BUNDLE/Contents/MacOS/tic80" >/dev/null
+    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$BUNDLE/Contents/MacOS/ticotico" >/dev/null
     codesign --force --options runtime --timestamp --sign "$IDENTITY" "$BUNDLE" >/dev/null
 
     notarize() { # notarize <file> <label>
@@ -154,8 +154,8 @@ if [ "$SIGN" = 1 ]; then
         exit 1
     }
 
-    ditto -c -k --keepParent "$BUNDLE" "$WORK/TIC-80.zip"
-    notarize "$WORK/TIC-80.zip" "app"
+    ditto -c -k --keepParent "$BUNDLE" "$WORK/Ticotico.zip"
+    notarize "$WORK/Ticotico.zip" "app"
     xcrun stapler staple "$BUNDLE" >/dev/null
 else
     # Ad-hoc so Gatekeeper reports "unidentified developer" (right-click → Open)
@@ -175,7 +175,7 @@ xattr -cr "$STAGE" 2>/dev/null || true
 
 ok=0
 for attempt in 1 2 3; do
-    if hdiutil create -volname TIC-80 -srcfolder "$STAGE" -ov -format UDZO \
+    if hdiutil create -volname Ticotico -srcfolder "$STAGE" -ov -format UDZO \
         "$DMG" >/dev/null 2>&1; then
         ok=1
         break

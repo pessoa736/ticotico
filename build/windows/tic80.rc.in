@@ -17,12 +17,12 @@ BEGIN
 	BEGIN
 		BLOCK "040904E4"
 		BEGIN
-			VALUE "CompanyName", "Nesbox"
+			VALUE "CompanyName", "Ticotico"
 			VALUE "FileDescription", "Ticotico tiny computer"
 			VALUE "FileVersion", "@VERSION_MAJOR@.@VERSION_MINOR@.@VERSION_REVISION@.0"
-			VALUE "InternalName", "tic80.exe"
-			VALUE "LegalCopyright", "https://tic80.com (C) 2017-@VERSION_YEAR@"
-			VALUE "OriginalFilename", "tic80.exe"
+			VALUE "InternalName", "ticotico.exe"
+			VALUE "LegalCopyright", "Based on TIC-80, https://tic80.com (C) 2017-@VERSION_YEAR@"
+			VALUE "OriginalFilename", "ticotico.exe"
 			VALUE "ProductName", "Ticotico"
 			VALUE "ProductVersion", "@VERSION_MAJOR@.@VERSION_MINOR@.@VERSION_REVISION@.0"
 		END

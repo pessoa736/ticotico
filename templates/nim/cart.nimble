@@ -25,14 +25,14 @@ task wasmrelease, "Build wasm binary (release)":
 task buildcart, "Build optimized wasm binary and import it to tic80 cart":
   rmFile("cart.tic")
   exec("nim c -d:release -o:cart.wasm src/cart")
-  exec(&"tic80 --cli --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & exit\"")
+  exec(&"ticotico --cli --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & exit\"")
 
 task runcart, "Build optimized wasm binary and run it with tic80":
   rmFile("cart.tic")
   exec("nim c -d:release -o:cart.wasm src/cart")
-  exec(&"tic80 --skip --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & run\"")
+  exec(&"ticotico --skip --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & run\"")
 
 task debugcart, "Build wasm binary in debug mode and run it with tic80":
   rmFile("cart.tic")
   exec("nim c -o:cart.wasm src/cart")
-  exec(&"tic80 --skip --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & run\"")
+  exec(&"ticotico --skip --fs=\"{pwd}\" --cmd=\"load src/cart.tic & import binary cart.wasm & save cart.tic & run\"")

@@ -84,19 +84,19 @@ jobs:
           while read -r artifact name; do
             [ -d "dl/$artifact" ] || gh run download "${{ steps.run.outputs.id }}" -R "$GITHUB_REPOSITORY" -n "$artifact" -D "dl/$artifact"
             # an artifact forgets that the player may run, and Linux and macOS ask
-            [ ! -f "dl/$artifact/tic80" ] || chmod +x "dl/$artifact/tic80"
+            [ ! -f "dl/$artifact/ticotico" ] || chmod +x "dl/$artifact/ticotico"
             case "$artifact" in
-              tic80-android) cp dl/$artifact/tic80.apk "players/$name.apk" ;;
+              ticotico-android) cp dl/$artifact/tic80.apk "players/$name.apk" ;;
               *) (cd "dl/$artifact" && zip -qr "../../players/$name.zip" .) ;;
             esac
           done <<'LIST'
-          tic80-windows-export ticotico-windows
-          tic80-linux-export ticotico-linux
-          tic80-linux-arm64-export ticotico-linux-arm64
-          tic80-macos-export ticotico-macos-intel
-          tic80-macos-arm64-cross-export ticotico-macos-arm64
-          tic80-html ticotico-html
-          tic80-android ticotico-android
+          ticotico-windows-export ticotico-windows
+          ticotico-linux-export ticotico-linux
+          ticotico-linux-arm64-export ticotico-linux-arm64
+          ticotico-macos-export ticotico-macos-intel
+          ticotico-macos-arm64-cross-export ticotico-macos-arm64
+          ticotico-html ticotico-html
+          ticotico-android ticotico-android
           LIST
           ls -la players
 
@@ -119,7 +119,7 @@ jobs:
           different languages, Lua 5.5 (`-- lua: 5.5`) and TypeScript (`// script: ts`).
           A cart that only uses what the official one has runs on both.
 
-          - Windows, Linux and macOS: unzip and run `tic80`. They are not signed:
+          - Windows, Linux and macOS: unzip and run `ticotico`. They are not signed:
             Windows and macOS ask before opening them.
           - Android: the APK installs next to the official app (its id is
             com.nesbox.tic.fork). Its key changes with each build, so an update

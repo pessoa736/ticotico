@@ -170,7 +170,7 @@ for two.
 
 The launcher takes the name, description and icon from that metadata; without
 it the app still runs but shows the default icon. `appfs/icon32.png` is
-TIC-80's own artwork, resized from `build/linux/tic80.png`.
+TIC-80's own artwork, resized from `build/linux/ticotico.png`.
 
 ## Carts as apps
 

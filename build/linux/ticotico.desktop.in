@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Ticotico
+Comment=Fantasy computer for making, playing and sharing tiny games.
+Exec=ticotico %f
+Icon=ticotico
+Terminal=false
+Type=Application
+Categories=Game;Emulator;
+MimeType=application/x-ticotico-cart;application/x-tic80-item;image/png;
+GenericName=Fantasy computer

@@ -49,7 +49,7 @@ To build the Wasm file, execute ```make```. This generates ```cart.wasm```
 in the current directory. To run:
 
 ```
-% tic80 --fs . --cmd 'load wasmdemo.wasmp & import binary cart.wasm & run & exit'
+% ticotico --fs . --cmd 'load wasmdemo.wasmp & import binary cart.wasm & run & exit'
 ```
 
 The script ```buildwasm.sh``` contains above steps as a convenience.
@@ -58,13 +58,13 @@ To build a TIC-80 cartridge, first build the Wasm file, then build the
 cartridge file:
 
 ```
-% tic80 --fs . --cmd 'load wasmdemo.wasmp & import binary cart.wasm & save game.tic & exit'
+% ticotico --fs . --cmd 'load wasmdemo.wasmp & import binary cart.wasm & save game.tic & exit'
 ```
 
 You can then run your cartridge as follows:
 
 ```
-% tic80 --fs . --cmd 'load game.tic & run & exit'
+% ticotico --fs . --cmd 'load game.tic & run & exit'
 ```
 
 The script ```buildcart.sh``` does the above steps as a convenience.
