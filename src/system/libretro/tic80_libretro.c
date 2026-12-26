@@ -15,7 +15,7 @@
  * system.h is used for:
  * - TIC80_OFFSET_LEFT
  * - TIC80_OFFSET_TOP,
- * - TIC_NAME
+ * - TIC_BASE_NAME
  * - TIC_VERSION
  */
 #include "studio/system.h"
@@ -346,7 +346,7 @@ RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 RETRO_API void retro_get_system_info(struct retro_system_info* info)
 {
     memset(info, 0, sizeof(*info));
-    info->library_name = TIC_NAME;
+    info->library_name = TIC_BASE_NAME;
     info->library_version = TIC_VERSION;
     info->valid_extensions = "tic|png";
     info->need_fullpath = false;

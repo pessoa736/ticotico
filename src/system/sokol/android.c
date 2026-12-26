@@ -189,7 +189,7 @@ const char* android_app_folder(void)
 
             if(utf)
             {
-                snprintf(folder, sizeof folder, "%s/" TIC_NAME "/", utf);
+                snprintf(folder, sizeof folder, "%s/" TIC_FOLDER "/", utf);
                 known = true;
                 (*env)->ReleaseStringUTFChars(env, string, utf);
             }

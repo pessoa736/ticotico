@@ -5,7 +5,7 @@
 //	like a 3D card rotating around the X/Y/Z axes.
 //
 // The texture is the 2x2-tile sprite at UV (8,0)-(24,16) - with the demo
-// cartridge (cart.wasmp) that is the TIC guy.  Color 14 is the chroma key.
+// cartridge (cart.wasmp) that is the tico-tico.  Color 14 is the chroma key.
 //
 // Arrow keys: UP rotates around X, DOWN around Y, LEFT around Z and RIGHT
 // shifts the rotation center through the UV window (the warp trick).

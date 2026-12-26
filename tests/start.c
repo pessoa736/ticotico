@@ -46,14 +46,15 @@ static void testBanner(void)
     // The buffer is a screen, not a string: each row carries one line, and the
     // row the name and the version land on is the row the splash draws them on.
     assert(strstr(text + STUDIO_TEXT_BUFFER_WIDTH, TIC_NAME_FULL));
-    assert(strstr(text + 2 * STUDIO_TEXT_BUFFER_WIDTH, TIC_VERSION));
+    assert(strstr(text + 2 * STUDIO_TEXT_BUFFER_WIDTH, TIC_RELEASE));
+    assert(strstr(text + 3 * STUDIO_TEXT_BUFFER_WIDTH, "based on TIC-80"));
 
     // Nothing is left behind in the rows it does not write to.
     assert(text[0] == '\0');
     assert(text[STUDIO_TEXT_BUFFER_SIZE - 1] == '\0');
 
     assert(color[0] == tic_color_black);
-    assert(color[STUDIO_TEXT_BUFFER_SIZE - 1] == tic_color_dark_grey);
+    assert(color[STUDIO_TEXT_BUFFER_WIDTH] == tic_color_red);
 
     puts("banner ok");
 }
@@ -87,11 +88,30 @@ static void testIntro(tic_mem* tic)
             assert(channelSample(tic) == 1);
             assert(screenSum(tic) > 0);
         }
+
+        // By the end the bird stands on the last letter: its white outline is
+        // there, over the black, and so are the ends of the four stripes.
+        if(ticks == TIC80_FRAMERATE * 2)
+        {
+            s32 white = 0;
+
+            for(s32 y = 0; y < 50; y++)
+                for(s32 x = 0; x < TIC80_WIDTH; x++)
+                    white += tic_tool_peek4(tic->ram->vram.screen.data, y * TIC80_WIDTH + x) == tic_color_white;
+
+            assert(white > 100);
+
+            static const u8 Stripes[] = {tic_color_red, tic_color_light_blue, tic_color_orange, tic_color_yellow};
+
+            for(s32 i = 0; i < COUNT_OF(Stripes); i++)
+                assert(tic_tool_peek4(tic->ram->vram.screen.data, (80 + i * 3) * TIC80_WIDTH + TIC80_WIDTH - 1) == Stripes[i]);
+        }
     }
 
-    // Two seconds of pulsing and banner, and the frame that stops the chime.
+    // A second of pulsing, a second and a half of the name, and the frame that
+    // stops the chime.
     assert(start_done(start));
-    assert(ticks == 2 * TIC80_FRAMERATE + 1);
+    assert(ticks == TIC80_FRAMERATE * 5 / 2 + 1);
     assert(channelSample(tic) < 0);
 
     start_free(start);

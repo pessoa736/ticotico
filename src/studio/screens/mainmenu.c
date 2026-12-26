@@ -478,7 +478,7 @@ static const MenuItem MainMenu[] =
 #endif
         {.label = "OPTIONS", .handler = showOptionsMenu},
         {.label = ""},
-        {.label = "QUIT TIC-80", .handler = onExitStudio},
+        {.label = "QUIT TICOTICO", .handler = onExitStudio},
 };
 
 static_assert(COUNT_OF(MainMenu) == MainMenu_Quit + 1, "MainMenuCount");

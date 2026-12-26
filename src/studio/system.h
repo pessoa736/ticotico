@@ -31,11 +31,20 @@
 #define TIC_VERSION_POST ""
 #endif
 
-#define TIC_VERSION   DEF2STR(TIC_VERSION_MAJOR) "." DEF2STR(TIC_VERSION_MINOR) "." DEF2STR(TIC_VERSION_REVISION) TIC_VERSION_STATUS TIC_VERSION_BUILD TIC_VERSION_POST " (" TIC_VERSION_HASH ")"
+#define TIC_BASE_VERSION DEF2STR(TIC_VERSION_MAJOR) "." DEF2STR(TIC_VERSION_MINOR) "." DEF2STR(TIC_VERSION_REVISION) TIC_VERSION_STATUS
+
+#define TIC_VERSION   TIC_BASE_VERSION TIC_VERSION_BUILD TIC_VERSION_POST " (" TIC_VERSION_HASH ")"
 #define TIC_PACKAGE   "com.nesbox.tic"
-#define TIC_NAME      "TIC-80"
+#define TIC_NAME      "Ticotico"
 #define TIC_NAME_FULL TIC_NAME " tiny computer"
-#define TIC_TITLE     TIC_NAME_FULL " " TIC_VERSION
+// Ticotico's own version, a date; TIC_VERSION is the TIC-80 it is based on.
+#define TIC_RELEASE   TIC_VERSION_DATE TIC_VERSION_POST " (" TIC_VERSION_HASH ")"
+#define TIC_TITLE     TIC_NAME " " TIC_RELEASE
+#define TIC_BASE_NAME "TIC-80"
+#define TIC_BASED_ON  "based on " TIC_BASE_NAME
+// The folder of the carts and the settings is still the one TIC-80 made: a new
+// name here without moving what is in it would look like lost carts.
+#define TIC_FOLDER TIC_BASE_NAME
 // A dev snapshot talks to the dev site — it runs the same code from the
 // same branch, its data is disposable, and testing there cannot touch the
 // real catalogue. A release talks to production.
@@ -50,7 +59,7 @@
 #define TIC_WEBSITE_PROTOCOL "https://"
 #endif
 #define TIC_WEBSITE   TIC_WEBSITE_PROTOCOL TIC_HOST
-#define TIC_COPYRIGHT TIC_WEBSITE " (C) 2017-" TIC_VERSION_YEAR
+#define TIC_COPYRIGHT TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
 
 #ifdef __cplusplus
 extern "C"

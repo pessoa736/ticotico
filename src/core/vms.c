@@ -484,7 +484,7 @@ char* tic_core_flatten(const char* code, const tic_script* main, const char** re
             const bool header = size > 2 && strcmp(name + size - 2, ".h") == 0;
 
             if(!header && vms->files[i].script != main)
-                *reason = vms->files[i].script ? "its files are in more than one language" : "it has data files, which only this fork reads";
+                *reason = vms->files[i].script ? "its files are in more than one language" : "it has data files, which only Ticotico reads";
         }
 
         if(!*reason)
@@ -535,7 +535,7 @@ char* tic_core_flatten(const char* code, const tic_script* main, const char** re
     {
         for(s32 i = 1; i < vms->count && !*reason; i++)
             if(!vms->files[i].script)
-                *reason = "it has data files, which only this fork reads";
+                *reason = "it has data files, which only Ticotico reads";
             else if(vms->files[i].script != main)
                 *reason = "its files are in more than one language";
 

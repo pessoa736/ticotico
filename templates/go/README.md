@@ -81,7 +81,7 @@ tic80 --fs . --cmd 'new wasm & import binary build/bdr2.wasm & run'
 
 - ```examples/ttri2``` - sprite rotation: two ```ttri``` triangles with
   per-vertex z (perspective-correct texture mapping) rotating the 2x2-tile
-  sprite at UV (8,0)-(24,16) - with the demo cartridge that is the TIC guy.
+  sprite at UV (8,0)-(24,16) - with the demo cartridge that is the tico-tico.
   Build and run it with:
 
 ```

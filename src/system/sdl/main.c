@@ -1566,18 +1566,18 @@ static const char* getAppFolder()
 
 #elif defined(__EMSCRIPTEN__)
 
-    strcpy(appFolder, "/" TIC_PACKAGE "/" TIC_NAME "/");
+    strcpy(appFolder, "/" TIC_PACKAGE "/" TIC_FOLDER "/");
 
 #elif defined(__TIC_ANDROID__)
 
     strcpy(appFolder, SDL_AndroidGetExternalStoragePath());
-    const char AppFolder[] = "/" TIC_NAME "/";
+    const char AppFolder[] = "/" TIC_FOLDER "/";
     strcat(appFolder, AppFolder);
     mkdir(appFolder, 0777);
 
 #else
 
-    char* path = SDL_GetPrefPath(TIC_PACKAGE, TIC_NAME);
+    char* path = SDL_GetPrefPath(TIC_PACKAGE, TIC_FOLDER);
     strcpy(appFolder, path);
     SDL_free(path);
 
