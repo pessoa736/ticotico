@@ -2036,8 +2036,11 @@ jobs:
   # The consoles, the Pi and the web build them above; they have no runner
   # that runs the tests. On macOS they run on Intel: the arm64 runners often
   # have no room, and a test job that never starts holds back the release.
+  # A branch runs them on demand, through the dispatch above: a pull request
+  # that changes what differs between the systems wants to know before it goes
+  # in.
   desktop-tests:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
