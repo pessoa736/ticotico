@@ -25,8 +25,11 @@ static char* Clipboard;
 void tic_sys_open_path(const char* path)
 {
 }
+static char openedUrl[TICNAME_MAX];
+
 void tic_sys_open_url(const char* url)
 {
+    snprintf(openedUrl, sizeof openedUrl, "%s", url);
 }
 bool tic_sys_keyboard_text(char* text)
 {
@@ -848,7 +851,7 @@ static void testExportNative(void)
 
     hostTick(host); // the command goes out and its request becomes the test's
     assert(netCallback);
-    assert(strcmp(netUrl, "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
 
     const u8 stub[] = "stub";
     answerNetDone(stub, sizeof stub - 1);
@@ -956,7 +959,7 @@ static void testExportProgress(void)
     answerNetDone(stub, sizeof stub - 1);
 
     char expected[TICNAME_MAX * 2];
-    sprintf(expected, ">export linuxarm smoke\nGET %s [100%%]\nsmoke exported :)\n>\n", netUrl);
+    sprintf(expected, ">export linuxarm smoke\nGET %s [100%%]\nsmoke exported :)\n>\n", netUrl + STRLEN(TIC_ASSETS));
 
     char screen[1024];
     screenFrom(host, ">export linuxarm smoke", screen, sizeof screen);
@@ -993,7 +996,7 @@ static void testExportError(void)
     assert(!netCallback);
 
     char expected[TICNAME_MAX * 2];
-    sprintf(expected, ">export linuxarm smoke\nGET %s [50%%]\nfile downloading error :(\n>\n", netUrl);
+    sprintf(expected, ">export linuxarm smoke\nGET %s [50%%]\nfile downloading error :(\n>\n", netUrl + STRLEN(TIC_ASSETS));
 
     char screen[1024];
     screenFrom(host, ">export linuxarm smoke", screen, sizeof screen);
@@ -1015,11 +1018,11 @@ static void testExportRetry(void)
 
     hostTick(host);
     assert(netCallback);
-    assert(strcmp(netUrl, "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
 
     answerNetError();
     assert(netCallback);
-    assert(strcmp(netUrl, "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
+    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/linuxarm") == 0);
 
     answerNetError();
     assert(netCallback);
@@ -1047,7 +1050,7 @@ static void testExportHtmlPageRetry(void)
 
     hostTick(host);
     assert(netCallback);
-    assert(strcmp(netUrl, "/export/" TIC_VERSION_DIR "/html") == 0);
+    assert(strcmp(netUrl, TIC_ASSETS "/export/" TIC_VERSION_DIR "/html") == 0);
 
     // The stub arrives; the page is asked for.
     const u8 stub[] = "stub";
@@ -1055,7 +1058,7 @@ static void testExportHtmlPageRetry(void)
     assert(netCallback);
 
     char page[TICNAME_MAX];
-    sprintf(page, "/js/" TIC_VERSION_DIR "/index.html");
+    sprintf(page, TIC_ASSETS "/js/" TIC_VERSION_DIR "/index.html");
     assert(strcmp(netUrl, page) == 0);
 
     answerNetError();
@@ -1098,7 +1101,7 @@ static void testExportHtmlStubRetry(void)
     assert(netCallback);
 
     char page[TICNAME_MAX];
-    sprintf(page, "/js/" TIC_VERSION_DIR "/index.html");
+    sprintf(page, TIC_ASSETS "/js/" TIC_VERSION_DIR "/index.html");
     assert(strcmp(netUrl, page) == 0);
 
     // The page's own three attempts, none spent by the stub's retry.
@@ -3181,9 +3184,127 @@ static void testScriptOrder(void)
 }
 #endif
 
+// What GitHub says of the newest version, in the order it says it: the first
+// date is the version's, the later ones are its files'.
+static const char* releaseJson(const char* tag, const char* time)
+{
+    static char json[1024];
+
+    snprintf(json, sizeof json,
+             "[\n  {\n    \"url\": \"https://api.github.com/1\",\n    \"author\": {\"login\": \"bot[x]\"},\n"
+             "    \"tag_name\": \"%s\",\n    \"prerelease\": true,\n    \"created_at\": \"%s\",\n"
+             "    \"assets\": [{\"name\": \"a.zip\", \"created_at\": \"2999-01-01T00:00:00Z\"}],\n"
+             "    \"body\": \"- new {x} ]\"\n  }\n]\n",
+             tag, time);
+
+    return json;
+}
+
+// GitHub's order for versions of one day: by the commit in the name, so the
+// newest can come after an older one.
+static const char* unorderedJson(void)
+{
+    return "[{\"tag_name\": \"ticotico-2999.12.31-9084830\", \"created_at\": \"2999-12-31T12:24:57Z\", \"assets\": []},"
+           "{\"tag_name\": \"ticotico-2999.12.31-8ff60bc\", \"created_at\": \"2999-12-31T12:57:32Z\", \"assets\": []},"
+           "{\"tag_name\": \"ticotico-2999.12.31-8072886\", \"created_at\": \"2999-12-31T10:35:12Z\", \"assets\": []}]";
+}
+
+static void clickText(Host* host, s32 offset)
+{
+    tic_point point =
+        {
+            offset % ConsoleRow * TIC_FONT_WIDTH,
+            offset / ConsoleRow * (TIC_FONT_HEIGHT + 1),
+        };
+
+    mouseAt(host, point, true);
+    hostTick(host);
+}
+
+// A console that asked for the newest version and got this answer.
+static Host* hostRelease(const char* json)
+{
+    Host* host = hostNew(NULL);
+    host->config.checkNewVersion = true;
+
+    hostBoot(host);
+    assert(strcmp(netUrl, TIC_RELEASES_API) == 0);
+    answerNetDone(json, (s32)strlen(json));
+
+    return host;
+}
+
+// A newer version is told once, under the banner, and a click on it opens the
+// page; this build's own version, an older one and a tag that is not
+// Ticotico's say nothing.
+static void testNewVersion(void)
+{
+    static const char Tag[] = "ticotico-2999.12.31-0a1b2c3";
+    static const char Time[] = "2999-12-31T10:00:00Z";
+    static const char Notice[] = " new version 2999.12.31 (0a1b2c3)";
+
+    {
+        Host* host = hostRelease(releaseJson(Tag, Time));
+
+        const s32 offset = found(host, Notice);
+        assert(offset == 4 * ConsoleRow);
+        assert(said(host, TIC_COPYRIGHT) && said(host, "hello!"));
+
+        openedUrl[0] = '\0';
+        clickText(host, offset + 1);
+        assert(openedUrl[0] == '\0');
+
+        clickText(host, offset + 14);
+        assert(strcmp(openedUrl, TIC_RELEASES) == 0);
+
+        // cleared from the screen, its place opens nothing
+        openedUrl[0] = '\0';
+        memset(host->console->text, 0, ConsoleSpan);
+        clickText(host, offset + 14);
+        assert(openedUrl[0] == '\0');
+
+        hostFree(host);
+    }
+
+    {
+        Host* host = hostRelease(unorderedJson());
+        assert(said(host, " new version 2999.12.31 (8ff60bc)"));
+        hostFree(host);
+    }
+
+    static const struct
+    {
+        const char* tag;
+        const char* time;
+    } Quiet[] =
+        {
+            {"ticotico-2999.12.31-0a1b2c3", TIC_VERSION_TIME},
+            {"ticotico-2020.01.01-0a1b2c3", "2020-01-01T10:00:00Z"},
+            {"v9.9.9", "2999-12-31T10:00:00Z"},
+            {"ticotico-latest", "2999-12-31T10:00:00Z"},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Quiet); i++)
+    {
+        Host* host = hostRelease(releaseJson(Quiet[i].tag, Quiet[i].time));
+        assert(!said(host, "new version"));
+        hostFree(host);
+    }
+
+    static const char* const Broken[] = {"", "[]", "[{", "{\"message\":\"rate limit\"}", "}{"};
+
+    for(s32 i = 0; i < COUNT_OF(Broken); i++)
+    {
+        Host* host = hostRelease(Broken[i]);
+        assert(!said(host, "new version"));
+        hostFree(host);
+    }
+}
+
 int main(void)
 {
     testMoves();
+    testNewVersion();
     testConfirmNo();
     testLoad();
     testLoadBareName();

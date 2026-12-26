@@ -350,7 +350,7 @@ jobs:
               -DBUILD_SOKOL=ON -DBUILD_SDL=OFF \
               -DBUILD_WITH_ALL=ON -DBUILD_TOUCH_INPUT=ON -DBUILD_PRO=ON
           cmake --build build-android-pro --parallel
-          build/android-sokol/apk.sh build-android-pro/bin/libtic80.so build/android-sokol/tic80-pro.apk
+          build/android-sokol/apk.sh build-android-pro/bin/libtic80.so build/android-sokol/tic80-pro.apk com.nesbox.tic
 
       - name: Check the APK
         run: |

@@ -24,7 +24,7 @@ import java.util.Locale;
 public class TICDocumentsProvider extends DocumentsProvider {
     private static final String ROOT = "root";
     private static final String ALL_MIME_TYPES = "*/*";
-    private static final String USER_DIR_NAME = "TIC-80";
+    private static final String USER_DIR_NAME = "Ticotico";
 
     private static final String[] DEFAULT_ROOT_PROJECTION = new String[]{
             Root.COLUMN_ROOT_ID,

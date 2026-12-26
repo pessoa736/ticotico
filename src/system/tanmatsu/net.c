@@ -487,7 +487,7 @@ void tic_net_request(tic_net* net, net_method method, const char* url, const net
         return;
     }
 
-    snprintf(get->url, sizeof(get->url), "%s%s", net->host, url);
+    snprintf(get->url, sizeof(get->url), "%s%s", strncmp(url, "https://", 8) == 0 ? "" : net->host, url);
     get->callback = callback;
     get->calldata = calldata;
     get->method = method;

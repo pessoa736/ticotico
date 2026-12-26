@@ -209,6 +209,15 @@ struct Console
         s32 codeSize;
     } login;
 #endif
+    // The line that says a newer version is out, and its place in the text: a
+    // click opens the page.
+    struct
+    {
+        char text[TICNAME_MAX];
+        s32 block;
+        s32 size;
+    } release;
+
     bool fsPending; // the command's filesystem operation has not answered yet
     bool failed;    // a command failed or was refused; the CLI run exits non-zero
 

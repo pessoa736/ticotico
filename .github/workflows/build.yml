@@ -32,6 +32,9 @@ on:
         required: true
       RELEASE_KEY_PASSWORD:
         required: true
+      # Ticotico's own key, which signs the APK of the sokol build.
+      ANDROID_KEY:
+        required: false
       # The windows job signs a release exe with this; same rule as above.
       SIGNPATH_API_TOKEN:
         required: true
@@ -1284,8 +1287,8 @@ jobs:
         with:
           packages: "build-tools;35.0.0 platforms;android-31 ndk;30.0.16248370"
 
-      # The APK's version comes from the last vX.Y.Z tag, and a fork does not
-      # carry the official tags: they come from the official repository.
+      # The TIC-80 this is based on is named by the last vX.Y.Z tag, and this
+      # repository does not carry the official tags.
       - name: The official version tags
         run: git fetch --no-recurse-submodules https://github.com/nesbox/TIC-80.git 'refs/tags/v*:refs/tags/v*'
 
@@ -1299,27 +1302,30 @@ jobs:
           key: ccache-${{ github.job }}-${{ runner.arch }}-${{ github.sha }}
           restore-keys: ccache-${{ github.job }}-${{ runner.arch }}-
 
+      # An APK updates another only if the same key signed both: the key is a
+      # repository secret, and never changes. ANDROID_KEY is the keystore in
+      # base64; its password hides nothing, the secret is the keystore itself.
       - name: Build
         env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
           export ANDROID_NDK="$ANDROID_HOME/ndk/30.0.16248370"
 
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" = "true" ]; then
-              export UNSIGNED=1
-              echo "fork pull request: no repository secrets, the APKs are unsigned"
-          elif [ -z "$RELEASE_STORE_PASSWORD" ]; then
-              # This fork has no release key of its own yet: a key made for
-              # this run signs the APKs, so they install, but each build has a
-              # different one and an update needs the old one uninstalled.
-              export RELEASE_STORE_FILE="$RUNNER_TEMP/fork.keystore" RELEASE_KEY_ALIAS=fork
-              export RELEASE_STORE_PASSWORD=$(openssl rand -hex 16)
-              export RELEASE_KEY_PASSWORD=$RELEASE_STORE_PASSWORD
-              keytool -genkeypair -keystore "$RELEASE_STORE_FILE" -alias fork -keyalg RSA -keysize 2048 \
-                  -validity 10000 -storepass "$RELEASE_STORE_PASSWORD" -keypass "$RELEASE_KEY_PASSWORD" \
-                  -dname "CN=TIC-80 fork, O=pessoa736" -noprompt
-              echo "no release key: the APKs are signed with a key made for this build"
+          export RELEASE_STORE_FILE="$RUNNER_TEMP/ticotico.p12" RELEASE_KEY_ALIAS=ticotico
+          export RELEASE_STORE_PASSWORD=ticotico RELEASE_KEY_PASSWORD=ticotico
+
+          if [ -n "$ANDROID_KEY" ]; then
+              echo "$ANDROID_KEY" | base64 -d > "$RELEASE_STORE_FILE"
+          elif [ "$GITHUB_REPOSITORY" = pessoa736/ticotico ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+              echo "the ANDROID_KEY secret is not set: this APK could not update the one before it" >&2
+              exit 1
+          else
+              # A fork, or its pull request, is handed no secrets: a key made
+              # for this run signs the APKs, so they install.
+              keytool -genkeypair -keystore "$RELEASE_STORE_FILE" -storetype PKCS12 -alias ticotico \
+                  -keyalg RSA -keysize 2048 -validity 10000 -storepass ticotico \
+                  -dname "CN=Ticotico test build" -noprompt
+              echo "no ANDROID_KEY: the APKs are signed with a key made for this build"
           fi
 
           common=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake"
@@ -1331,13 +1337,16 @@ jobs:
 
           cmake -S . -B build-android -G Ninja "${common[@]}"
           cmake --build build-android --parallel
-          build/android-sokol/apk.sh build-android/bin/libtic80.so build/android-sokol/tic80.apk com.nesbox.tic.fork
+          build/android-sokol/apk.sh build-android/bin/libtic80.so build/android-sokol/tic80.apk io.github.pessoa736.ticotico
 
           cmake -S . -B build-android-surf -G Ninja "${common[@]}" -DBUILD_EDITORS=OFF -DBUILD_SURF=ON
           cmake --build build-android-surf --parallel
-          build/android-sokol/apk.sh build-android-surf/bin/libtic80.so build/android-sokol/tic80-surf.apk com.nesbox.tic.fork.surf
+          build/android-sokol/apk.sh build-android-surf/bin/libtic80.so build/android-sokol/tic80-surf.apk io.github.pessoa736.ticotico.surf
 
       - name: Check what each APK carries
+        env:
+          SIGNED: ${{ secrets.ANDROID_KEY && '1' || '' }}
+          CERTIFICATE: 1bf7f4ec51782c5b882013f8b6978e8309128ee4a29a0b9422be0525677d9ed9
         run: |
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
 
@@ -1358,6 +1367,11 @@ jobs:
           }
 
           for apk in tic80 tic80-surf; do
+            # the certificate of the one key, or the APK updates nobody's app
+            [ -z "$SIGNED" ] || "$TOOLS/apksigner" verify --print-certs "build/android-sokol/$apk.apk" | grep -q "SHA-256 digest: $CERTIFICATE" || {
+              echo "$apk is not signed with Ticotico's key: is the ANDROID_KEY secret the right one?" >&2
+              exit 1
+            }
             unzip -l "build/android-sokol/$apk.apk" | grep -q "classes.dex" || {
               echo "$apk carries no dex — the documents provider is missing" >&2
               exit 1
@@ -1376,8 +1390,8 @@ jobs:
               exit 1
             }
             case "$apk" in
-              tic80) authority=com.nesbox.tic.fork.documents ;;
-              tic80-surf) authority=com.nesbox.tic.fork.surf.documents ;;
+              tic80) authority=io.github.pessoa736.ticotico.documents ;;
+              tic80-surf) authority=io.github.pessoa736.ticotico.surf.documents ;;
             esac
             echo "$manifest" | grep -q "TICDocumentsProvider" || {
               echo "$apk's manifest has no documents provider" >&2
@@ -1394,11 +1408,11 @@ jobs:
             "$TOOLS/aapt2" dump badging "build/android-sokol/$apk.apk" | grep "^package:"
           done
 
-          "$TOOLS/aapt2" dump badging build/android-sokol/tic80.apk | grep -q "package: name='com.nesbox.tic.fork'" || {
+          "$TOOLS/aapt2" dump badging build/android-sokol/tic80.apk | grep -q "package: name='io.github.pessoa736.ticotico'" || {
             echo "the editors APK has the wrong package id" >&2
             exit 1
           }
-          "$TOOLS/aapt2" dump badging build/android-sokol/tic80-surf.apk | grep -q "package: name='com.nesbox.tic.fork.surf'" || {
+          "$TOOLS/aapt2" dump badging build/android-sokol/tic80-surf.apk | grep -q "package: name='io.github.pessoa736.ticotico.surf'" || {
             echo "the browser-only APK has the wrong package id" >&2
             exit 1
           }
