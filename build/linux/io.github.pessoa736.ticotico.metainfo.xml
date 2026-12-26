@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+    <id>io.github.pessoa736.ticotico</id>
+    <launchable type="desktop-id">ticotico.desktop</launchable>
+    <name>Ticotico</name>
+    <summary>Fantasy computer for making, playing and sharing tiny games</summary>
+    <metadata_license>CC0-1.0</metadata_license>
+    <project_license>MIT</project_license>
+    <description>
+        <p>
+           Ticotico is a free and open source fantasy computer for making, playing
+           and sharing tiny games, based on TIC-80 by Vadim Grigoruk (Nesbox).
+        </p>
+        <p>
+           It has built-in tools for development: code, sprites, maps, sound
+           editors and the command line, which is enough to create a mini retro
+           game. A game is packaged into a cartridge file.
+        </p>
+        <p>
+           To make a retro styled game, the whole process of creation and execution
+           takes place under some technical limitations: 240x136 pixel display,
+           16 color palette, 256 8x8 color sprites, 4 channel sound, etc.
+        </p>
+    </description>
+    <url type="homepage">https://github.com/pessoa736/ticotico</url>
+    <url type="bugtracker">https://github.com/pessoa736/ticotico/issues</url>
+    <developer id="io.github.pessoa736">
+        <name>pessoa736</name>
+    </developer>
+    <content_rating type="oars-1.1"/>
+</component>

@@ -45,7 +45,7 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(exe);
 
-    const run_cart = b.addSystemCommand(&[_][]const u8{ "tic80", "--skip", "--fs", ".", "--cmd" });
+    const run_cart = b.addSystemCommand(&[_][]const u8{ "ticotico", "--skip", "--fs", ".", "--cmd" });
     run_cart.step.dependOn(b.getInstallStep());
     run_cart.addArtifactArg2(exe, .{ .prefix = "load cart.wasmp & import binary ", .suffix = " & save & run & quit" });
 

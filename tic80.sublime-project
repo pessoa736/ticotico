@@ -10,7 +10,7 @@
             [
                 {
                     "name": "run",
-                    "shell_cmd": "ninja tic80 && bin/tic80 --skip"
+                    "shell_cmd": "ninja tic80 && bin/ticotico --skip"
                 },
                 {
                     "name": "fresh",

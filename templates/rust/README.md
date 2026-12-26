@@ -28,7 +28,7 @@ cargo build --release --target=wasm32-unknown-unknown
 To import the resulting WASM to a cartridge named `game.tic`:
 
 ```bash
-tic80 --fs . --cmd 'new wasm & import binary target/wasm32-unknown-unknown/release/cart.wasm & save game'
+ticotico --fs . --cmd 'new wasm & import binary target/wasm32-unknown-unknown/release/cart.wasm & save game'
 ```
 
 Or from the TIC-80 console:

@@ -27,7 +27,7 @@ if(NINTENDO_SWITCH)
             NACP   tic80.nacp
             ICON   ${CMAKE_SOURCE_DIR}/build/nswitch/icon.jpg
             #ROMFS  ${CMAKE_SOURCE_DIR}/build/nswitch/romfs
-            OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tic80.nro)
+            OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ticotico.nro)
     
         dkp_target_generate_symbol_list(${TIC80_TARGET})
     endif()

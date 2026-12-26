@@ -15,13 +15,13 @@ zig build
 To import the resulting WASM to a cartridge:
 
 ```
-tic80 --fs . --cmd 'load cart.wasmp & import binary zig-out/bin/cart.wasm & save'
+ticotico --fs . --cmd 'load cart.wasmp & import binary zig-out/bin/cart.wasm & save'
 ```
 
 Or from the TIC-80 console:
 
 ```
-tic80 --fs .
+ticotico --fs .
 
 load cart.wasmp
 import binary zig-out/bin/cart.wasmp

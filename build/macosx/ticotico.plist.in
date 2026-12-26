@@ -5,17 +5,17 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>TIC-80</string>
+  <string>Ticotico</string>
   <key>CFBundleExecutable</key>
-  <string>tic80</string>
+  <string>ticotico</string>
   <key>CFBundleIconFile</key>
-  <string>tic80.icns</string>
+  <string>ticotico.icns</string>
   <key>CFBundleIdentifier</key>
-  <string>com.nesbox.tic</string>
+  <string>io.github.pessoa736.ticotico</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>TIC-80</string>
+  <string>Ticotico</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -23,7 +23,7 @@
   <key>CFBundleVersion</key>
   <string>@VERSION_MAJOR@.@VERSION_MINOR@.@VERSION_REVISION@</string>
   <key>NSHumanReadableCopyright</key>
-  <string>https://tic80.com © 2017-@VERSION_YEAR@</string>
+  <string>Based on TIC-80, https://tic80.com © 2017-@VERSION_YEAR@</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

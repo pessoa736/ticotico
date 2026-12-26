@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ticotico-cart">
+    <comment>Ticotico cartridge</comment>
+    <glob pattern="*.tico"/>
+  </mime-type>
+  <!-- the type TIC-80 installs, under its name: with both on one machine,
+       a .tic opens in either -->
   <mime-type type="application/x-tic80-item">
     <comment>TIC-80 cartridge</comment>
-    <glob pattern="*.tico"/>
     <glob pattern="*.tic"/>
   </mime-type>
 </mime-info>

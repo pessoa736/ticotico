@@ -235,4 +235,11 @@ include(cmake/libretro.cmake)
 include(cmake/n3ds.cmake)
 include(cmake/nswitch.cmake)
 
+# The program's own name. The target stays tic80, and so do the page's files,
+# which a site asks for by name, Android's library and the export stubs, which
+# are named by their TIC80_TARGET.
+if(TARGET tic80 AND NOT EMSCRIPTEN AND NOT ANDROID AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH)
+    set_target_properties(tic80 PROPERTIES OUTPUT_NAME ticotico)
+endif()
+
 include(cmake/install.cmake)

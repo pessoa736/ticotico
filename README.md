@@ -141,7 +141,7 @@ cmake -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_
 cmake --build . --config Release --parallel
 ```
 
-You'll find `tic80.exe` in `TIC-80\build\bin`.
+You'll find `ticotico.exe` in `TIC-80\build\bin`.
 
 The default system layer is sokol. To build the SDL version instead, add `-DBUILD_SDL=On -DBUILD_SOKOL=Off -DBUILD_SDLGPU=On` to the `cmake` line.
 
@@ -170,7 +170,7 @@ cmake -G "Visual Studio 16 2019" -A Win32 -T v141_xp -DCMAKE_BUILD_TYPE=Release 
 cmake --build . --config Release --parallel
 ```
 
-You'll find `tic80.exe` in `TIC-80\build\bin`.
+You'll find `ticotico.exe` in `TIC-80\build\bin`.
 
 ### MSYS2 / MINGW
 
@@ -197,7 +197,7 @@ $numCPUs = [Environment]::ProcessorCount
 mingw32-make "-j$numCPUs"
 ```
 
-You'll find `tic80.exe` in `TIC-80\build\bin`.
+You'll find `ticotico.exe` in `TIC-80\build\bin`.
 
 ## Linux
 
@@ -287,13 +287,13 @@ cmake --build build --config Release
 To create an application icon for a development version, use the plist that the configure step generates and the icon shipped in `build/macosx`. The Xcode generator puts the binary in the `Release` configuration folder:
 ```
 mkdir -p ~/Applications/tic80dev.app/Contents/{MacOS,Resources}
-cp -f build/macosx/tic80.plist ~/Applications/tic80dev.app/Contents/Info.plist
-cp -f build/macosx/tic80.icns ~/Applications/tic80dev.app/Contents/Resources
-cat > ~/Applications/tic80dev.app/Contents/MacOS/tic80 <<EOF
+cp -f build/macosx/ticotico.plist ~/Applications/tic80dev.app/Contents/Info.plist
+cp -f build/macosx/ticotico.icns ~/Applications/tic80dev.app/Contents/Resources
+cat > ~/Applications/tic80dev.app/Contents/MacOS/ticotico <<EOF
 #!/bin/sh
-exec "$PWD/build/bin/Release/tic80" --skip >/dev/null
+exec "$PWD/build/bin/Release/ticotico" --skip >/dev/null
 EOF
-chmod +x ~/Applications/tic80dev.app/Contents/MacOS/tic80
+chmod +x ~/Applications/tic80dev.app/Contents/MacOS/ticotico
 ```
 
 ## FreeBSD
@@ -321,10 +321,10 @@ sudo ln -s /usr/local/lib/dri/swrast_dri.so /usr/local/lib/dri-devel/
 # Install instructions
 
 ## Linux
-- Build with `cmake --build . --parallel` and locate the binary at `TIC-80/build/bin/tic80`.
+- Build with `cmake --build . --parallel` and locate the binary at `TIC-80/build/bin/ticotico`.
 - To install system-wide run `sudo cmake --install .` from the build directory.
 
-TIC-80 can now be run with `tic80` (if installed) or `./tic80` (with no installation).
+Ticotico can now be run with `ticotico` (if installed) or `./ticotico` (with no installation).
 
 ## Legacy iOS / tvOS
 There is no iOS or tvOS build in the releases; the native Apple backend is macOS only. These community forks were built from much older versions:

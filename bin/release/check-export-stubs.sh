@@ -8,7 +8,7 @@
 #   check-export-stubs.sh [--client <path>] [--site <url>] [--dir <name>] [--keep]
 #
 #   client  the PRO client to drive; defaults to $TIC80_CLIENT, then to
-#           build/bin/tic80 in this checkout
+#           build/bin/ticotico in this checkout
 #   site    https://dev.tic80.com by default
 #   dir     the directory the site serves stubs from, /export/<dir>/; read from
 #           the client being checked by default — its own version.h carries it
@@ -36,7 +36,7 @@
 #      while a *release* client on either site asks its tag, which is what
 #      scripts/deploy-client.sh <version> dev lays. The check is only as new
 #      as the last deploy either way.
-#   3. ./bin/release/check-export-stubs.sh --client <build>/bin/tic80
+#   3. ./bin/release/check-export-stubs.sh --client <build>/bin/ticotico
 #      One line per path, then "passed N, failed 0". A stub that came back
 #      with its editors, one that differs from the served file, a missing page
 #      or cartridge: each prints FAIL with the reason. --keep leaves the
@@ -60,7 +60,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SELF_DIR/../.." && pwd)"
 
 SITE="https://dev.tic80.com"
-CLIENT="${TIC80_CLIENT:-$REPO/build/bin/tic80}"
+CLIENT="${TIC80_CLIENT:-$REPO/build/bin/ticotico}"
 DIR=""
 KEEP=0
 

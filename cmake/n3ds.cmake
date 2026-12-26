@@ -26,5 +26,5 @@ if(NINTENDO_3DS)
     ctr_create_3dsx(${TIC80_TARGET}
         SMDH   tic80.smdh
         ROMFS  ${CMAKE_SOURCE_DIR}/build/n3ds/romfs
-        OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tic80.3dsx)
+        OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/ticotico.3dsx)
 endif()

@@ -33,7 +33,7 @@ To build the wasm file, execute ```make```.  This generates
 Or manually:
 
 ```
-% tic80 --fs . --cmd 'load cart.wasmp & import binary build/cart.wasm & save game.tic & run & exit'
+% ticotico --fs . --cmd 'load cart.wasmp & import binary build/cart.wasm & save game.tic & run & exit'
 ```
 
 If your TIC-80 build cannot load text cartridges (non-PRO builds), create the
@@ -60,7 +60,7 @@ starts at 0x18000 (```tic80.WASM_FREE_RAM```).
 
 ```
 make pix
-tic80 --fs . --cmd 'new wasm & import binary build/pix.wasm & run'
+ticotico --fs . --cmd 'new wasm & import binary build/pix.wasm & run'
 ```
 
 - ```examples/bdr``` - screen shake glitch via the BDR callback, inspired by
@@ -68,7 +68,7 @@ tic80 --fs . --cmd 'new wasm & import binary build/pix.wasm & run'
 
 ```
 make bdr
-tic80 --fs . --cmd 'new wasm & import binary build/bdr.wasm & run'
+ticotico --fs . --cmd 'new wasm & import binary build/bdr.wasm & run'
 ```
 
 - ```examples/bdr2``` - per-scanline palette gradient (>16 colors) via the
@@ -76,7 +76,7 @@ tic80 --fs . --cmd 'new wasm & import binary build/bdr.wasm & run'
 
 ```
 make bdr2
-tic80 --fs . --cmd 'new wasm & import binary build/bdr2.wasm & run'
+ticotico --fs . --cmd 'new wasm & import binary build/bdr2.wasm & run'
 ```
 
 - ```examples/ttri2``` - sprite rotation: two ```ttri``` triangles with
@@ -86,7 +86,7 @@ tic80 --fs . --cmd 'new wasm & import binary build/bdr2.wasm & run'
 
 ```
 make ttri2
-tic80 --fs . --cmd 'load cart.wasmp & import binary build/ttri2.wasm & save game.tic & run'
+ticotico --fs . --cmd 'load cart.wasmp & import binary build/ttri2.wasm & save game.tic & run'
 ```
 
 - ```examples/ttri``` - textured triangles with a UV window scaled by the
@@ -94,7 +94,7 @@ tic80 --fs . --cmd 'load cart.wasmp & import binary build/ttri2.wasm & save game
 
 ```
 make ttri
-tic80 --fs . --cmd 'new wasm & import binary build/ttri.wasm & run'
+ticotico --fs . --cmd 'new wasm & import binary build/ttri.wasm & run'
 ```
 
 ## Important notes

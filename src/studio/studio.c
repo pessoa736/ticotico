@@ -4103,7 +4103,7 @@ static StartArgs parseArgs(s32 argc, char** argv)
 {
     static const char* const usage[] =
         {
-            "tic80 [cart] [options]",
+            "ticotico [cart] [options]",
             NULL,
         };
 

@@ -71,8 +71,8 @@ jobs:
 
       - uses: actions/download-artifact@v6
         with:
-          name: tic80-macos-arm64
-          path: artifacts/tic80-macos-arm64
+          name: ticotico-macos-arm64
+          path: artifacts/ticotico-macos-arm64
 
       - name: Build the dmg and app bundle
         env:
@@ -93,7 +93,7 @@ jobs:
           SHORT="${VER%.*}"
           # make-dmg.sh writes both the dmg and the zipped .app bundle; the
           # bundle is what the itch.io jobs push for macOS.
-          bash bin/release/make-dmg.sh artifacts/tic80-macos-arm64 out "$VER" "$SHORT" "-arm64"
+          bash bin/release/make-dmg.sh artifacts/ticotico-macos-arm64 out "$VER" "$SHORT" "-arm64"
 
       - uses: actions/upload-artifact@v6
         with:
@@ -102,7 +102,7 @@ jobs:
           # published a draft without the macOS assets and only then broken
           # stage-itch.sh, after the Windows and Linux channels were pushed
           if-no-files-found: error
-          name: tic80-mac-pkg-arm64
+          name: ticotico-mac-pkg-arm64
           path: |
             out/*.dmg
             out/*.app.zip
@@ -116,8 +116,8 @@ jobs:
 
       - uses: actions/download-artifact@v6
         with:
-          name: tic80-macos
-          path: artifacts/tic80-macos
+          name: ticotico-macos
+          path: artifacts/ticotico-macos
 
       - name: Build the dmg and app bundle
         env:
@@ -134,12 +134,12 @@ jobs:
           : "${APPLE_TEAM_ID:?APPLE_TEAM_ID secret is not set}"
           VER="${GITHUB_REF_NAME#v}"
           SHORT="${VER%.*}"
-          bash bin/release/make-dmg.sh artifacts/tic80-macos out "$VER" "$SHORT" ""
+          bash bin/release/make-dmg.sh artifacts/ticotico-macos out "$VER" "$SHORT" ""
 
       - uses: actions/upload-artifact@v6
         with:
           if-no-files-found: error
-          name: tic80-mac-pkg-intel
+          name: ticotico-mac-pkg-intel
           path: |
             out/*.dmg
             out/*.app.zip
@@ -157,11 +157,11 @@ jobs:
           path: flat
       - uses: actions/download-artifact@v6
         with:
-          name: tic80-mac-pkg-arm64
+          name: ticotico-mac-pkg-arm64
           path: flat
       - uses: actions/download-artifact@v6
         with:
-          name: tic80-mac-pkg-intel
+          name: ticotico-mac-pkg-intel
           path: flat
 
       # A re-pushed tag runs the whole pipeline again, and the steps below must

@@ -151,7 +151,7 @@ build/vendor/sdl2/sdl2-config
 build/vendor/sdl2/sdl2.pc
 build/bin/bin2txt
 build/bin/sdl-renderer
-build/bin/tic80
+build/bin/ticotico
 out/
 build/bin/
 build/vendor/curl/libcurl.pc
@@ -173,7 +173,7 @@ build/*.sln
 build/.local/
 build/*.dir/
 build/x64/
-build/linux/tic80.desktop
+build/linux/ticotico.desktop
 build/compile_commands.json
 build/*.dmg
 build/_CPack_Packages

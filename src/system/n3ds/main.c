@@ -580,7 +580,7 @@ static void keyboard_update(void)
 
 int main(int argc, char** argv)
 {
-    char* backup_argv[] = {"/3ds/tic80/tic80.3dsx", 0};
+    char* backup_argv[] = {"/3ds/tic80/ticotico.3dsx", 0};
     int argc_used = argc;
     char** argv_used = argv;
 
