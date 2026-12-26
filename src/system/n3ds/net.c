@@ -324,7 +324,12 @@ static void n3ds_net_get_thread(net_ctx* ctx)
 
 static void n3ds_net_apply_url(net_ctx* ctx, const char* url)
 {
-    snprintf(ctx->url, URL_SIZE, "http://%s%s", ctx->net->host, url);
+    static const char Https[] = "https://";
+
+    if(strncmp(url, Https, STRLEN(Https)) == 0)
+        snprintf(ctx->url, URL_SIZE, "http://%s", url + STRLEN(Https));
+    else
+        snprintf(ctx->url, URL_SIZE, "http://%s%s", ctx->net->host, url);
 }
 
 tic_net* tic_net_create(const char* host)

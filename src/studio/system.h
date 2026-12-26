@@ -46,21 +46,29 @@
 // own, TIC_NAME, copied from this one (src/system/folder.h); the web player and
 // Android still use this name, in a storage no TIC-80 shares.
 #define TIC_FOLDER TIC_BASE_NAME
-// A dev snapshot talks to the dev site — it runs the same code from the
-// same branch, its data is disposable, and testing there cannot touch the
-// real catalogue. A release talks to production.
-#if TIC_VERSION_IS_RELEASE
+// The catalogue, the shelf and the account are TIC-80's own site.
 #define TIC_HOST "tic80.com"
-#else
-#define TIC_HOST "dev.tic80.com"
-#endif
 #if defined(__TIC_WIN7__)
 #define TIC_WEBSITE_PROTOCOL "http://"
 #else
 #define TIC_WEBSITE_PROTOCOL "https://"
 #endif
-#define TIC_WEBSITE   TIC_WEBSITE_PROTOCOL TIC_HOST
-#define TIC_COPYRIGHT TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
+#define TIC_WEBSITE TIC_WEBSITE_PROTOCOL TIC_HOST
+// Where `export` takes the player from. Each site lays out what the builds of
+// its own line ask for (TIC_VERSION_DIR): a snapshot's line is on the dev site
+// alone. A page asks the server it came from.
+#if defined(__EMSCRIPTEN__)
+#define TIC_ASSETS ""
+#elif TIC_VERSION_IS_RELEASE
+#define TIC_ASSETS TIC_WEBSITE
+#else
+#define TIC_ASSETS TIC_WEBSITE_PROTOCOL "dev.tic80.com"
+#endif
+// Where Ticotico's versions come out: the page, and what GitHub says of the
+// newest one. Every version is a pre-release, which `releases/latest` skips.
+#define TIC_RELEASES     "https://github.com/pessoa736/ticotico/releases"
+#define TIC_RELEASES_API "https://api.github.com/repos/pessoa736/ticotico/releases?per_page=1"
+#define TIC_COPYRIGHT    TIC_BASED_ON " (C) 2017-" TIC_VERSION_YEAR " Nesbox"
 
 #ifdef __cplusplus
 extern "C"

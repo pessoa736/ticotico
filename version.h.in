@@ -8,3 +8,4 @@
 #define TIC_VERSION_YEAR        "@VERSION_YEAR@"
 #define TIC_VERSION_HASH        "@VERSION_HASH@"
 #define TIC_VERSION_DATE        "@VERSION_DATE@"
+#define TIC_VERSION_TIME        "@VERSION_TIME@"

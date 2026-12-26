@@ -269,7 +269,7 @@ void tic_net_request(tic_net* net, net_method method, const char* url, const net
 
     ctx->net = net;
 
-    snprintf(ctx->url, sizeof ctx->url, "%s%s", net->host, url);
+    snprintf(ctx->url, sizeof ctx->url, "%s%s", strncmp(url, "https://", 8) == 0 ? "" : net->host, url);
     ctx->state = RS_RUNNING;
 
     ctx->callback = callback;

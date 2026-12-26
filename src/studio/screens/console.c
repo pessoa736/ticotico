@@ -75,7 +75,8 @@
 #define CONSOLE_CURSOR_BLINK_PERIOD TIC80_FRAMERATE
 #define CONSOLE_CURSOR_DELAY        (TIC80_FRAMERATE / 2)
 // The pairing's link opens where the platform has a browser; the code copies
-// everywhere.
+// everywhere. The notice of a newer version is only for these too: the others
+// are updated some other way, and a page is as new as its site.
 #if defined(__TIC_WINDOWS__) || defined(__TIC_LINUX__) || defined(__TIC_MACOSX__) || defined(__TIC_ANDROID__)
 #define CAN_OPEN_URL 1
 #else
@@ -548,6 +549,7 @@ static void scrollConsole(Console* console)
         scrollBuffer(console->text);
         scrollBuffer((char*)console->color);
         scrollErrorLinks(console);
+        console->release.block -= CONSOLE_BUFFER_WIDTH;
 
         console->cursor.pos.y--;
     }
@@ -2653,7 +2655,8 @@ static void onExportGet(const net_get_data* data)
 
             printf("\r");
             printBack(console, "GET ");
-            printFront(console, data->url);
+            // without the site's address, which would wrap the line
+            printFront(console, data->url + (strncmp(data->url, TIC_ASSETS, STRLEN(TIC_ASSETS)) == 0 ? STRLEN(TIC_ASSETS) : 0));
 
             char buf[8];
             sprintf(buf, " [%i%%]", data->progress.size * 100 / data->progress.total);
@@ -2773,13 +2776,13 @@ static void exportGame(Console* console, const char* name, const char* system, n
     GameExportData data = {.console = console, .callback = callback, .attempts = 1};
     strcpy(data.filename, name);
 
-    // The directory this build's assets live in: a release asks for its tag
-    // on tic80.com, a snapshot for its line (1.3) on dev.tic80.com. The two
+    // The directory this build's assets live in (TIC_ASSETS): a release asks
+    // for its tag on tic80.com, a snapshot for its line (1.3) on dev.tic80.com. The two
     // sites lay out what their own builds ask for, so this is a lookup in a
     // directory that exists either way — a version of its own, "1.2.<commits>
     // -dev", was a 404 on every export (12.09: those 404s are in the prod
     // access log).
-    char url[TICNAME_MAX] = "/export/" TIC_VERSION_DIR "/";
+    char url[TICNAME_MAX] = TIC_ASSETS "/export/" TIC_VERSION_DIR "/";
     strcat(url, system);
 
 #if defined(TIC80_PRO)
@@ -3089,7 +3092,7 @@ static void onHtmlExportGet(const net_get_data* data)
             // directory on this build's site — /js/<dir>/, the same directory
             // the stubs come from — rewritten for the game, and written into
             // the zip as index.html, which is the name a host serves.
-            char url[TICNAME_MAX] = "/js/" TIC_VERSION_DIR "/index.html";
+            char url[TICNAME_MAX] = TIC_ASSETS "/js/" TIC_VERSION_DIR "/index.html";
             strcpy(exportData->url, url);
             exportData->callback = onHtmlPageGet;
             exportData->attempts = 1;
@@ -5762,44 +5765,78 @@ static void setScroll(Console* console, s32 val)
     }
 }
 
-static void onHttpVersionGet(const net_get_data* data)
+#if CAN_OPEN_URL
+// The banner's rows, and the blank one under them where the notice goes.
+enum
 {
+    ReleaseRow = 4
+};
+
+// The answer is a list with the newest version in it, which a tag names as
+// ticotico-2026.12.26-8ff60bc. A version's time is its commit's, like the one
+// this build carries, so the two are the same for the version itself and a
+// build made after it is not told to go back.
+static void onReleaseGet(const net_get_data* data)
+{
+    static const char Prefix[] = "ticotico-";
+
+    if(data->type != net_get_done || !data->done.data)
+        return;
+
     Console* console = (Console*)data->calldata;
+    const char* json = (const char*)data->done.data;
+    const char* release = memchr(json, '{', data->done.size);
+    s32 size = release ? data->done.size - (s32)(release - json) : 0;
 
-    switch(data->type)
-    {
-        case net_get_done:
-        {
-            if(json_parse((char*)data->done.data, data->done.size))
-            {
-                s32 major = json_int("major", 0);
-                s32 minor = json_int("minor", 0);
-                s32 patch = json_int("patch", 0);
+    // The list's own brackets are left out.
+    while(size && release[size - 1] != '}')
+        size--;
 
-                // clang-format off
-                if((major > TIC_VERSION_MAJOR)
-                    || (major == TIC_VERSION_MAJOR && minor > TIC_VERSION_MINOR)
-                    || (major == TIC_VERSION_MAJOR && minor == TIC_VERSION_MINOR && patch > TIC_VERSION_REVISION))
-                // clang-format on
-                {
-                    char msg[TICNAME_MAX];
-                    sprintf(msg, " new version %i.%i.%i available", major, minor, patch);
+    if(!size || !json_parse(release, size))
+        return;
 
-                    enum
-                    {
-                        Offset = (2 * STUDIO_TEXT_BUFFER_WIDTH)
-                    };
+    char tag[TICNAME_MAX] = {0};
+    char time[TICNAME_MAX] = {0};
+    char date[11] = {0};
+    char hash[8] = {0};
 
-                    memset(console->text + Offset, ' ', STUDIO_TEXT_BUFFER_WIDTH);
-                    strcpy(console->text + Offset, msg);
-                    memset(console->color + Offset, tic_color_red, strlen(msg));
-                }
-            }
-        }
-        break;
-        default:
-            break;
-    }
+    if(!json_has("tag_name", 0) || !json_string("tag_name", 0, tag, sizeof tag) ||
+       !json_has("created_at", 0) || !json_string("created_at", 0, time, sizeof time) ||
+       strncmp(tag, Prefix, STRLEN(Prefix)) != 0 ||
+       sscanf(tag + STRLEN(Prefix), "%10[0-9.]-%7[0-9a-f]", date, hash) != 2 ||
+       strcmp(time, TIC_VERSION_TIME) <= 0)
+        return;
+
+    // Whatever was printed there meanwhile stays.
+    char* row = console->text + ReleaseRow * CONSOLE_BUFFER_WIDTH;
+
+    for(s32 i = 0; i < CONSOLE_BUFFER_WIDTH; i++)
+        if(row[i] && row[i] != ' ')
+            return;
+
+    static const char Label[] = " new version ";
+
+    console->release.size = snprintf(console->release.text, sizeof console->release.text, "%s (%s)", date, hash);
+    console->release.block = ReleaseRow * CONSOLE_BUFFER_WIDTH + (s32)STRLEN(Label);
+
+    u8* color = console->color + ReleaseRow * CONSOLE_BUFFER_WIDTH;
+
+    memcpy(row, Label, STRLEN(Label));
+    memset(color, tic_color_red, STRLEN(Label));
+    memcpy(row + STRLEN(Label), console->release.text, console->release.size);
+    memset(color + STRLEN(Label), CONSOLE_LINK_TEXT_COLOR, console->release.size);
+}
+#endif
+
+// Whether the offset is on the notice of a newer version. A `cls` takes the
+// notice away, and then the text there is something else.
+static bool releaseLinkAt(const Console* console, s32 offset)
+{
+    const s32 block = console->release.block;
+    const s32 size = console->release.size;
+
+    return CAN_OPEN_URL && size > 0 && block >= 0 && offset >= block && offset < block + size &&
+           memcmp(console->text + block, console->release.text, size) == 0;
 }
 
 static char* getSelectionText(Console* console)
@@ -6004,7 +6041,10 @@ static void processMouse(Console* console)
                    pointerOffset < console->login.codeBlock + console->login.codeSize));
 #endif
 
-    if(console->errors.hover >= 0 || loginHover)
+    bool releaseHover = over && !console->mouse[tic_mouse_left].down && !console->view->pointerOwned &&
+                        releaseLinkAt(console, pointerOffset);
+
+    if(console->errors.hover >= 0 || loginHover || releaseHover)
         ui_cursor(tic, tic_cursor_hand);
     else if(over)
         ui_cursor(tic, tic_cursor_ibeam);
@@ -6025,6 +6065,11 @@ static void processMouse(Console* console)
                 clearSelection(console);
                 console->ask = (ConsoleAsk){.kind = CONSOLE_ASK_CODE, .line = console->errors.items[index].line};
                 console->onAnswer = NULL;
+            }
+            else if(releaseLinkAt(console, start) && releaseLinkAt(console, end))
+            {
+                clearSelection(console);
+                tic_sys_open_url(TIC_RELEASES);
             }
 #if !defined(__EMSCRIPTEN__)
             else if(loginLinkActive(console))
@@ -6353,8 +6398,10 @@ static void tick(Console* console)
                 printFront(console, "help");
                 printBack(console, " for help\n");
 
+#if CAN_OPEN_URL
                 if(console->config->checkNewVersion)
-                    tic_net_get(console->net, "/json?fn=version", onHttpVersionGet, console);
+                    tic_net_get(console->net, TIC_RELEASES_API, onReleaseGet, console);
+#endif
             }
 
             commandDone(console);

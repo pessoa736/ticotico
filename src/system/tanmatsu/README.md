@@ -246,11 +246,11 @@ Confirmed on hardware: the radio comes up, joins a stored network and gets a
 lease, surf lists the site and downloaded carts run, and TIC-80 keeps running at
 60 fps throughout, with failures staying failures rather than hangs.
 
-Which site it talks to follows the build, as it does upstream: a build whose
-checkout sits exactly on a `vX.Y.Z` tag is a release and talks to tic80.com,
-and anything else is a dev snapshot and talks to dev.tic80.com (`TIC_HOST` in
-`src/studio/system.h`, set from `cmake/version.cmake`). Both hosts serve the
-same `*.tic80.com` certificate, so the pinned root in `certs/` covers either.
+It talks to tic80.com (`TIC_HOST` in `src/studio/system.h`). Only the players
+`export` asks for follow the build: a dev snapshot takes them from
+dev.tic80.com (`TIC_ASSETS`, set from `cmake/version.cmake`). Both hosts serve
+the same `*.tic80.com` certificate, so the pinned root in `certs/` covers
+either.
 
 ## What is not here
 

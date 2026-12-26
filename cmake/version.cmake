@@ -22,13 +22,17 @@ string(TIMESTAMP VERSION_YEAR "%Y")
 # TIC-80 it is based on.
 string(TIMESTAMP VERSION_DATE "%Y.%m.%d" UTC)
 
+# The same moment to the second, written as GitHub writes a release's: two
+# releases can come out on one day.
+string(TIMESTAMP VERSION_TIME "%Y-%m-%dT%H:%M:%SZ" UTC)
+
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(VERSION_BUILD ".dbg")
 endif()
 
 # A build with no git at all — a source archive, a distro recipe — cannot be
 # a snapshot of anything: it reports the literals above as they stand, as a
-# release, so TIC_HOST stays tic80.com instead of sending a shipped build at
+# release, so TIC_ASSETS stays tic80.com instead of sending a shipped build at
 # the dev site. Its asset directory follows the same literals, so an archive
 # of main asks for /js/v1.5.0/ and /export/v1.5.0/ before that release exists
 # — the price of one number carrying both the line under development and this
@@ -60,15 +64,17 @@ if(Git_FOUND)
         set(VERSION_HASH ${GIT_COMMIT_HASH})
 
         execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env TZ=UTC ${GIT_EXECUTABLE} log -1 --date=format-local:%Y.%m.%d --format=%cd
+            COMMAND ${CMAKE_COMMAND} -E env TZ=UTC ${GIT_EXECUTABLE} log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-            OUTPUT_VARIABLE GIT_COMMIT_DATE
+            OUTPUT_VARIABLE GIT_COMMIT_TIME
             ERROR_QUIET
             OUTPUT_STRIP_TRAILING_WHITESPACE
         )
 
-        if(GIT_COMMIT_DATE)
-            set(VERSION_DATE ${GIT_COMMIT_DATE})
+        if(GIT_COMMIT_TIME)
+            set(VERSION_TIME ${GIT_COMMIT_TIME})
+            string(SUBSTRING ${GIT_COMMIT_TIME} 0 10 VERSION_DATE)
+            string(REPLACE "-" "." VERSION_DATE ${VERSION_DATE})
         endif()
 
         # Release: HEAD is exactly a vX.Y.Z tag.
@@ -110,7 +116,7 @@ if(Git_FOUND)
 endif()
 
 # The status line and the release flag have to agree: the code branches on
-# VERSION_IS_RELEASE to talk to production, and a build that does so must not
+# VERSION_IS_RELEASE to take its assets from production, and a build that does so must not
 # print itself as "-dev". A tree with no git at all kept the default status
 # while the flag stayed on, which is exactly the shipped build the fallback
 # above exists for.
@@ -118,15 +124,15 @@ if(VERSION_IS_RELEASE)
     set(VERSION_STATUS "")
 endif()
 
-# The C code branches on this: a dev snapshot talks to the dev site, a release
-# to production (see system.h TIC_HOST).
+# The C code branches on this: a dev snapshot takes its assets from the dev
+# site, a release from production (see system.h TIC_ASSETS).
 if(VERSION_IS_RELEASE)
     set(VERSION_IS_RELEASE_C 1)
 else()
     set(VERSION_IS_RELEASE_C 0)
 endif()
 
-# The directory this build's assets live in on the site it talks to —
+# The directory this build's assets live in on the site it takes them from —
 # /js/<dir>/, /export/<dir>/. Each site lays out the names its own builds ask
 # for, and both sides follow from this build alone: a release asks for its tag
 # (v1.5.0), which production lays out when that release is deployed, and a
