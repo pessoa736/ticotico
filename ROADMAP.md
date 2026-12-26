@@ -2,50 +2,33 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`8072886`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`9bb37b8`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [15. Nome e identidade](#15-nome-e-identidade) | Android, aviso de versão nova e SURF | Nada |
-| 2 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
-| 3 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
-| 4 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
-| 5 | [17. Qualidade de vida](#17-qualidade-de-vida), o resto | Cópia de segurança, exportar com o jogador próprio | Nada |
-| 6 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
-| 7 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
-| 8 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 9 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 10 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
+| 1 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
+| 2 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
+| 3 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
+| 4 | [17. Qualidade de vida](#17-qualidade-de-vida), o resto | Cópia de segurança, exportar com o jogador próprio | Nada |
+| 5 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
+| 6 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
+| 7 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 8 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 9 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9).
 
 **Esperando você:**
 
+- Abrir o SURF e fazer um `login` no `tic80.com`, que daqui não dá para testar, e instalar o app novo no celular
 - Criar a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki) (etapa 16)
 - Conferir se **Enable Device Flow** está marcado no [app do GitHub](https://github.com/settings/developers), e entrar uma vez pela tela de git (etapa 6)
 - [Abrir o PR](https://github.com/nesbox/TIC-80/compare/main...pessoa736:fix/lang-chunk?expand=1) da linguagem perdida (etapa 2)
 
 ## Etapas
-
-### 15. Nome e identidade
-
-Quem abre o programa vê Ticotico, com cara própria, e lê que ele vem do TIC-80. O desenho das telas e o motivo de cada escolha estão no [plano](plan.md#identidade). A paleta, o mascote, o cart de início, a abertura, os ícones, o nome nas telas, a pasta própria e o executável já estão no `master` (veja o [CHANGELOG](CHANGELOG.md#abertura-mascote-e-nome-2612)).
-
-O que não muda, para os carts abrirem igual nos dois: o conteúdo do arquivo do cart (a extensão agora é `.tico`, e o `.tic` continua abrindo), a função `TIC()`, os nomes `tic80.h`, `tic80.d.ts` e `tic80.rs`, as variáveis `TIC80_*`, e os créditos e as licenças do original.
-
-**Nome**
-
-- [ ] Android: id e nome próprios, e uma chave fixa de assinatura, **os três na mesma versão**. Hoje cada Build usa uma chave descartável, e atualizar pede desinstalar, o que apaga os carts do celular. O id novo instala ao lado do antigo, então dá tempo de copiar os carts
-
-**Ligações com o TIC-80 que hoje enganam**
-
-- [ ] O aviso de versão nova pergunta ao site do TIC-80, e anunciaria uma versão que não é a sua. Passa a olhar os lançamentos do Ticotico
-- [ ] SURF e o login do site usam o `dev.tic80.com`, o site de testes, porque o Ticotico conta como versão de desenvolvimento. Passam para o `tic80.com`, com o programa se apresentando como Ticotico
-
-**Pronto quando** nenhuma tela diz TIC-80, fora `based on TIC-80`, os créditos e o que é mesmo do site dele; e um cart novo abre igual no oficial.
 
 ### 16. README e wiki
 

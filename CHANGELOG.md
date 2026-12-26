@@ -51,6 +51,14 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Na web e no Android, que já têm um espaço só deles, nada mudou. O Android troca junto com o id do app
 - Um branch pode rodar os testes de Windows e macOS antes de ser juntado, pelo botão Run workflow da Build
 
+### App do Android, aviso de versão nova e SURF (26/12)
+
+- O app do Android se chama Ticotico, com o id `io.github.pessoa736.ticotico` e os carts na pasta `Ticotico`. Ele instala ao lado do antigo, que aparece como TIC-80: copie os carts pelo app Arquivos antes de desinstalar
+- Uma chave fixa, no segredo `ANDROID_KEY` do repo, assina todas as versões, e daí em diante uma atualiza a outra sem apagar os carts. A Build confere o certificado
+- O console avisa quando sai um lançamento mais novo do Ticotico, e um clique abre a página. A comparação é pela hora do commit; `CHECK_NEW_VERSION` desliga
+- SURF, estante e login usam o `tic80.com`, e não mais o site de testes. Um login feito antes precisa ser refeito
+- O `export` html, win e mac ainda baixa o jogador do site de testes do TIC-80 (etapa 17)
+
 ### Executável `ticotico` (26/12)
 
 - `ticotico.exe` no Windows e `ticotico` no Linux e no macOS; `ticotico.3dsx` e `ticotico.nro` nos consoles. Um atalho ou script que chama `tic80` precisa trocar
