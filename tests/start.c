@@ -5,6 +5,7 @@
  * Target start-test in cmake/tests.cmake; `ctest -R start` runs it.
  */
 #include "studio/screens/start.h"
+#include "studio/sound.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -66,7 +67,7 @@ static void testIntro(tic_mem* tic)
 
     s32 ticks = 0;
 
-    while(!start_done(start) && ticks < 4 * TIC80_FRAMERATE)
+    while(!start_done(start) && ticks < 10 * TIC80_FRAMERATE)
     {
         start_tick(start);
         ticks++;
@@ -81,18 +82,20 @@ static void testIntro(tic_mem* tic)
         if(ticks == TIC80_FRAMERATE)
             assert(screenSum(tic) == 0);
 
-        // The chime is the cart's own first sample, and it plays on the frame
-        // after the first second of pulsing.
-        if(ticks == TIC80_FRAMERATE + 1)
+        // The chime is the bird's song, the cart's own first sample: nothing
+        // plays while it flies in.
+        if(ticks == TIC80_FRAMERATE * 2)
         {
-            assert(channelSample(tic) == 1);
+            assert(channelSample(tic) < 0);
             assert(screenSum(tic) > 0);
         }
 
-        // By the end the bird stands on the last letter: its white outline is
+        // By then the bird has landed and sung, and it stands on the last letter: its white outline is
         // there, over the black, and so are the ends of the four stripes.
-        if(ticks == TIC80_FRAMERATE * 2)
+        if(ticks == TIC80_FRAMERATE * 9 / 2)
         {
+            assert(channelSample(tic) == 1);
+
             s32 white = 0;
 
             for(s32 y = 0; y < 50; y++)
@@ -108,14 +111,58 @@ static void testIntro(tic_mem* tic)
         }
     }
 
-    // A second of pulsing, a second and a half of the name, and the frame that
-    // stops the chime.
+    // A second of pulsing, four and a half of the name, and the frame that stops
+    // the chime.
     assert(start_done(start));
-    assert(ticks == TIC80_FRAMERATE * 5 / 2 + 1);
+    assert(ticks == TIC80_FRAMERATE * 11 / 2 + 1);
     assert(channelSample(tic) < 0);
 
     start_free(start);
     puts("intro ok");
+}
+
+// A key held as the splash plays ends it when it is let go, and not before, with
+// the chime silent. Any other key is the console's.
+static void testSkip(tic_mem* tic)
+{
+    static const struct
+    {
+        tic_key key;
+        s32 at;
+        bool ends;
+    } Cases[] =
+        {
+            {tic_key_return, TIC80_FRAMERATE / 2, true},
+            {tic_key_escape, TIC80_FRAMERATE * 2, true},
+            {tic_key_return, TIC80_FRAMERATE * 9 / 2, true},
+            {tic_key_a, TIC80_FRAMERATE * 2, false},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Cases); i++)
+    {
+        Start* start = makeSplash(tic);
+        assert(start);
+
+        for(s32 t = 0; t < Cases[i].at; t++)
+            start_tick(start);
+
+        tic->ram->input.keyboard.keys[0] = Cases[i].key;
+        start_tick(start);
+        start_tick(start);
+        assert(!start_done(start));
+
+        tic->ram->input.keyboard.data = 0;
+        start_tick(start);
+        assert(start_done(start) == Cases[i].ends);
+
+        if(Cases[i].ends)
+            assert(channelSample(tic) < 0);
+
+        sound_stop(tic, 0);
+        start_free(start);
+    }
+
+    puts("skip ok");
 }
 
 int main(void)
@@ -125,6 +172,7 @@ int main(void)
 
     testBanner();
     testIntro(tic);
+    testSkip(tic);
 
     tic_core_close(tic);
     puts("start ok");
