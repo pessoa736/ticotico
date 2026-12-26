@@ -229,6 +229,9 @@ extern "C"
     bool studio_alive(Studio* studio);
     bool studio_failed(Studio* studio);
     void studio_exit(Studio* studio);
+    // The person looks at something else, or the window is closing: what is not
+    // saved is kept now, for there may be no later.
+    void studio_away(Studio* studio);
     void studio_delete(Studio* studio);
     const StudioConfig* studio_config(const Studio* studio);
 

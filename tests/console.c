@@ -528,6 +528,41 @@ static void testConvert(void)
     }
 }
 
+// The host has the copies; the console lists them, and asks for one by number.
+static void testBackup(void)
+{
+    static const BackupCopy Copies[] = {{.number = 12, .date = 1798300000, .ext = ".tico"}, {.number = 11, .ext = ".tico"}};
+
+    Host* host = hostNew("backup & backup & backup 2");
+
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+    ConsoleAsk ask = hostTick(host);
+    assert(ask.kind == CONSOLE_ASK_CART_COPIES);
+    hostAnswer(host, (ConsoleAnswer){0});
+    assert(said(host, "no copies of this cart yet"));
+
+    ask = hostTick(host);
+    assert(ask.kind == CONSOLE_ASK_CART_COPIES);
+    hostAnswer(host, (ConsoleAnswer){.copies = Copies, .copiesCount = COUNT_OF(Copies)});
+    assert(said(host, "   1  2026-12-2") && said(host, "   2  "));
+
+    // what is not saved would be lost, so it asks first
+    host->view.cartChanged = true;
+    ask = hostTick(host);
+    assert(ask.kind == CONSOLE_ASK_CONFIRM);
+    hostAnswer(host, (ConsoleAnswer){.yes = true});
+
+    ask = hostTake(host);
+    assert(ask.kind == CONSOLE_ASK_CART_BACK && ask.index == 2);
+    hostAnswer(host, (ConsoleAnswer){.ok = true});
+    assert(said(host, "the copy is open and not saved"));
+    assert(promptAtInput(host));
+
+    hostFree(host);
+}
+
 // `convert all` asks for the folder's .tic files one by one.
 static void testConvertAll(void)
 {
@@ -3410,6 +3445,7 @@ int main(void)
     testLoadBareName();
     testConvert();
     testConvertAll();
+    testBackup();
     testCommandFailure();
     testLoadSection();
     testImportScreenErrors();

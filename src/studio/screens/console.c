@@ -52,6 +52,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <time.h>
 
 #if !defined(__TIC_MACOSX__)
 #include <malloc.h>
@@ -3593,6 +3594,75 @@ static void onConvertCommand(Console* console)
     askConvert(console, param ? console->loadedName : NULL, onConverted);
 }
 
+// "2026-12-26 14:03", or nothing where the system does not say.
+static void printDate(Console* console, u64 date)
+{
+    char text[32];
+    const time_t seconds = (time_t)date;
+    const struct tm* local = date ? localtime(&seconds) : NULL;
+
+    if(local && strftime(text, sizeof text, "%Y-%m-%d %H:%M", local))
+        printBack(console, text);
+}
+
+static void onCopies(Console* console, const ConsoleAnswer* answer)
+{
+    if(answer->copiesCount)
+    {
+        printBack(console, "\nthis cart, before each save:\n");
+
+        for(s32 i = 0; i < answer->copiesCount; i++)
+        {
+            char text[16];
+            snprintf(text, sizeof text, "\n%4i  ", i + 1);
+            printFront(console, text);
+            printDate(console, answer->copies[i].date);
+        }
+
+        printBack(console, "\n\n");
+        printFront(console, "backup 1");
+        printBack(console, " opens the last one\n");
+    }
+    else
+        printBack(console, "\nno copies of this cart yet: each save keeps the one before it\n");
+
+    commandDone(console);
+}
+
+static void onCopyOpened(Console* console, const ConsoleAnswer* answer)
+{
+    if(answer->ok)
+        printBack(console, "\nthe copy is open and not saved: SAVE puts it in the cart's file\n");
+    else
+        printError(console, "\nno such copy, `backup` lists them");
+
+    commandDone(console);
+}
+
+static void onBackupConfirmed(Console* console, const void* data)
+{
+    (void)data;
+
+    console->ask = (ConsoleAsk){.kind = CONSOLE_ASK_CART_BACK, .index = console->copyIndex};
+    console->onAnswer = onCopyOpened;
+}
+
+static void onBackupCommand(Console* console)
+{
+    if(!console->desc->count)
+    {
+        askStart(console, CONSOLE_ASK_CART_COPIES, onCopies);
+        return;
+    }
+
+    console->copyIndex = (s32)strtol(console->desc->params->key, NULL, 10);
+
+    if(console->view->cartChanged)
+        confirmCommand(console, LoadWarningRows, COUNT_OF(LoadWarningRows), onBackupConfirmed, NULL);
+    else
+        onBackupConfirmed(console, NULL);
+}
+
 static void onRunCommand(Console* console)
 {
     commandDone(console);
@@ -4215,6 +4285,15 @@ static void onWebLoginCommand(Console* console)
         "convert [cart all]",                                                           \
         onConvertCommand,                                                               \
         tabCompleteConvert,                                                             \
+        NULL)                                                                           \
+                                                                                        \
+    macro("backup",                                                                     \
+        NULL,                                                                           \
+        "List the open cart as it was before each save, the last 20.\n"                 \
+        "With a number it opens that one, and nothing is saved until you say so.",      \
+        "backup [number]",                                                              \
+        onBackupCommand,                                                                \
+        NULL,                                                                           \
         NULL)                                                                           \
                                                                                         \
     macro("run",                                                                        \

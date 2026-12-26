@@ -165,6 +165,12 @@ void fs_mkdirs(const char* path, size_t from);
 // its place whole, so an editor that looks at the file never reads half of it,
 // and a disk that fills leaves the old one.
 bool fs_replace(const char* path, const void* data, s32 size);
+
+// Takes a file as the mark that this program is running; the system lets go of
+// it when the program ends, however it ends. 0 when another program has it.
+// Where only one can run, there is no file and it always works.
+intptr_t fs_lock(const char* path);
+void fs_unlock(intptr_t lock, const char* path);
 void fs_enum(const char* path, fs_list_callback callback, void* data);
 
 const char* fs_apppath();

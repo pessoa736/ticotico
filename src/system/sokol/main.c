@@ -1144,6 +1144,7 @@ static void event_cb(const sapp_event* event)
             memset(platform.keyboard.state, 0, sizeof platform.keyboard.state);
             memset(platform.keyboard.pressed, 0, sizeof platform.keyboard.pressed);
             platform.pointer.left = platform.pointer.right = platform.pointer.middle = false;
+            studio_away(platform.studio);
             break;
 
         case SAPP_EVENTTYPE_MOUSE_LEAVE:
@@ -1242,6 +1243,7 @@ static void event_cb(const sapp_event* event)
 
 #if defined(__ANDROID__)
         case SAPP_EVENTTYPE_SUSPENDED:
+            studio_away(platform.studio);
             if(saudio_isvalid())
                 saudio_shutdown();
             break;
@@ -1498,6 +1500,8 @@ static void init_cb(void)
 
 static void cleanup_cb(void)
 {
+    studio_away(platform.studio);
+
 #if defined(TOUCH_INPUT_SUPPORT)
     controls_shutdown();
 #endif

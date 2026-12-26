@@ -406,6 +406,8 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/fs.c
         ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/recent.c
+        ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+        ${CMAKE_SOURCE_DIR}/src/ext/md5.c
         ${CMAKE_SOURCE_DIR}/src/studio/config.c
         ${CMAKE_SOURCE_DIR}/src/studio/rom.c
         ${CMAKE_SOURCE_DIR}/src/ext/json.c
@@ -436,6 +438,21 @@ if(BUILD_TESTS)
         message(FATAL_ERROR "fs-test must not link the studio")
     endif()
     tic80_add_test(fs-test)
+
+    # The copies of a cart from before each save, and what was in no file.
+    add_executable(backup-test
+        ${CMAKE_SOURCE_DIR}/tests/backup.c
+        ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+        ${CMAKE_SOURCE_DIR}/src/studio/unsaved.c
+        ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+        ${CMAKE_SOURCE_DIR}/src/ext/md5.c
+        ${CMAKE_SOURCE_DIR}/src/ext/json.c
+    )
+
+    target_include_directories(backup-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+    target_compile_definitions(backup-test PRIVATE BUILD_EDITORS)
+    target_link_libraries(backup-test PRIVATE tic80core)
+    tic80_add_test(backup-test)
 
     # The folder a desktop keeps the files in, and the copy of TIC-80's into it:
     # real folders, with no studio. On every desktop, since each has a walk of
@@ -561,6 +578,7 @@ if(BUILD_TESTS)
             ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcpplay.c
             ${CMAKE_SOURCE_DIR}/src/studio/mcp/mcptext.c
             ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+            ${CMAKE_SOURCE_DIR}/src/ext/md5.c
             ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
             ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
             ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c

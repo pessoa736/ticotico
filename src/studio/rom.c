@@ -24,6 +24,7 @@
 // and the browser both work on the loaded cart, so neither owns it.
 
 #include "rom.h"
+#include "backup.h"
 #include "studio/paths.h"
 #include "cart.h"
 #include "tools.h"
@@ -69,10 +70,9 @@ static const char* pathName(const char* path)
     return ptr;
 }
 
-// The one cart loader; a name that is not a cart or fails to parse loads nothing.
-bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s32 size)
+// The bytes into the machine's cart, by what the name says they are.
+static bool parseCart(tic_mem* tic, const char* name, const void* bytes, s32 size)
 {
-    tic_mem* tic = deps->tic;
     bool loaded = false;
 
     if(tic_tool_has_ext(name, PNG_EXT))
@@ -108,10 +108,17 @@ bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s3
     }
 #endif
 
-    if(!loaded)
-        return false;
+    if(loaded)
+        tic_api_reset(tic);
 
-    tic_api_reset(tic);
+    return loaded;
+}
+
+// The one cart loader; a name that is not a cart or fails to parse loads nothing.
+bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s32 size)
+{
+    if(!parseCart(deps->tic, name, bytes, size))
+        return false;
 
     rom_set_cart_name(deps, name, tic_fs_path(deps->fs, name));
 
@@ -119,6 +126,44 @@ bool rom_load_bytes(const RomDeps* deps, const char* name, const void* bytes, s3
 
     return true;
 }
+
+#if defined(BUILD_EDITORS)
+bool rom_replace_bytes(const RomDeps* deps, const char* ext, const void* bytes, s32 size)
+{
+    if(!parseCart(deps->tic, ext, bytes, size))
+        return false;
+
+    deps->loaded(deps->host);
+    return true;
+}
+
+bool rom_backup_name(const RomDeps* deps, char* out, size_t size)
+{
+    const CartName* cart = deps->cart;
+
+    if(!*cart->name)
+        return (size_t)snprintf(out, size, "%s", BACKUP_UNTITLED) < size;
+
+    char folder[TICNAME_MAX];
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(deps->fs, ""));
+
+    return backup_name(folder, cart->path, out, size);
+}
+
+// A save goes on without its copy: a disk that cannot take one more file may
+// still take the cart in the place of the old one.
+static void keepBackup(const RomDeps* deps, const char* file, const void* bytes, s32 size)
+{
+    char folder[TICNAME_MAX], name[TICNAME_MAX], path[TICNAME_MAX * 2];
+
+    // both come in the file system's one buffer
+    snprintf(path, sizeof path, "%s", file);
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(deps->fs, ""));
+
+    if(backup_name(folder, path, name, sizeof name))
+        backup_keep(folder, name, path, bytes, size);
+}
+#endif
 
 typedef struct
 {
@@ -473,6 +518,10 @@ void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, vo
     // file, not the mount's folder.
     if(bare && deps->cart->launched)
     {
+#if defined(BUILD_EDITORS)
+        keepBackup(deps, deps->cart->path, bytes, size);
+#endif
+
         const bool written = fs_write(deps->cart->path, bytes, size);
         free(bytes);
 
@@ -506,6 +555,10 @@ void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, vo
 
     if(slash)
         snprintf(save->dir, sizeof save->dir, "%.*s", (s32)(slash - path + 1), path);
+
+#if defined(BUILD_EDITORS)
+    keepBackup(deps, tic_fs_path(deps->fs, path), bytes, size);
+#endif
 
     tic_fs_save(deps->fs, path, bytes, size, onCartWritten, save);
 }

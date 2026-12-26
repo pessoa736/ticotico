@@ -233,25 +233,40 @@ static bool openCart(Call* call)
     return true;
 }
 
-static bool writeCart(Tools* tools)
+typedef enum
+{
+    CartWritten,
+    CartNotWritten,
+    CartNotKept, // the copy of the one before could not be made
+} CartWrite;
+
+static CartWrite writeCart(Tools* tools, bool keep)
 {
     char file[TICNAME_MAX];
     u8* data = malloc(TIC_CART_SAVE_SIZE);
     const s32 size = data ? tic_cart_save(&tools->tic->cart, data) : 0;
-    const bool written = size > 0 && inFolder(tools->folder, tools->cart, file, sizeof file) && fs_replace(file, data, size);
+    CartWrite result = CartNotWritten;
+
+    if(size > 0 && inFolder(tools->folder, tools->cart, file, sizeof file))
+    {
+        if(keep && !backup_keep(tools->folder, tools->cart, file, data, size))
+            result = CartNotKept;
+        else if(fs_replace(file, data, size))
+            result = CartWritten;
+    }
 
     free(data);
-    return written;
+    return result;
 }
 
 static bool saveCart(Call* call)
 {
-    Tools* tools = call->tools;
-
-    if(!backup_keep(tools->folder, tools->cart))
-        return fail(call, "Not saved: the copy of the cart from before could not be written. Is the disk full?");
-
-    return writeCart(tools) || fail(call, "The cart could not be written. Is the disk full, or the file read-only?");
+    switch(writeCart(call->tools, true))
+    {
+        case CartWritten: return true;
+        case CartNotKept: return fail(call, "Not saved: the copy of the cart from before could not be written. Is the disk full?");
+        default: return fail(call, "The cart could not be written. Is the disk full, or the file read-only?");
+    }
 }
 
 static const tic_script* scriptOf(Tools* tools)
@@ -579,7 +594,8 @@ static bool cartInfo(Call* call)
     tellUsed(call, "music patterns", &cart->bank0.music.patterns, sizeof(tic_track_pattern), MUSIC_PATTERNS, PATTERN_START);
     tellUsed(call, "music tracks", &cart->bank0.music.tracks, sizeof(tic_track), MUSIC_TRACKS, 0);
 
-    const s32 copies = backup_count(tools->folder, tools->cart);
+    BackupCopy list[BACKUP_COPIES];
+    const s32 copies = backup_list(tools->folder, tools->cart, list);
 
     if(copies)
         mtext_format(call->out, "copies from before a save: %d\n", copies);
@@ -602,7 +618,9 @@ static bool cartUndo(Call* call)
         return false;
     }
 
-    mtext_format(call->out, "%s is as it was before the last save. Copies left: %d.", tools->cart, backup_count(tools->folder, tools->cart));
+    BackupCopy left[BACKUP_COPIES];
+
+    mtext_format(call->out, "%s is as it was before the last save. Copies left: %d.", tools->cart, backup_list(tools->folder, tools->cart, left));
     return true;
 }
 
@@ -1791,7 +1809,7 @@ static bool compileC(Call* call)
         return false;
     }
 
-    return writeCart(tools) || fail(call, "The compiled cart could not be written.");
+    return writeCart(tools, false) == CartWritten || fail(call, "The compiled cart could not be written.");
 }
 
 // The file and the line of it that a line of the cart is.

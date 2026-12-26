@@ -2,6 +2,7 @@
  * temporary root, a config written and read back, and a cart saved, reloaded,
  * auto-saved and loaded from a path and from the site — every notification
  * recorded by the test. */
+#include "studio/backup.h"
 #include "studio/fs.h"
 #include "studio/config.h"
 #include "studio/net.h"
@@ -596,6 +597,41 @@ static void testConvert(RomDeps own)
 static const char SiteCartListing[] =
     "{\"folders\":[],\"files\":[{\"name\":\"Site Cart\",\"hash\":\"abc\",\"filename\":\"site.tic\",\"id\":1}]}";
 
+// A save over another keeps that one, and it can be put back in the editors.
+static void testCopies(RomDeps own)
+{
+    Host heard = {0};
+    own.host = &heard;
+
+    const RomDeps* deps = &own;
+    char folder[TICNAME_MAX], name[TICNAME_MAX];
+    BackupCopy copies[BACKUP_COPIES];
+    SaveAnswer save = {0};
+    u8* pixels = deps->tic->cart.bank0.tiles.data[5].data;
+
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(deps->fs, ""));
+
+    tic_tool_poke4(pixels, 0, 0x1);
+    rom_save_cart(deps, "kept", onSaveAnswer, &save);
+    assert(save.result.code == FS_OK);
+    assert(rom_backup_name(deps, name, sizeof name) && strcmp(name, "kept.tico") == 0);
+    assert(backup_list(folder, name, copies) == 0);
+
+    tic_tool_poke4(pixels, 0, 0x2);
+    rom_save_cart(deps, NULL, onSaveAnswer, &save);
+    assert(backup_list(folder, name, copies) == 1);
+
+    s32 size = 0;
+    void* data = backup_read(folder, name, &copies[0], &size);
+    assert(data && rom_replace_bytes(deps, copies[0].ext, data, size));
+    free(data);
+
+    assert(tic_tool_peek4(pixels, 0) == 0x1);
+    assert(strcmp(deps->cart->name, "kept.tico") == 0);
+
+    printf("copies ok\n");
+}
+
 static void testCart(tic_mem* tic, tic_fs* fs)
 {
     Host host = {0};
@@ -679,6 +715,7 @@ static void testCart(tic_mem* tic, tic_fs* fs)
     }
 
     testConvert(deps);
+    testCopies(deps);
 
     // The site: list, hash lookup and fetch are the filesystem's; its name is the cart's.
     {
