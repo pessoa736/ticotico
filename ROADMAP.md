@@ -2,24 +2,23 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`9bb37b8`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`67a05b6`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
 | | Etapa | O que falta | Segura em |
 | --- | --- | --- | --- |
-| 1 | [17. Qualidade de vida](#17-qualidade-de-vida), as pequenas | CTRL+H, ir para a definição, RECENT, medidor do clock | Nada |
-| 2 | [16. README e wiki](#16-readme-e-wiki) | Tudo | A wiki, a primeira página |
-| 3 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
-| 4 | [17. Qualidade de vida](#17-qualidade-de-vida), o resto | Cópia de segurança, exportar com o jogador próprio | Nada |
-| 5 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
-| 6 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
-| 7 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 8 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 9 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
+| 1 | [16. README e wiki](#16-readme-e-wiki) | Juntar o README ([PR 10](https://github.com/pessoa736/ticotico/pull/10)) e publicar a wiki, já escrita | A wiki, a primeira página |
+| 2 | [18. Servidor MCP](#18-servidor-mcp) | Tudo | Nada |
+| 3 | [17. Qualidade de vida](#17-qualidade-de-vida) | Cópia de segurança, prévia de animação, exportar com o jogador próprio | Nada |
+| 4 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
+| 5 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
+| 6 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 7 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 8 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9), e as pequenas melhorias da 17.
 
 **Esperando você:**
 
@@ -44,15 +43,7 @@ Em inglês, como o programa, com uma versão em português do README. Vem depois
 
 ### 17. Qualidade de vida
 
-Conferido no código em 26/12: nada disto está à mão hoje. Substituir e ir para a definição já existem, mas só no modo vi.
-
-**Pequenas**
-
-- [ ] Substituir texto com CTRL+H e no menu do editor
-- [ ] Ir para a definição do nome sob o cursor, também em outro arquivo do cart
-- [ ] RECENT no menu, com os últimos carts, e abrir o último ao iniciar (opção)
-- [ ] O console lembra os comandos entre uma vez e outra
-- [ ] Medidor na tela do jogo: quanto do clock da CPU e da vVPU o quadro gastou. Hoje um cart com `clock: 3.58` fica lento sem dizer por quê
+As pequenas já estão prontas (veja o [CHANGELOG](CHANGELOG.md#pequenas-melhorias-de-uso-2612)).
 
 **Médias**
 
@@ -63,7 +54,7 @@ Conferido no código em 26/12: nada disto está à mão hoje. Substituir e ir pa
 
 - [ ] `export` com os jogadores do Ticotico. Hoje html, Windows e Mac baixam o jogador do TIC-80, então um cart com TypeScript, Lua 5.5, vVPU ou vários scripts de linguagens diferentes não roda exportado. A Build já compila jogadores de exportação; falta publicá-los e apontar para eles
 
-**Pronto quando** as pequenas estão no `help hotkeys` e um cart em TypeScript exportado para html roda no navegador.
+**Pronto quando** um cart em TypeScript exportado para html roda no navegador.
 
 ### 18. Servidor MCP
 

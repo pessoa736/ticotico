@@ -59,6 +59,18 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - SURF, estante e login usam o `tic80.com`, e não mais o site de testes. Um login feito antes precisa ser refeito
 - O `export` html, win e mac ainda baixa o jogador do site de testes do TIC-80 (etapa 17)
 
+### Pequenas melhorias de uso (26/12)
+
+- **Substituir com CTRL+H**, ou no menu do editor: ENTER troca uma, SHIFT+ENTER troca todas, e um CTRL+Z desfaz tudo. Com linhas selecionadas, só troca dentro delas
+- **Ir para a definição com ALT+D** ou CTRL+clique, também em outro arquivo do cart; ALT+D de novo volta. A busca lê o texto, então com nomes repetidos pode escolher outro lugar
+- **O console lembra os comandos**, os últimos 100, em `.local/history.txt`. Um comando com senha no endereço não vai para o arquivo
+- **RECENT**, no menu TICOTICO, com os 8 últimos carts. OPTIONS > OPEN LAST CART abre o último ao iniciar; vem desligada
+- **As opções passam de uma versão para a outra.** Elas ficam numa pasta por versão, e toda atualização as perdia. Na web continua como era
+- **Medidor do clock**, com F10 durante o jogo ou em OPTIONS > CLOCK METER: quanto do clock da CPU e da vVPU o pior quadro de cada meio segundo gastou, e os quadros por segundo. Não sai em print nem em vídeo
+- Os botões de aparência do menu do editor foram para o submenu VIEW, porque o fim do menu saía da tela
+- Conserto no Linux: fechar o programa logo depois de abrir podia dar falha de segmentação, na biblioteca de rede (`patches/naett-linux-exit.patch`)
+- Os testes passaram no Linux, no Windows e no macOS. Nada disto foi aberto num celular
+
 ### Executável `ticotico` (26/12)
 
 - `ticotico.exe` no Windows e `ticotico` no Linux e no macOS; `ticotico.3dsx` e `ticotico.nro` nos consoles. Um atalho ou script que chama `tic80` precisa trocar
