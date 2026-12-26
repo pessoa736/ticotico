@@ -7,9 +7,8 @@ If you aren't using the latest stable version, please upgrade.
 
 ## Reporting a Vulnerability
 
-Please open a [new GitHub issue](https://github.com/nesbox/TIC-80/issues/new) to report a vulnerability.
+Please open a [new GitHub issue](https://github.com/pessoa736/ticotico/issues/new) to report a vulnerability.
 
-If you feel your vulnerability is serious and should not
-be publically disclosed you may reach out via email:
+If it is serious and its details should not be public yet, open the issue without them, only asking for a private way to send them.
 
-grigoruk@gmail.com
+If it is also in the official TIC-80, please report it [there](https://github.com/nesbox/TIC-80/blob/main/SECURITY.md) too.
