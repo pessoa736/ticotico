@@ -629,7 +629,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/ext/history.c
     )
 
-    target_include_directories(code-editor-test PRIVATE ${CMAKE_BINARY_DIR})
+    target_include_directories(code-editor-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
     target_link_libraries(code-editor-test PRIVATE tic80core)
 
     # the language server client behind the editor, against the test's server
@@ -637,7 +637,6 @@ if(BUILD_TESTS)
         find_package(Threads REQUIRED)
         add_dependencies(code-editor-test lsp-fake-server)
         target_compile_definitions(code-editor-test PRIVATE TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
-        target_include_directories(code-editor-test PRIVATE ${THIRDPARTY_DIR}/jsmn)
         target_link_libraries(code-editor-test PRIVATE Threads::Threads)
     endif()
 
