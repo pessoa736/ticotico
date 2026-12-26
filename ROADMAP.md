@@ -18,7 +18,7 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`74a0c9ee
 | 8 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
 | 9 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
 | 10 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
-| | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e sete para sugerir | À parte, quando você quiser |
+| | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), e o clock em Lua, JS e TypeScript (9).
 
@@ -216,6 +216,7 @@ Achadas no caminho e ainda sem branch lá. São de poucas linhas:
 - [ ] O último botão do quarto controle usa uma conta sem resultado definido em C (`1 << 31` em `src/core/io.c`)
 - [ ] 3DS e Switch só compilam num repositório chamado `TIC-80` (caminho fixo em `cmake/gravity.cmake`)
 - [ ] Fechar o programa com uma resposta da rede a caminho usa memória já devolvida (`tic_net_close` em `src/studio/net.c`)
+- [ ] No Android, `PUT` e `DELETE` saem como `POST`: salvar e apagar na estante do SURF, e curtir. O erro é da biblioteca de rede, a [naett](https://github.com/erkkah/naett), na versão que o TIC-80 usa: antes de sugerir, ver se a mais nova já corrigiu. Aqui, a correção é o `patches/naett-android-method.patch`
 
 ## Repositórios e branches
 

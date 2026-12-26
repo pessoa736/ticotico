@@ -168,7 +168,7 @@ O cart é um cartão de memória: o código (64 KB, 512 KB no PRO) guarda todos 
 - O LuaLS recebe do editor as configurações do cart: a versão do Lua (5.3 ou 5.5), as funções e os callbacks do TIC-80 (`cls`, `spr`, `TIC`, `vec`...) como nomes conhecidos, e a telemetria desligada. A versão `fork-2026.12.25-8f0a4a7` não fazia isso, e ele marcaria cada `cls` como nome desconhecido
 - A mensagem do problema aparece inteira, em até três linhas sobre a barra de status: vermelha para erro, laranja para aviso. Se o LuaLS não abre ou para, o editor diz isso ali por alguns segundos. Os avisos seguem a aba aberta e continuam lá quando o mesmo cart é carregado de novo
 
-### Consertos (25/12)
+### Consertos (25 e 26/12)
 
 Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes com os analisadores do compilador (AddressSanitizer, UndefinedBehaviorSanitizer e ThreadSanitizer):
 
@@ -179,6 +179,8 @@ Achados abrindo o programa numa janela, com teclado e mouse, e rodando os testes
 - A pergunta antes de um PULL sobre um cart sem commit tinha uma linha a mais do que cabe, e perdia o título. Ela também aparecia de novo depois do login; na versão `2026.12.25-1799069`, ainda aparece
 - Fechar o programa com uma resposta da rede a caminho usava memória já devolvida. O teste da rede no PC, `net-naett-test`, agora roda no CI
 - No celular, o teclado da tela some depois de 10 segundos sem toque, e o toque que o traz de volta dava errado: a imagem subia debaixo do dedo. O botão tocado se perdia, e no editor de código o toque virava um arrasto que selecionava um pedaço do texto, pronto para ser apagado pela próxima letra. Se o toque era embaixo, saíam escritas as letras que passavam pelo dedo. Agora o teclado espera o dedo levantar, em todos os editores. Teste novo, `controls-test`
+- Na tela de git, os tiles aparecem com as cores do cart. Antes iam para a cor mais parecida do estúdio, e com a paleta nova as 16 cores da antiga viravam 10: em CONFLICTS, onde se escolhe pelo desenho, uma camisa azul e uma verde ficavam iguais. Só a versão `2026.12.26-74a0c9e` tem esse erro
+- No Android, salvar um cart na estante do SURF, apagar um de lá e curtir saíam como outro tipo de pedido (`POST` no lugar de `PUT` e `DELETE`), porque a biblioteca de rede abre a conexão antes de dizer o que quer. A build do Android agora usa uma cópia corrigida dela (`patches/naett-android-method.patch`). O erro vem do oficial. Conferido no PC, com o código de rede do Android sobre a mesma biblioteca que o Android usa; o login do GitHub por código passou no mesmo teste
 - A caixa de sugestões lia os nomes dos arquivos do cart depois de eles saírem da memória
 - A cor do código lia até três letras além do fim do texto, com o cart cheio
 - Fechar um cart no player não devolvia a RAM dele
