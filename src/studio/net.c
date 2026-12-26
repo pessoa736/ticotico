@@ -416,7 +416,9 @@ void tic_net_close(tic_net* net)
     {
         HttpRequest* it = net->requests[i];
 
-        if(it)
+        // One still on its way is the transport's thread's until it ends, and
+        // the program ends first: it is left where it is.
+        if(it && naettComplete(it->res))
         {
             naettClose(it->res);
             naettFree(it->req);

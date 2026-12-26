@@ -1,7 +1,9 @@
 /* The desktop transport against a real local HTTP server: the naett backend
  * sends a POST with a header and a body, and the answer's status and body reach
  * the caller — a 200 and a 409 alike. A request to a closed port is the
- * transport error. The bridge's translation is net-test's; this is the wire.
+ * transport error, and one that is still on its way when the network closes
+ * is left to end on its own. The bridge's translation is net-test's; this is
+ * the wire.
  *
  * Target net-naett-test in cmake/tests.cmake; `ctest -R net-naett` runs it.
  */
@@ -31,9 +33,10 @@ typedef struct
     char body[1024];
     s32 bodySize;
 
-    // what it answers
+    // what it answers, and how long it takes to
     int status;
     const char* response;
+    s32 delayMs;
 } Server;
 
 static Server server;
@@ -107,6 +110,9 @@ static void* serveOnce(void* arg)
         memcpy(server.body, body, server.bodySize);
         server.body[server.bodySize] = '\0';
     }
+
+    if(server.delayMs)
+        usleep(server.delayMs * 1000);
 
     char response[1024];
     snprintf(response, sizeof response,
@@ -303,6 +309,7 @@ static void testATransportFailureIsAnError(void)
         .sin_port = 0,
     };
     int probe = socket(AF_INET, SOCK_STREAM, 0);
+    assert(probe >= 0);
     assert(bind(probe, (struct sockaddr*)&addr, sizeof addr) == 0);
     socklen_t len = sizeof addr;
     assert(getsockname(probe, (struct sockaddr*)&addr, &len) == 0);
@@ -321,6 +328,28 @@ static void testATransportFailureIsAnError(void)
     assert(result.errorCode <= 0);
 
     tic_net_close(net);
+}
+
+// The program closes while an answer is on its way: it comes to no one, and to
+// no memory that was given back.
+static void testCloseWithARequestOnItsWay(void)
+{
+    int port = startServer(200, "late");
+    server.delayMs = 200;
+
+    char host[64];
+    snprintf(host, sizeof host, "http://127.0.0.1:%d", port);
+    tic_net* net = tic_net_create(host);
+    assert(net);
+
+    Result result = {0};
+    tic_net_request(net, net_method_get, "/x", NULL, 0, NULL, 0, onAnswer, &result);
+    usleep(50 * 1000);
+    tic_net_close(net);
+
+    stopServer();
+    usleep(200 * 1000);
+    assert(result.done == 0 && result.error == 0);
 }
 
 static void testGetBridgeOverTheWire(void)
@@ -354,7 +383,8 @@ int main(void)
     testDeleteHasNoBody();
     testATransportFailureIsAnError();
     testGetBridgeOverTheWire();
+    testCloseWithARequestOnItsWay();
 
-    puts("naett ok / POST header+body / 409 body / DELETE / transport error / GET bridge");
+    puts("naett ok / POST header+body / 409 body / DELETE / transport error / GET bridge / close");
     return 0;
 }

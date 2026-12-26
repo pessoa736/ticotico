@@ -200,9 +200,12 @@ jobs:
           set -euo pipefail
           command -v ninja >/dev/null || sudo apt-get install -y ninja-build
           command -v ccache >/dev/null || sudo apt-get install -y ccache
+          # The network's transport on Linux: its test is left out without it.
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev
           # No layer, the static runtime named rather than defaulted: the
           # configuration the conformance suite's spec asks for. The suite
-          # builds on the core alone, so this job needs nothing installed
+          # builds on the core alone, so this job needs nothing else installed
           # beyond the toolchain.
           cmake -B build-tests -G Ninja \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \

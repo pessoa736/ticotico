@@ -425,7 +425,8 @@ if(BUILD_TESTS)
     # The desktop transport over the wire: the naett backend against a local
     # HTTP server started by the test, which checks the method, the headers and
     # the body it receives, and that a 200 and a 409 both deliver their status
-    # and body. A closed port is the transport error.
+    # and body. A closed port is the transport error, and a request still on
+    # its way when the network closes is left to end on its own.
     if(USE_NAETT)
         add_executable(net-naett-test
             ${CMAKE_SOURCE_DIR}/tests/net_naett.c
