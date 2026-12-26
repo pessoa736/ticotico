@@ -60,3 +60,17 @@ const char* code_goto_line(Text* text, const char* lineText, s32* line);
 // caller's.
 const char* code_search_down(const char* start, const char* from, const char* needle);
 const char* code_search_up(const char* start, const char* from, const char* needle);
+
+// The next occurrence inside [start, end), or the previous one, going around at
+// the edge. `from` is where the search begins: a match there is the next one,
+// and never the previous.
+const char* code_search_around(const char* start, const char* end, const char* from, const char* needle, bool reverse);
+
+// How many occurrences [start, end) has, counted from its start without
+// overlaps; `current` is the 1-based place of the one at `at`, or 0.
+s32 code_search_count(const char* start, const char* end, const char* needle, const char* at, s32* current);
+
+// Replaces every occurrence inside [start, end) and moves `end` with the text.
+// Returns how many, or -1 with nothing changed when the text would not fit. The
+// caret, the colours and the history are the caller's.
+s32 code_replace_all(Text* text, s32 start, s32* end, const char* needle, const char* with);

@@ -329,6 +329,12 @@ static void stepFile(Code* code, s32 delta);
 static s32 getVisualCursorColumn(Code* code);
 static void escape(Code* code);
 
+// Where the text begins: lower while the replace popup would cover the match.
+static s32 textTop(const Code* code)
+{
+    return code->view->editorTop + code->replace.push * STUDIO_TEXT_HEIGHT;
+}
+
 static void drawGutter(Code* code)
 {
     if(code->anim.gutter <= 0)
@@ -337,7 +343,7 @@ static void drawGutter(Code* code)
     tic_mem* tic = code->tic;
     const s32 gutterWidth = getGutterWidth(code);
     const s32 gutterHeight = getCodeHeight(code);
-    tic_rect rect = {0, code->view->editorTop, gutterWidth, gutterHeight};
+    tic_rect rect = {0, textTop(code), gutterWidth, gutterHeight};
     s32 mouseOverLine = -1;
 
     // draw the background rectangle
@@ -501,7 +507,7 @@ static void drawErrorLine(Code* code)
     s32 gutterWidth, codeWidth;
     getWidths(code, &gutterWidth, &codeWidth);
 
-    s32 y = code->view->editorTop + (code->errorLine - code->scroll.y) * STUDIO_TEXT_HEIGHT + STUDIO_TEXT_HEIGHT - 1;
+    s32 y = textTop(code) + (code->errorLine - code->scroll.y) * STUDIO_TEXT_HEIGHT + STUDIO_TEXT_HEIGHT - 1;
     s32 bottom = code->view->editorTop + getCodeHeight(code);
 
     if(y < code->view->editorTop || y >= bottom)
@@ -525,7 +531,7 @@ static void drawCode(Code* code, bool withCursor)
 {
     s32 gutterWidth, codeWidth;
     getWidths(code, &gutterWidth, &codeWidth);
-    tic_rect rect = {gutterWidth, code->view->editorTop, codeWidth, getCodeHeight(code)};
+    tic_rect rect = {gutterWidth, textTop(code), codeWidth, getCodeHeight(code)};
 
     s32 xStart = rect.x - code->scroll.x * getFontWidth(code);
     s32 x = xStart;
@@ -1140,7 +1146,7 @@ static void newLineAutoClose(Code* code)
     text_new_line_auto_close(&code->text);
     updateEditor(code);
 }
-static void setFindOrReplaceMode(Code* code)
+static void setFindMode(Code* code)
 {
     if(code->text.cursor.selection)
     {
@@ -1153,6 +1159,36 @@ static void setFindOrReplaceMode(Code* code)
             memset(code->popup.text, 0, sizeof code->popup.text);
             memcpy(code->popup.text, start, len);
         }
+    }
+}
+
+// A selection inside a line is what to find; one of several lines is where.
+static void setReplaceMode(Code* code)
+{
+    const char* pos = code->text.cursor.position;
+    const char* sel = code->text.cursor.selection;
+
+    memset(&code->replace, 0, sizeof code->replace);
+
+    if(!sel || sel == pos)
+        return;
+
+    const char* start = MIN(pos, sel);
+    const char* end = MAX(pos, sel);
+
+    if(memchr(start, '\n', end - start))
+    {
+        code->replace.scoped = true;
+        code->replace.start = (s32)(start - code->text.src);
+        code->replace.end = (s32)(end - code->text.src);
+        code->text.cursor.position = (char*)start;
+        code->text.cursor.selection = NULL;
+    }
+    else
+    {
+        setFindMode(code);
+        code->text.cursor.position = (char*)start;
+        code->text.cursor.selection = (char*)end;
     }
 }
 
@@ -1304,14 +1340,13 @@ static void setCodeMode(Code* code, s32 mode)
         if(mode != TEXT_EDIT_MODE)
             strcpy(code->popup.text, "");
 
-        code->popup.offset = NULL;
         code->popup.prevPos = code->text.cursor.position;
         code->popup.prevSel = code->text.cursor.selection;
 
         switch(mode)
         {
-            case TEXT_FIND_MODE: setFindOrReplaceMode(code); break;
-            case TEXT_REPLACE_MODE: setFindOrReplaceMode(code); break;
+            case TEXT_FIND_MODE: setFindMode(code); break;
+            case TEXT_REPLACE_MODE: setReplaceMode(code); break;
             case TEXT_GOTO_MODE: setGotoMode(code); break;
             case TEXT_BOOKMARK_MODE: setBookmarkMode(code); break;
             case TEXT_OUTLINE_MODE: setOutlineMode(code); break;
@@ -1325,6 +1360,11 @@ static void setCodeMode(Code* code, s32 mode)
 void codeFind(Code* code)
 {
     setCodeMode(code, TEXT_FIND_MODE);
+}
+
+void codeReplace(Code* code)
+{
+    setCodeMode(code, TEXT_REPLACE_MODE);
 }
 
 void codeGoto(Code* code)
@@ -2198,6 +2238,8 @@ static void processKeyboard(Code* code)
                 emacsMode ? cutToClipboard(code, true) : noop;
             else if(keyPressed(code, tic_key_f))
                 emacsMode ? rightColumn(&code->text) : setCodeMode(code, TEXT_FIND_MODE);
+            else if(keyPressed(code, tic_key_h))
+                setCodeMode(code, TEXT_REPLACE_MODE);
             else if(keyPressed(code, tic_key_g))
                 emacsMode ? killSelection(&code->text) : setCodeMode(code, TEXT_GOTO_MODE);
             else if(keyPressed(code, tic_key_b))
@@ -2584,27 +2626,36 @@ static s32 glyphCount(const char* text)
     return width;
 }
 
+// One line of the popup: the title, the text's end that fits, the caret in it,
+// and a label at the right edge.
+static void drawPopupField(Code* code, s32 y, const char* title, const char* text, bool caret, const char* label)
+{
+    const s32 width = getFontWidth(code);
+    const s32 textX = getGutterWidth(code) + (s32)strlen(title) * width;
+    const s32 labelX = TIC80_WIDTH - (s32)strlen(label) * width;
+    const s32 fit = MAX((labelX - textX) / width - 1, 1);
+
+    for(s32 count = glyphCount(text); count > fit; count--)
+        text += tic_font_utf8_length(text);
+
+    tic_api_rect(code->tic, 0, y, TIC80_WIDTH, TIC_FONT_HEIGHT + 1, tic_color_grey);
+
+    for(s32 shadow = code->shadowText ? 1 : 0; shadow >= 0; shadow--)
+    {
+        const u8 color = shadow ? tic_color_black : tic_color_white;
+
+        tic_api_print(code->tic, title, getGutterWidth(code) + shadow, y + 1 + shadow, color, true, 1, code->altFont);
+        tic_api_print(code->tic, text, textX + shadow, y + 1 + shadow, color, true, 1, code->altFont);
+        tic_api_print(code->tic, label, labelX + shadow, y + 1 + shadow, color, true, 1, code->altFont);
+    }
+
+    if(caret)
+        drawCursor(code, textX + glyphCount(text) * width, y + 1, ' ', true);
+}
+
 static void drawPopupBar(Code* code, const char* title)
 {
-    s32 pos = code->anim.pos;
-    const s32 TextX = getGutterWidth(code);
-
-    const s32 bar = code->view->editorTop;
-    tic_api_rect(code->tic, 0, bar + pos, TIC80_WIDTH, TIC_FONT_HEIGHT + 1, tic_color_grey);
-
-    s32 textY = (bar + 1) + pos;
-
-    if(code->shadowText)
-        tic_api_print(code->tic, title, TextX + 1, textY + 1, tic_color_black, true, 1, code->altFont);
-
-    tic_api_print(code->tic, title, TextX, textY, tic_color_white, true, 1, code->altFont);
-
-    if(code->shadowText)
-        tic_api_print(code->tic, code->popup.text, TextX + (s32)strlen(title) * getFontWidth(code) + 1, textY + 1, tic_color_black, true, 1, code->altFont);
-
-    tic_api_print(code->tic, code->popup.text, TextX + (s32)strlen(title) * getFontWidth(code), textY, tic_color_white, true, 1, code->altFont);
-
-    drawCursor(code, TextX + (glyphCount(title) + glyphCount(code->popup.text)) * getFontWidth(code), textY, ' ', true);
+    drawPopupField(code, code->view->editorTop + code->anim.pos, title, code->popup.text, true, "");
 }
 
 static void updateFindCode(Code* code, const char* pos)
@@ -2622,7 +2673,10 @@ static void updateFindCode(Code* code, const char* pos)
 
 static void textFindTick(Code* code)
 {
-    if(enterPressed(code))
+    // The match is selected, so it stays what to find.
+    if(tic_api_key(code->tic, tic_key_ctrl) && keyPressed(code, tic_key_h))
+        setCodeMode(code, TEXT_REPLACE_MODE);
+    else if(enterPressed(code))
         setCodeMode(code, TEXT_EDIT_MODE);
     else if(keyPressed(code, tic_key_up) || keyPressed(code, tic_key_down) || keyPressed(code, tic_key_left) || keyPressed(code, tic_key_right))
     {
@@ -2685,84 +2739,206 @@ static void textFindTick(Code* code)
     drawStatus(code);
 }
 
+static s32 replaceEnd(const Code* code)
+{
+    return code->replace.scoped ? code->replace.end : (s32)strlen(code->text.src);
+}
+
+// The match under the caret, which finding one selects.
+static bool replaceOnMatch(const Code* code)
+{
+    const char* pos = code->text.cursor.position;
+    const size_t size = strlen(code->popup.text);
+
+    return size && code->text.cursor.selection == pos + size && memcmp(pos, code->popup.text, size) == 0;
+}
+
+static void replaceFind(Code* code, const char* from, bool reverse)
+{
+    const char* src = code->text.src;
+    const char* pos = code_search_around(src + code->replace.start, src + replaceEnd(code), from, code->popup.text, reverse);
+
+    if(pos)
+        updateFindCode(code, pos);
+    else
+        code->text.cursor.selection = NULL;
+}
+
+static void replaceNext(Code* code)
+{
+    const s32 skip = replaceOnMatch(code) ? (s32)strlen(code->popup.text) : 0;
+
+    replaceFind(code, code->text.cursor.position + skip, false);
+}
+
+// The text changed: ESC leaves the caret here, not where it was before.
+static void replaceChanged(Code* code)
+{
+    code->replace.changed = true;
+    code->text.cursor.selection = NULL;
+    code->popup.prevPos = code->text.cursor.position;
+    code->popup.prevSel = NULL;
+
+    updateColumn(&code->text);
+    history(&code->text);
+    parseSyntaxColor(&code->text);
+    updateEditor(code);
+}
+
+static void replaceOne(Code* code)
+{
+    if(!replaceOnMatch(code))
+    {
+        replaceNext(code);
+
+        // The last one was replaced: the work is over.
+        if(!replaceOnMatch(code) && code->replace.changed)
+            setCodeMode(code, TEXT_EDIT_MODE);
+
+        return;
+    }
+
+    char* pos = code->text.cursor.position;
+    s32 end = (s32)(pos - code->text.src) + (s32)strlen(code->popup.text);
+    const s32 before = end;
+
+    code->replace.done = code_replace_all(&code->text, (s32)(pos - code->text.src), &end, code->popup.text, code->replace.with);
+
+    if(code->replace.done < 0)
+        return;
+
+    code->replace.done = 0;
+    code->replace.end += end - before;
+    code->text.cursor.position = code->text.src + end;
+
+    replaceChanged(code);
+    replaceFind(code, code->text.cursor.position, false);
+}
+
+static void replaceAll(Code* code)
+{
+    s32 end = replaceEnd(code);
+    s32 line = 0;
+
+    for(const char* ptr = code->text.src; ptr < code->text.cursor.position; ptr++)
+        line += *ptr == '\n';
+
+    code->replace.done = code_replace_all(&code->text, code->replace.start, &end, code->popup.text, code->replace.with);
+
+    if(code->replace.done <= 0)
+        return;
+
+    code->replace.end = end;
+    // No line came or went: the caret stays on its own.
+    code->text.cursor.position = getPosByLine(code->text.src, line);
+
+    replaceChanged(code);
+}
+
 static void textReplaceTick(Code* code)
 {
+    char* field = code->replace.writing ? code->replace.with : code->popup.text;
+    const size_t fieldSize = code->replace.writing ? sizeof code->replace.with : sizeof code->popup.text;
+    bool edited = false;
+
+    const s32 barY = code->view->editorTop + code->anim.pos;
+    const s32 row = TIC_FONT_HEIGHT + 1;
+    static const char All[] = " ALL";
 
     if(enterPressed(code))
     {
-        if(*code->popup.text && code->popup.offset == NULL) //still in "find" mode
-        {
-            // The suffix has to fit the field: the bar's buffer is 34 bytes.
-            if(strlen(code->popup.text) + strlen(" WITH:") < sizeof code->popup.text)
-            {
-                code->popup.offset = code->popup.text + strlen(code->popup.text);
-                strcat(code->popup.text, " WITH:");
-            }
-        }
-        else if(*code->popup.text)
-        {
-            *code->popup.offset = 0;
-            code->popup.offset += strlen(" WITH:");
-            //execute the replace
-
-            //if we have a selection only replace within the selection
-            char* start = code->text.src;
-            if(code->text.cursor.selection != NULL)
-                start = code->text.cursor.selection;
-
-            char* pos = (char*)code_search_down(start, start, code->popup.text);
-            size_t src_length = strlen(code->text.src);
-            while(pos != NULL)
-            {
-                if(strlen(code->text.src) + strlen(code->popup.offset) - strlen(code->popup.text) > code->text.limit)
-                    break;
-
-                deleteCode(&code->text, pos, pos + strlen(code->popup.text));
-                insertCode(&code->text, pos, code->popup.offset);
-                pos += strlen(code->popup.offset);
-                if(pos - code->text.src > (ptrdiff_t)src_length) pos = code->text.src + src_length;
-
-                pos = (char*)code_search_down(code->text.src, pos, code->popup.text);
-                if(code->text.cursor.selection != NULL && pos > code->text.cursor.position)
-                    break;
-            }
-            history(&code->text);
-            updateEditor(code);
-            parseSyntaxColor(&code->text);
-            setCodeMode(code, TEXT_EDIT_MODE);
-        }
+        if(tic_api_key(code->tic, tic_key_shift))
+            replaceAll(code);
+        else if(!code->replace.writing)
+            code->replace.writing = *code->popup.text != '\0';
+        else
+            replaceOne(code);
+    }
+    else if(keyPressed(code, tic_key_tab))
+        code->replace.writing = !code->replace.writing;
+    else if(keyPressed(code, tic_key_down))
+        replaceNext(code);
+    else if(keyPressed(code, tic_key_up))
+        replaceFind(code, code->text.cursor.position, true);
+    else if(keyPressed(code, tic_key_backspace) && *field)
+    {
+        *text_prev(field, field + strlen(field)) = '\0';
+        edited = true;
     }
 
-    else if(keyPressed(code, tic_key_backspace))
-    {
-        if(*code->popup.text && code->popup.offset == NULL)
-        {
-            char* end = code->popup.text + strlen(code->popup.text);
-            *text_prev(code->popup.text, end) = '\0';
-        }
-        else if(*code->popup.text)
-        {
-            char* end = code->popup.text + strlen(code->popup.text);
+    const char sym = keyboardText(code);
 
-            if(end > code->popup.offset + strlen(" WITH:"))
-                *text_prev(code->popup.offset, end) = '\0';
-        }
+    if(sym && strlen(field) + 1 < fieldSize)
+    {
+        const char str[] = {sym, 0};
+        strcat(field, str);
+        edited = true;
     }
 
-    char sym = keyboardText(code);
-    if(sym)
+    if(edited)
     {
-        if(strlen(code->popup.text) + 1 < sizeof code->popup.text)
-        {
-            char str[] = {sym, 0};
-            strcat(code->popup.text, str);
-        }
+        code->replace.done = 0;
+
+        // What to find changed: from this match on.
+        if(field == code->popup.text)
+            replaceFind(code, code->text.cursor.position, false);
+    }
+
+    char label[sizeof "-2147483648/-2147483648"];
+    s32 current;
+    const s32 count = code_search_count(code->text.src + code->replace.start, code->text.src + replaceEnd(code), code->popup.text,
+                                        replaceOnMatch(code) ? code->text.cursor.position : NULL, &current);
+
+    if(code->replace.done < 0)
+        strcpy(label, " NO ROOM");
+    else if(code->replace.done > 0)
+        snprintf(label, sizeof label, " %i DONE", code->replace.done);
+    else
+        snprintf(label, sizeof label, " %i/%i", current, count);
+
+    // The labels are buttons, and a click on a line writes in it.
+    {
+        const s32 width = getFontWidth(code);
+        const s32 labelW = (s32)strlen(label) * width;
+        const s32 allW = (s32)STRLEN(All) * width;
+        const tic_rect next = {TIC80_WIDTH - labelW, barY, labelW, row};
+        const tic_rect all = {TIC80_WIDTH - allW, barY + row, allW, row};
+        const tic_rect find = {0, barY, TIC80_WIDTH - labelW, row};
+        const tic_rect with = {0, barY + row, TIC80_WIDTH - allW, row};
+
+        if(mousePos(code, &next) || mousePos(code, &all))
+            ui_cursor(code->tic, tic_cursor_hand);
+
+        if(mousePos(code, &next))
+            code->deps.tooltip(code->deps.host, "NEXT [down]");
+        else if(mousePos(code, &all))
+            code->deps.tooltip(code->deps.host, "REPLACE ALL [shift+enter]");
+
+        if(mouseClicked(code, &next, tic_mouse_left))
+            replaceNext(code);
+        else if(mouseClicked(code, &all, tic_mouse_left))
+            replaceAll(code);
+        else if(mouseClicked(code, &find, tic_mouse_left))
+            code->replace.writing = false;
+        else if(mouseClicked(code, &with, tic_mouse_left))
+            code->replace.writing = true;
     }
 
     tic_api_cls(code->tic, code->view->theme.BG);
 
-    drawCode(code, false);
-    drawPopupBar(code, "REPL:");
+    // The popup's lines cover the first ones of the text: they go below it
+    // when the match is there.
+    {
+        s32 column, line;
+        codeGetPos(code, &column, &line);
+
+        code->replace.push = line - code->scroll.y < 2 ? 2 : 0;
+        drawCode(code, false);
+        code->replace.push = 0;
+    }
+
+    drawPopupField(code, barY, "FIND:", code->popup.text, !code->replace.writing, label);
+    drawPopupField(code, barY + row, "WITH:", code->replace.with, code->replace.writing, All);
     drawStatus(code);
 }
 
@@ -3184,7 +3360,7 @@ static void textReset(Code* code, char* buffer, s32 caret)
     // Every pointer into the old buffer goes.
     code->mode = TEXT_EDIT_MODE;
     code->anim.movie = resetMovie(&code->anim.idle);
-    code->popup.prevPos = code->popup.prevSel = code->popup.offset = NULL;
+    code->popup.prevPos = code->popup.prevSel = NULL;
     code->matchedDelim = NULL;
     code->sidebar.size = 0;
     code->errorLine = -1;
@@ -3694,6 +3870,12 @@ void code_tick(Code* code)
         {
             case TEXT_FIND_MODE:
             case TEXT_GOTO_MODE:
+                if(mouseClickedOutside(code, &bar))
+                    escape(code);
+                break;
+
+            case TEXT_REPLACE_MODE:
+                bar.h *= 2;
                 if(mouseClickedOutside(code, &bar))
                     escape(code);
                 break;

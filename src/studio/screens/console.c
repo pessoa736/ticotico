@@ -211,6 +211,7 @@ static const struct HotkeysRowCodeEditor
 } HotkeysTextCodeEditor[] =
     {
         {"CTRL+F", "Find."},
+        {"CTRL+H", "Find and replace. TAB changes the field, UP/DOWN go through the matches, ENTER replaces one and SHIFT+ENTER all. With lines selected, only in them."},
         {"CTRL+G", "Go to line."},
         {"CTRL+P/N", "Move to previous/next line."},
         {"ALT/CTRL+LEFT", "Move to previous word."},

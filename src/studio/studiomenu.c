@@ -116,6 +116,7 @@ static void menubarSetMode(void* data, s32 id)
 enum
 {
     CodeActionFind = 100,
+    CodeActionReplace,
     CodeActionGoto,
     CodeActionBookmarks,
     CodeActionOutline,
@@ -241,6 +242,7 @@ static void menubarCodeAction(void* data, s32 id)
     switch(id)
     {
         case CodeActionFind: codeFind(code); break;
+        case CodeActionReplace: codeReplace(code); break;
         case CodeActionGoto: codeGoto(code); break;
         case CodeActionBookmarks: codeBookmarks(code); break;
         case CodeActionOutline: codeOutline(code); break;
@@ -761,6 +763,7 @@ static MenuBarItem MenubarBanks[] =
 static MenuBarItem MenubarCodeApp[] =
     {
         MENU_ITEM_ICON("FIND", "CTRL+F", menubarCodeAction, CodeActionFind, tic_icon_find),
+        MENU_ITEM("REPLACE", "CTRL+H", menubarCodeAction, CodeActionReplace),
         MENU_ITEM_ICON("GOTO", "CTRL+G", menubarCodeAction, CodeActionGoto, tic_icon_goto),
         MENU_ITEM_ICON("BOOKMARKS", "CTRL+B", menubarCodeAction, CodeActionBookmarks, tic_icon_bookmark),
         MENU_ITEM_ICON("OUTLINE", "CTRL+O", menubarCodeAction, CodeActionOutline, tic_icon_outline),
@@ -949,9 +952,9 @@ static MenuBarItem MenubarTic[] =
 static const MenuBarItem* const MenubarCodePins[] =
     {
         EDIT_PINS & MenubarCodeApp[0], // FIND
-        &MenubarCodeApp[1],            // GOTO
-        &MenubarCodeApp[2],            // BOOKMARKS
-        &MenubarCodeApp[3],            // OUTLINE
+        &MenubarCodeApp[2],            // GOTO
+        &MenubarCodeApp[3],            // BOOKMARKS
+        &MenubarCodeApp[4],            // OUTLINE
 };
 
 static const MenuBarItem* const MenubarSpritePins[] =

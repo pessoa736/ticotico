@@ -1146,48 +1146,156 @@ static void setMinimapTheme(void)
     };
 }
 
-// ALT+C opens the picker; it owns the keys and the pointer, inserts through
-// the text model as one undo, and Escape leaves the text alone.
-// The replace field backs over a whole character, in the find part and the
-// replace part alike.
-static void testReplaceBackspace(void)
+static void typeText(const char* text)
 {
-    setup("x\n");
-    Code_.mode = TEXT_REPLACE_MODE;
-
-    snprintf(Code_.popup.text, sizeof Code_.popup.text, "\xE2\x94\x82");
-    Code_.popup.offset = NULL;
-
-    keyFrame(tic_key_backspace);
-    assert(strcmp(Code_.popup.text, "") == 0);
-
-    idleFrames(1);
-
-    snprintf(Code_.popup.text, sizeof Code_.popup.text, "a WITH:\xE2\x94\x82");
-    Code_.popup.offset = Code_.popup.text + 1; // the suffix starts after "a"
-
-    keyFrame(tic_key_backspace);
-    assert(strcmp(Code_.popup.text, "a WITH:") == 0);
-
-    // An empty replacement: the suffix is not text to back over.
-    idleFrames(1);
-    keyFrame(tic_key_backspace);
-    assert(strcmp(Code_.popup.text, "a WITH:") == 0);
-
-    // A find field too long for the suffix stays in find mode instead of
-    // writing past the field.
-    memset(Code_.popup.text, 'a', sizeof Code_.popup.text - 2);
-    Code_.popup.text[sizeof Code_.popup.text - 2] = '\0';
-    Code_.popup.offset = NULL;
-
-    keyFrame(tic_key_return);
-    assert(Code_.popup.offset == NULL);
-
-    Code_.mode = TEXT_EDIT_MODE;
-
-    puts("replace backspace ok");
+    while(*text)
+        typeFrame(*text++);
 }
 
+static void openReplace(void)
+{
+    modFrame(tic_key_ctrl, tic_key_h);
+    assert(Code_.mode == TEXT_REPLACE_MODE);
+    idleFrames(STUDIO_ANIM_TIME + 2);
+}
+
+// CTRL+H: a field for what to find and one for what to put there, one match at
+// a time or all of them.
+static void testReplace(void)
+{
+    char* src = Tic->cart.code.data;
+
+    setup("foo bar\nfoo foo\n");
+    frame();
+    Code_.text.cursor.position = src;
+    openReplace();
+
+    typeText("foo");
+    assert(Code_.text.cursor.position == src && Code_.text.cursor.selection == src + 3);
+
+    keyFrame(tic_key_return);
+    assert(Code_.replace.writing);
+    typeText("ab");
+
+    // the arrows go through the matches, and ENTER replaces the one shown
+    idleFrames(1);
+    keyFrame(tic_key_down);
+    assert(Code_.text.cursor.position == src + 8);
+    idleFrames(1);
+    keyFrame(tic_key_up);
+    assert(Code_.text.cursor.position == src);
+    idleFrames(1);
+    keyFrame(tic_key_down);
+    idleFrames(1);
+    keyFrame(tic_key_return);
+    assert(strcmp(src, "foo bar\nab foo\n") == 0);
+    assert(Code_.text.cursor.position == src + 11);
+
+    // the rest at once, which one undo brings back
+    idleFrames(1);
+    modFrame(tic_key_shift, tic_key_return);
+    assert(strcmp(src, "ab bar\nab ab\n") == 0);
+    assert(Code_.replace.done == 2);
+
+    // with no match left ENTER leaves, on the line it was
+    idleFrames(1);
+    keyFrame(tic_key_return);
+    idleFrames(STUDIO_ANIM_TIME + 2);
+    assert(Code_.mode == TEXT_EDIT_MODE);
+    assert(Code_.text.cursor.position == src + 7);
+
+    modFrame(tic_key_ctrl, tic_key_z);
+    assert(strcmp(src, "foo bar\nab foo\n") == 0);
+    idleFrames(1);
+    modFrame(tic_key_ctrl, tic_key_z);
+    assert(strcmp(src, "foo bar\nfoo foo\n") == 0);
+
+    // Nothing found: ENTER stays, for the word to be fixed.
+    setup("foo\n");
+    frame();
+    openReplace();
+    typeText("fox");
+    keyFrame(tic_key_return);
+    idleFrames(1);
+    keyFrame(tic_key_return);
+    idleFrames(STUDIO_ANIM_TIME + 2);
+    assert(Code_.mode == TEXT_REPLACE_MODE && strcmp(src, "foo\n") == 0);
+    Code_.escape(&Code_);
+    idleFrames(STUDIO_ANIM_TIME * 2 + 2);
+
+    // A selection inside a line is what to find; ESC after a change leaves
+    // the caret in the text there is.
+    setup("long long name\n");
+    frame();
+    Code_.text.cursor.position = src + 9;
+    Code_.text.cursor.selection = src;
+    openReplace();
+    assert(strcmp(Code_.popup.text, "long long") == 0);
+
+    keyFrame(tic_key_tab);
+    idleFrames(1);
+    modFrame(tic_key_shift, tic_key_return);
+    assert(strcmp(src, " name\n") == 0);
+    Code_.escape(&Code_);
+    idleFrames(STUDIO_ANIM_TIME * 2 + 2);
+    assert(Code_.mode == TEXT_EDIT_MODE);
+    assert(Code_.text.cursor.position == src && !Code_.text.cursor.selection);
+
+    // Selected lines are where to replace.
+    setup("x\nx\nx\nx\n");
+    frame();
+    Code_.text.cursor.selection = src + 2;
+    Code_.text.cursor.position = src + 6;
+    openReplace();
+    assert(Code_.popup.text[0] == '\0');
+    typeText("x");
+    keyFrame(tic_key_tab);
+    typeText("yy");
+    keyFrame(tic_key_return);
+    assert(strcmp(src, "x\nyy\nx\nx\n") == 0);
+    idleFrames(1);
+    modFrame(tic_key_shift, tic_key_return);
+    assert(strcmp(src, "x\nyy\nyy\nx\n") == 0);
+    Code_.escape(&Code_);
+    idleFrames(STUDIO_ANIM_TIME * 2 + 2);
+
+    // The mouse: a line of the popup takes the caret, ALL replaces, and a
+    // click outside the two lines leaves.
+    setup("x x\n");
+    frame();
+    openReplace();
+    typeText("x");
+    clickFrame(60, TIC_FONT_HEIGHT + 3);
+    assert(Code_.replace.writing);
+    typeText("z");
+    clickFrame(TIC80_WIDTH - 3, TIC_FONT_HEIGHT + 3);
+    assert(strcmp(src, "z z\n") == 0);
+    clickFrame(60, 2);
+    assert(!Code_.replace.writing && Code_.mode == TEXT_REPLACE_MODE);
+    clickFrame(60, 100);
+    idleFrames(STUDIO_ANIM_TIME * 2 + 2);
+    assert(Code_.mode == TEXT_EDIT_MODE);
+
+    // Backspace takes a whole character, in either field.
+    setup("x\n");
+    frame();
+    openReplace();
+    strcpy(Code_.popup.text, "a\xE2\x94\x82");
+    strcpy(Code_.replace.with, "b\xE2\x94\x82");
+    keyFrame(tic_key_backspace);
+    assert(strcmp(Code_.popup.text, "a") == 0);
+    idleFrames(1);
+    keyFrame(tic_key_tab);
+    keyFrame(tic_key_backspace);
+    assert(strcmp(Code_.replace.with, "b") == 0);
+    Code_.escape(&Code_);
+    idleFrames(STUDIO_ANIM_TIME * 2 + 2);
+
+    puts("replace ok");
+}
+
+// ALT+C opens the picker; it owns the keys and the pointer, inserts through
+// the text model as one undo, and Escape leaves the text alone.
 static void testPicker(void)
 {
     setup("x\n");
@@ -2576,7 +2684,7 @@ int main(void)
     testPopupDismiss();
     testPicker();
     testPickerAltText();
-    testReplaceBackspace();
+    testReplace();
     testAsks();
     testSyntax();
     testCheck();
