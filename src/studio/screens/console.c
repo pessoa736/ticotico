@@ -31,6 +31,7 @@
 #include "studio/embed.h"
 #include "studio/fs.h"
 #include "studio/net.h"
+#include "studio/paths.h"
 #if !defined(__EMSCRIPTEN__)
 #include "studio/account.h"
 #endif
@@ -172,7 +173,7 @@ static const struct HotkeysRowGeneral
         {"F7", "Assign cover image while in game."},
         {"F8", "Take a screenshot."},
         {"F9", "Start/stop GIF video recording."},
-        {"F10", "Focus the menu bar."},
+        {"F10", "Focus the menu bar, or show the clock meter while in game."},
         {"F11/ALT+ENTER", "Fullscreen/window mode."},
         {
             "CTRL+Q",
@@ -211,7 +212,9 @@ static const struct HotkeysRowCodeEditor
 } HotkeysTextCodeEditor[] =
     {
         {"CTRL+F", "Find."},
+        {"CTRL+H", "Find and replace. TAB changes the field, UP/DOWN go through the matches, ENTER replaces one and SHIFT+ENTER all. With lines selected, only in them."},
         {"CTRL+G", "Go to line."},
+        {"ALT+D/CTRL+CLICK", "Go to where the name under the caret is made, in any file of the cart. ALT+D again goes back."},
         {"CTRL+P/N", "Move to previous/next line."},
         {"ALT/CTRL+LEFT", "Move to previous word."},
         {"ALT/CTRL+RIGHT", "Move to next word."},
@@ -5623,9 +5626,12 @@ static void processCommand(Console* console, const char* text)
         commandDone(console);
 }
 
+#define CONSOLE_HISTORY_MAX 100
+static const char HistoryPath[] = TIC_LOCAL "history.txt";
+
 static void fillHistory(Console* console)
 {
-    if(console->history.size)
+    if(console->history.index < console->history.lines.count)
     {
         const s32 offset = (s32)(console->input.text - console->text);
         const s32 room = CONSOLE_BUFFER_SIZE - offset - 1;
@@ -5633,7 +5639,7 @@ static void fillHistory(Console* console)
         // The recall at the buffer's end carries only the room left.
         if(room > 0)
         {
-            const char* item = console->history.items[console->history.index];
+            const char* item = console->history.lines.items[console->history.index];
             const s32 size = MIN((s32)strlen(item), room);
 
             console->input.pos = 0;
@@ -5649,35 +5655,48 @@ static void fillHistory(Console* console)
 
 static void onHistoryUp(Console* console)
 {
-    fillHistory(console);
-
     if(console->history.index > 0)
+    {
         console->history.index--;
+        fillHistory(console);
+    }
 }
 
 static void onHistoryDown(Console* console)
 {
-    if(console->history.index < console->history.size - 1)
+    if(console->history.index < console->history.lines.count - 1)
     {
         console->history.index++;
         fillHistory(console);
     }
     else
     {
+        console->history.index = console->history.lines.count;
         memset(console->input.text, '\0', strlen(console->input.text));
         processConsoleEnd(console);
     }
 }
 
+// A command may carry a password, `git clone https://name:password@site`: it
+// stays in this run and never goes to the file.
+static bool keepInHistory(const char* command)
+{
+    const char* site = strstr(command, "://");
+
+    return !site || site[STRLEN("://") + strcspn(site + STRLEN("://"), "@/ ")] != '@';
+}
+
 static void appendHistory(Console* console, const char* value)
 {
-    if(console->history.size)
-        if(strcmp(console->history.items[console->history.index = console->history.size - 1], value) == 0)
-            return;
+    Lines* lines = &console->history.lines;
 
-    console->history.index = console->history.size++;
-    console->history.items = realloc(console->history.items, sizeof(char*) * console->history.size);
-    console->history.items[console->history.index] = strdup(value);
+    if(!lines->count || strcmp(lines->items[lines->count - 1], value) != 0)
+    {
+        lines_add(lines, value, CONSOLE_HISTORY_MAX);
+        lines_save(lines, console->fs, HistoryPath, keepInHistory);
+    }
+
+    console->history.index = lines->count;
 }
 
 static void processConsoleCommand(Console* console)
@@ -6414,13 +6433,21 @@ static void tick(Console* console)
     {
         if(!console->boot)
         {
-            loadDemo(console, tic_get_script(tic));
+            if(!*console->opened)
+                loadDemo(console, tic_get_script(tic));
 
             if(!console->args.cli)
             {
                 printBack(console, "\n hello! type ");
                 printFront(console, "help");
                 printBack(console, " for help\n");
+
+                if(*console->opened)
+                {
+                    printBack(console, "\n cart ");
+                    printFront(console, console->opened);
+                    printBack(console, " loaded\n");
+                }
 
 #if CAN_OPEN_URL
                 if(console->config->checkNewVersion)
@@ -6528,12 +6555,20 @@ Console* console_create(const ConsoleDeps* deps)
     console->args.keepcmd = deps->args.keepcmd;
     console->boot = deps->boot;
 
+    if(deps->opened)
+        snprintf(console->opened, sizeof console->opened, "%s", deps->opened);
+
     console->cursor.pos = (tic_point){1, 3};
     console->input.text = console->text;
     console->active = !console->boot;
     console->progressLine = -1;
     console->errors.hover = -1;
     console->errors.capture.index = -1;
+
+    if(!console->args.cli)
+        lines_load(&console->history.lines, console->fs, HistoryPath);
+
+    console->history.index = console->history.lines.count;
 
     // parse --cmd param
     {
@@ -6581,13 +6616,7 @@ void console_free(Console* console)
     free(console->text);
     free(console->color);
 
-    if(console->history.items)
-    {
-        for(char **ptr = console->history.items, **end = ptr + console->history.size; ptr < end; ptr++)
-            free(*ptr);
-
-        free(console->history.items);
-    }
+    lines_free(&console->history.lines);
 
     for(s32 i = 0; i < console->commands.ownedCount; i++)
         free(console->commands.owned[i]);
@@ -6640,7 +6669,8 @@ void console_done(Console* console)
 // Enters the console: a path a browser left behind gets a fresh prompt.
 void console_refresh(Console* console)
 {
-    if(console->args.cli || console->fsPending || console->counting)
+    // Before its first frame the console has greeted no one and has no prompt.
+    if(console->args.cli || console->fsPending || console->counting || !console->tickCounter)
         return;
 
     char dir[TICNAME_MAX];

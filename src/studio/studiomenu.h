@@ -50,6 +50,11 @@ void* studiomenu_editor(Studio*, EditorMode);
 s32 studiomenu_editor_bank(Studio*, EditorMode);
 void studiomenu_command(Studio*, const char* command);
 
+// The carts opened last: what the menu writes for each, empty past the end,
+// and opening one.
+void studiomenu_recent_label(Studio*, s32 index, char* out, s32 size);
+void studiomenu_recent_open(Studio*, s32 index);
+
 void takeScreenshot(Studio*);
 void startVideoRecord(Studio*);
 void gotoFullscreen(Studio*);

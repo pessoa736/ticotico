@@ -184,10 +184,70 @@ typedef struct
     char data[1024];
 } string;
 
+// The page of an exported game shares its storage with those of other games, so
+// there a version never looks at another's options.
+#if defined(BUILD_EDITORS) && !defined(__EMSCRIPTEN__)
+#define OPTIONS_FROM_LAST_VERSION
+#endif
+
+#if defined(OPTIONS_FROM_LAST_VERSION)
+typedef struct
+{
+    tic_fs* fs;
+    u64 date;
+    char path[TICNAME_MAX];
+} LastOptions;
+
+static bool onVersionFolder(const char* name, const char* title, const char* hash, s32 id, void* data, bool dir)
+{
+    (void)title;
+    (void)hash;
+    (void)id;
+    LastOptions* last = data;
+    char path[TICNAME_MAX];
+
+    if(dir && snprintf(path, sizeof path, TIC_LOCAL "%s/options.json", name) < (s32)sizeof path)
+    {
+        const u64 date = fs_date(tic_fs_pathroot(last->fs, path));
+
+        if(date > last->date)
+        {
+            last->date = date;
+            snprintf(last->path, sizeof last->path, "%s", path);
+        }
+    }
+
+    return true;
+}
+#endif
+
+// A version that starts for the first time takes the options of the one used
+// last, so an update does not undo what was chosen.
+static void* readOptions(tic_fs* fs, s32* size)
+{
+    void* data = tic_fs_loadroot(fs, OptionsJsonPath, size);
+
+#if defined(OPTIONS_FROM_LAST_VERSION)
+    if(!data)
+    {
+        LastOptions last = {.fs = fs};
+        char folder[TICNAME_MAX * 3];
+
+        snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(fs, TIC_LOCAL));
+        fs_enum(folder, onVersionFolder, &last);
+
+        if(*last.path)
+            data = tic_fs_loadroot(fs, last.path, size);
+    }
+#endif
+
+    return data;
+}
+
 static void loadOptions(Config* config)
 {
     s32 size;
-    u8* data = (u8*)tic_fs_loadroot(config->fs, OptionsJsonPath, &size);
+    u8* data = readOptions(config->fs, &size);
 
     if(data) SCOPE(free(data))
         {
@@ -299,6 +359,12 @@ static void loadOptions(Config* config)
 
                 if(json_has("compactBar", 0))
                     options->compactBar = json_bool("compactBar", 0);
+
+                if(json_has("openLast", 0))
+                    options->openLast = json_bool("openLast", 0);
+
+                if(json_has("clockMeter", 0))
+                    options->clockMeter = json_bool("clockMeter", 0);
 #endif
             }
         }
@@ -355,7 +421,9 @@ static void saveOptions(Config* config)
             "\"codeSuggest\":%s, "
             "\"codeCheck\":%s, "
             "\"autohide\":%s, "
-            "\"compactBar\":%s"
+            "\"compactBar\":%s, "
+            "\"openLast\":%s, "
+            "\"clockMeter\":%s"
 #endif
             " }",
 #if defined(CRT_SHADER_SUPPORT)
@@ -390,7 +458,9 @@ static void saveOptions(Config* config)
             bool2str(options->codeSuggest),
             bool2str(options->codeCheck),
             bool2str(options->autohide),
-            bool2str(options->compactBar)
+            bool2str(options->compactBar),
+            bool2str(options->openLast),
+            bool2str(options->clockMeter)
 #endif
     );
 

@@ -32,6 +32,8 @@
 #if defined(BUILD_EDITORS)
 #include "menubar.h"
 #include "studiomenu.h"
+#include "recent.h"
+#include "meter.h"
 
 static void drawStudioMenubar(Studio* studio);
 #endif
@@ -87,6 +89,7 @@ static MapView mapFrame(Studio* studio);
 #include "screens/menu.h"
 #include "screens/mainmenu.h"
 
+#include "core/core.h"
 #include "fs.h"
 #include "typecheck.h"
 #include "lsp.h"
@@ -352,6 +355,11 @@ struct Studio
 
     // The loaded cart's identity, shared by the console and the browser.
     CartName rom;
+
+#if defined(BUILD_EDITORS)
+    Recent recent;
+    Meter meter;
+#endif
 
     // The cart service's inputs, kept here so a queued load-by-hash outlives
     // the call that asked for it.
@@ -945,6 +953,41 @@ Boot* getBoot(Studio* studio)
 // just happen to be 7.
 #define POPUP_HEIGHT (TIC_FONT_HEIGHT + 1)
 
+// The frame's cycles are all counted here: the blit ran its scanlines.
+static void drawMeter(Studio* studio)
+{
+    tic_mem* tic = studio->tic;
+    const tic_core* core = (const tic_core*)tic;
+
+    if(studio->mode != TIC_RUN_MODE)
+        return;
+
+    meter_frame(&studio->meter, &(MeterFrame){
+                                    .used = core->clock.used,
+                                    .budget = core->clock.budget,
+                                    .vpuUsed = core->clock.vpuUsed,
+                                    .vpuBudget = core->clock.vpuBudget,
+                                    .skipped = core->clock.skipped,
+                                });
+
+    if(!getConfig(studio)->options.clockMeter)
+        return;
+
+    meter_draw(&studio->meter, tic->product.screen, &studio->systemFont.alt,
+               &getConfig(studio)->cart->bank0.palette.vbank0);
+
+#if defined(BUILD_RENDER_CACHE)
+    // the next picture is drawn whole, with no meter left in it
+    tic_core_invalidate(tic);
+#endif
+}
+
+static void switchClockMeter(Studio* studio)
+{
+    studio->config->data.options.clockMeter = !studio->config->data.options.clockMeter;
+    studio->config->saveOptions(studio->config);
+}
+
 static void drawPopup(Studio* studio)
 {
     if(studio->anim.movie != &studio->anim.idle)
@@ -1102,6 +1145,10 @@ static void initRunMode(Studio* studio)
     };
 
     run_init(studio->run, &deps);
+
+#if defined(BUILD_EDITORS)
+    meter_reset(&studio->meter);
+#endif
 }
 
 #if defined(BUILD_EDITORS)
@@ -3137,6 +3184,9 @@ static void processShortcuts(Studio* studio)
         // studio has no use for them there.
         if((studio->runState.owner != RUN_FROM_PLAYER && !showGameMenu(studio)) || studio->mode != TIC_RUN_MODE)
         {
+            if(studio->mode == TIC_RUN_MODE && keyboard_pressed_once(studio->tic, tic_key_f10))
+                switchClockMeter(studio);
+
             if(keyboard_pressed_once(studio->tic, Apps[TIC_CODE_MODE].hotkey))
             {
                 if(studio->mode != TIC_CODE_MODE)
@@ -3813,6 +3863,10 @@ void studio_tick(Studio* studio, tic80_input input)
 #if defined(BUILD_EDITORS)
     processAnim(studio->anim.movie, studio);
     checkChanges(studio);
+
+    // A script's carts are not the ones a person opened.
+    if(!getConfig(studio)->cli)
+        recent_update(&studio->recent, &studio->rom);
 #endif
 #if defined(BUILD_EDITORS) || defined(BUILD_SURF)
     tic_net_start(studio->net);
@@ -3922,6 +3976,7 @@ void studio_tick(Studio* studio, tic80_input input)
         if(isRecordFrame(studio))
             recordFrame(studio, tic->product.screen);
 
+        drawMeter(studio);
         drawPopup(studio);
 #endif
     }
@@ -4008,6 +4063,86 @@ void confirmLoadCart(Studio* studio, ConfirmCallback callback, void* data)
     confirmDialog(studio, Warning, COUNT_OF(Warning), callback, data);
 }
 
+#if defined(BUILD_EDITORS)
+static void onRecentLoaded(fs_result result, void* data)
+{
+    *(bool*)data = result.code == FS_OK;
+}
+
+// The folder of the cart becomes the current one, as when SURF opens it: a new
+// file saved next goes beside it.
+static bool loadRecent(Studio* studio, s32 index)
+{
+    const char* path = recent_path(&studio->recent, index);
+
+    if(!path)
+        return false;
+
+    if(recent_outside(path))
+        return fs_exists(path) && studioLoadCart(studio, path);
+
+    if(!fs_exists(tic_fs_pathroot(studio->fs, path)))
+        return false;
+
+    const char* slash = strrchr(path, '/');
+    char dir[TICNAME_MAX];
+
+    snprintf(dir, sizeof dir, "%.*s", slash ? (s32)(slash - path) : 0, path);
+    tic_fs_homedir(studio->fs);
+
+    if(*dir)
+        tic_fs_changedir(studio->fs, dir);
+
+    // a file here answers before the call returns
+    static bool loaded;
+    loaded = false;
+    studioLoadCartAsync(studio, slash ? slash + 1 : path, 0, onRecentLoaded, &loaded);
+
+    return loaded;
+}
+
+static void onRecentConfirmed(Studio* studio, bool yes, void* data)
+{
+    const s32 index = (s32)(intptr_t)data;
+    char label[STUDIO_TEXT_BUFFER_WIDTH - sizeof " not found"];
+    char message[STUDIO_TEXT_BUFFER_WIDTH];
+
+    if(!yes)
+        return;
+
+    recent_label(&studio->recent, index, label, sizeof label);
+
+    if(loadRecent(studio, index))
+    {
+        snprintf(message, sizeof message, "%s loaded", label);
+
+        if(studio->mode == TIC_CONSOLE_MODE)
+            console_refresh(studio->console);
+    }
+    else
+    {
+        snprintf(message, sizeof message, "%s not found", label);
+        recent_remove(&studio->recent, index);
+    }
+
+    showPopupMessage(studio, message);
+}
+
+void studiomenu_recent_open(Studio* studio, s32 index)
+{
+    void* data = (void*)(intptr_t)index;
+
+    studioCartChanged(studio)
+        ? confirmLoadCart(studio, onRecentConfirmed, data)
+        : onRecentConfirmed(studio, true, data);
+}
+
+void studiomenu_recent_label(Studio* studio, s32 index, char* out, s32 size)
+{
+    recent_label(&studio->recent, index, out, size);
+}
+#endif
+
 void studio_load(Studio* studio, const char* file)
 {
     studioCartChanged(studio)
@@ -4044,6 +4179,7 @@ void studio_delete(Studio* studio)
 
         freeCode(studio->code);
         console_free(studio->console);
+        recent_free(&studio->recent);
         freeWorld(studio->world);
         freeCard(studio->card);
 #if defined(TIC_BUILD_WITH_GIT)
@@ -4465,6 +4601,12 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
         }
     }
 
+    recent_init(&studio->recent, studio->fs);
+
+    // Only when nothing else was asked of this start.
+    const bool opened = !args.cart && !args.cmd && !args.cli && !args.codeexport && !args.codeimport &&
+                        studio->config->data.options.openLast && loadRecent(studio, 0);
+
     studio->console = console_create(&(ConsoleDeps){
         .tic = studio->tic,
         .fs = studio->fs,
@@ -4485,6 +4627,7 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
             },
 
         .boot = studio->boot.cart,
+        .opened = opened ? studio->rom.name : NULL,
     });
 #else
     // No console: whatever is on the command line is loaded right here, and

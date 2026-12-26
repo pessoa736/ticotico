@@ -192,7 +192,17 @@ struct Code
         char size[STUDIO_TEXT_BUFFER_WIDTH];
         tic_color color;
         int lineCount;
+        char message[STUDIO_TEXT_BUFFER_WIDTH + 1]; // in place of the line, for a moment
+        s32 messageTicks;
     } status;
+
+    // Where the caret was before it went to where a name is made.
+    struct
+    {
+        bool on;
+        s32 offset;
+        char file[CARTFILES_NAME];
+    } back;
 
     u32 tickCounter;
 
@@ -209,11 +219,24 @@ struct Code
     struct
     {
         char text[STUDIO_TEXT_BUFFER_WIDTH - sizeof "FIND:"];
-        char* offset;
 
         char* prevPos;
         char* prevSel;
     } popup;
+
+    // Find and replace: the popup's text is what to find.
+    struct
+    {
+        char with[STUDIO_TEXT_BUFFER_WIDTH - sizeof "WITH:"];
+        bool writing; // the caret is in the second field
+        bool scoped;  // only the lines that were selected, from start to end
+        s32 start;
+        s32 end;
+        bool changed; // something was replaced
+        s32 push;     // the lines the text is drawn lower by
+        s32 done;     // how many the last "all" replaced, -1 when it did not fit
+
+    } replace;
 
     struct
     {
@@ -352,6 +375,8 @@ void codeFlush(Code*);
 void codeCartChanged(Code*);
 
 void codeFind(Code*);
+void codeReplace(Code*);
+void codeDefinition(Code*);
 void codeGoto(Code*);
 void codeBookmarks(Code*);
 void codeOutline(Code*);

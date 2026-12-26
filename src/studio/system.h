@@ -198,6 +198,8 @@ extern "C"
             bool codeCheck;    // the TypeScript checker, on a thread, when its compiler is there
             bool autohide;
             bool compactBar;
+            bool openLast; // start with the last cart open
+            bool clockMeter;
 #endif
         } options;
 

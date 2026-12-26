@@ -27,6 +27,7 @@
 #include "cart.h"
 #include "studio/export.h"
 #include "studio/fs.h"
+#include "studio/lines.h"
 #include "studio/net.h"
 #include "studio/mouse.h"
 #include "studio/system.h"
@@ -82,6 +83,9 @@ typedef struct
     } args;
 
     bool boot; // the launch came with a cart, still to be played
+
+    // The cart the host opened for this start, in place of the demo; or NULL.
+    const char* opened;
 
     struct ConsoleView* view; // the host's, refreshed before every tick
 
@@ -225,6 +229,7 @@ struct Console
     void (*onAnswer)(Console*, const ConsoleAnswer*);
 
     char loadedName[TICNAME_MAX]; // the resolved name the host is told about
+    char opened[TICNAME_MAX];     // the cart this start began with, if the host opened one
     char promptDir[TICNAME_MAX];  // the path the last printed prompt names
 
     // `convert all`: the folder's .tic files, asked for one after the other
@@ -290,11 +295,12 @@ struct Console
         size_t pos;
     } input;
 
+    // The commands typed, kept between runs. The index is of the one the input
+    // shows, or the count when it shows none.
     struct
     {
         s32 index;
-        s32 size;
-        char** items;
+        Lines lines;
     } history;
 
     u32 tickCounter;

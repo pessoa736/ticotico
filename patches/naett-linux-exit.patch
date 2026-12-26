@@ -1,0 +1,51 @@
+--- a/naett.c
++++ b/naett.c
+@@ -811,6 +811,7 @@
+ static pthread_t workerThread;
+ static int handleReadFD = 0;
+ static int handleWriteFD = 0;
++static volatile int workerStop = 0;
+ 
+ static void panic(const char* message) {
+     fprintf(stderr, "%s\n", message);
+@@ -831,7 +832,7 @@
+ 
+     int newHandlePos = 0;
+ 
+-    while (1) {
++    while (!workerStop) {
+         int status = curl_multi_perform(mc, &activeHandles);
+         if (status != CURLM_OK) {
+             panic("CURL processing failure");
+@@ -868,6 +869,17 @@
+     return NULL;
+ }
+ 
++// At exit the TLS library takes itself apart, and a worker with a request on
++// its way would go on using it. This runs before that: the last handler
++// registered is the first to run.
++static void stopWorker(void) {
++    if (pthread_equal(pthread_self(), workerThread)) {
++        return;
++    }
++    workerStop = 1;
++    pthread_join(workerThread, NULL);
++}
++
+ void naettPlatformInit(naettInitData initData) {
+     curl_global_init(CURL_GLOBAL_ALL);
+     CURLM* mc = curl_multi_init();
+@@ -881,10 +893,9 @@
+     int flags = fcntl(handleReadFD, F_GETFL, 0);
+     fcntl(handleReadFD, F_SETFL, flags | O_NONBLOCK);
+ 
+-    pthread_attr_t attr;
+-    pthread_attr_init(&attr);
+-    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+-    pthread_create(&workerThread, &attr, curlWorker, mc);
++    if (pthread_create(&workerThread, NULL, curlWorker, mc) == 0) {
++        atexit(stopWorker);
++    }
+ }
+ 
+ int naettPlatformInitRequest(InternalRequest* req) {

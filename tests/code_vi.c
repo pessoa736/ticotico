@@ -36,6 +36,7 @@ static struct
     s32 lastPageDir;
     bool lastPageHalf;
     s32 gotos;
+    s32 definitions;
     s32 runs;
     s32 saves;
     s32 fonts;
@@ -116,6 +117,12 @@ static void page(void* host, s32 dir, bool half)
     Calls.pages++;
     Calls.lastPageDir = dir;
     Calls.lastPageHalf = half;
+}
+
+static void definition(void* host)
+{
+    (void)host;
+    Calls.definitions++;
 }
 
 static void gotoUpdate(void* host)
@@ -200,6 +207,7 @@ static void setup(const char* initial)
         .viewToggle = viewToggle,
         .clipboard = clipboard,
         .clipboardNewline = clipboardNewline,
+        .definition = definition,
     };
 }
 
@@ -369,6 +377,9 @@ static void testGoto(tic_mem* tic)
     assert(Calls.editorMode == CODE_VI_EDIT_GOTO);
     assert(strcmp(Search, "3") == 0);
     assert(Calls.gotos == 1);
+
+    keyFrame(tic, tic_key_leftbracket);
+    assert(Calls.definitions == 1);
 
     puts("goto ok");
 }

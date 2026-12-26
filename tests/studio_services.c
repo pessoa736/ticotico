@@ -7,6 +7,7 @@
 #include "studio/net.h"
 #include "studio/rom.h"
 #include "studio/paths.h"
+#include "studio/recent.h"
 #include "core/core.h"
 #include "tools.h"
 
@@ -14,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <utime.h>
 
 // The test's network: a request is held until the test answers it; no socket opens.
 static net_get_callback NetCallback;
@@ -318,6 +320,161 @@ static void testConfig(tic_mem* tic, tic_fs* fs)
     freeConfig(second);
 
     puts("config ok");
+}
+
+static void writeOptions(tic_fs* fs, const char* folder, const char* json, s32 date)
+{
+    char path[TICNAME_MAX];
+    snprintf(path, sizeof path, TIC_LOCAL "%s", folder);
+    tic_fs_makedir(fs, path);
+
+    snprintf(path, sizeof path, TIC_LOCAL "%s/options.json", folder);
+    assert(tic_fs_saveroot(fs, path, json, (s32)strlen(json), true));
+    assert(utime(tic_fs_pathroot(fs, path), &(struct utimbuf){date, date}) == 0);
+}
+
+// The first start of a version takes the options of the one used last.
+static void testOptionsOfLastVersion(tic_mem* tic, tic_fs* fs)
+{
+    Host host = {0};
+
+    tic_fs_delfile(fs, TIC_LOCAL_VERSION "options.json");
+
+    writeOptions(fs, "aaa", "{\"volume\":3}", 3000);
+    writeOptions(fs, "bbb", "{\"volume\":5, \"openLast\":true}", 5000);
+    writeOptions(fs, "ccc", "{\"volume\":4}", 4000);
+
+    Config* config = calloc(1, sizeof(Config));
+    initConfig(config, tic, fs, onChanged, &host);
+    assert(config->data.options.volume == 5);
+    assert(config->data.options.openLast);
+
+    config->data.options.volume = 6;
+    config->data.options.openLast = false;
+    freeConfig(config);
+
+    // Its own from then on, whatever the others say.
+    writeOptions(fs, "aaa", "{\"volume\":3}", 2000000000);
+
+    config = calloc(1, sizeof(Config));
+    initConfig(config, tic, fs, onChanged, &host);
+    assert(config->data.options.volume == 6);
+    assert(!config->data.options.openLast);
+    freeConfig(config);
+
+    static const char* Folders[] = {"aaa", "bbb", "ccc"};
+
+    for(s32 i = 0; i < COUNT_OF(Folders); i++)
+    {
+        char path[TICNAME_MAX];
+        snprintf(path, sizeof path, TIC_LOCAL "%s/options.json", Folders[i]);
+        tic_fs_delfile(fs, path);
+        snprintf(path, sizeof path, TIC_LOCAL "%s", Folders[i]);
+        tic_fs_deldir(fs, path);
+    }
+
+    puts("options of last version ok");
+}
+
+static void openCart(Recent* recent, tic_fs* fs, const char* name)
+{
+    CartName cart = {0};
+
+    snprintf(cart.name, sizeof cart.name, "%s", name);
+    snprintf(cart.path, sizeof cart.path, "%s", tic_fs_path(fs, name));
+    recent_update(recent, &cart);
+}
+
+static bool labelIs(const Recent* recent, s32 index, const char* text)
+{
+    char label[24];
+
+    recent_label(recent, index, label, sizeof label);
+
+    return strcmp(label, text) == 0;
+}
+
+static void testRecent(tic_fs* fs)
+{
+    Recent recent;
+
+    recent_init(&recent, fs);
+    assert(!recent_path(&recent, 0));
+    assert(labelIs(&recent, 0, ""));
+
+    saveFile(fs, "one.tico", "1", 1);
+    saveFile(fs, "two.tico", "2", 1);
+    saveFile(fs, "downloads/one.tico", "3", 1);
+    saveFile(fs, "a-very-long-name-of-a-cart-2.tico", "4", 1);
+
+    openCart(&recent, fs, "one.tico");
+    openCart(&recent, fs, "two.tico");
+    assert(labelIs(&recent, 0, "two.tico"));
+    assert(labelIs(&recent, 1, "one.tico"));
+
+    // Not carts to go back to: one of the site, the config, one with no name.
+    openCart(&recent, fs, "/tic80.com/play/cart.tic");
+    openCart(&recent, fs, CONFIG_TIC_PATH);
+    openCart(&recent, fs, "");
+    assert(!recent_path(&recent, 2));
+
+    // A cart opened again goes first, and is there once.
+    openCart(&recent, fs, "one.tico");
+    assert(labelIs(&recent, 0, "one.tico"));
+    assert(labelIs(&recent, 1, "two.tico"));
+    assert(!recent_path(&recent, 2));
+
+    // The same name in another folder, from inside it and by its whole path.
+    tic_fs_changedir(fs, "downloads");
+    openCart(&recent, fs, "one.tico");
+    assert(strcmp(recent_path(&recent, 0), "downloads/one.tico") == 0);
+    assert(labelIs(&recent, 0, "downloads/one.tico"));
+    openCart(&recent, fs, "/two.tico");
+    assert(strcmp(recent_path(&recent, 0), "two.tico") == 0);
+    tic_fs_homedir(fs);
+
+    openCart(&recent, fs, "a-very-long-name-of-a-cart-2.tico");
+    assert(labelIs(&recent, 0, "..name-of-a-cart-2.tico"));
+
+    // A file from outside the folder.
+    {
+        CartName cart = {.name = "out.tico", .path = "/somewhere/out.tico", .launched = true};
+        recent_update(&recent, &cart);
+        assert(recent_outside(recent_path(&recent, 0)));
+        assert(labelIs(&recent, 0, "out.tico"));
+    }
+
+    recent_free(&recent);
+
+    // The next run has the same list.
+    recent_init(&recent, fs);
+    assert(strcmp(recent_path(&recent, 0), "/somewhere/out.tico") == 0);
+    assert(strcmp(recent_path(&recent, 2), "two.tico") == 0);
+    recent_remove(&recent, 0);
+    assert(strcmp(recent_path(&recent, 1), "two.tico") == 0);
+
+    // No more than the menu holds.
+    for(s32 i = 0; i < RECENT_MAX + 2; i++)
+    {
+        char name[TICNAME_MAX];
+        snprintf(name, sizeof name, "cart%i.tico", i);
+        saveFile(fs, name, "5", 1);
+        openCart(&recent, fs, name);
+        tic_fs_delfile(fs, name);
+    }
+
+    assert(recent_path(&recent, RECENT_MAX - 1));
+    assert(!recent_path(&recent, RECENT_MAX));
+
+    recent_free(&recent);
+
+    tic_fs_delfile(fs, "one.tico");
+    tic_fs_delfile(fs, "two.tico");
+    tic_fs_delfile(fs, "downloads/one.tico");
+    tic_fs_delfile(fs, "a-very-long-name-of-a-cart-2.tico");
+    tic_fs_delfile(fs, TIC_LOCAL "recent.txt");
+
+    puts("recent ok");
 }
 
 typedef struct
@@ -809,6 +966,8 @@ int main(void)
     testFilesystem(fs);
     testSaveWorking(fs);
     testConfig(tic, fs);
+    testOptionsOfLastVersion(tic, fs);
+    testRecent(fs);
     testCart(tic, fs);
 
     tic_core_close(tic);

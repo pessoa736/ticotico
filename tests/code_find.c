@@ -229,6 +229,70 @@ static void testSearch(void)
     puts("search ok");
 }
 
+// The search that goes around inside a range, and the matches it counts.
+static void testAround(void)
+{
+    setup("foo bar foo foo");
+
+    const char* end = Buffer + strlen(Buffer);
+
+    assert(code_search_around(Buffer, end, Buffer, "foo", false) == Buffer);
+    assert(code_search_around(Buffer, end, Buffer + 1, "foo", false) == Buffer + 8);
+    assert(code_search_around(Buffer, end, Buffer + 13, "foo", false) == Buffer);
+    assert(code_search_around(Buffer, end, end, "foo", false) == Buffer);
+
+    assert(code_search_around(Buffer, end, Buffer + 8, "foo", true) == Buffer);
+    assert(code_search_around(Buffer, end, Buffer, "foo", true) == Buffer + 12);
+    assert(code_search_around(Buffer, end, end, "foo", true) == Buffer + 12);
+
+    // the range keeps the search in it, also when a match crosses its end
+    assert(code_search_around(Buffer + 4, Buffer + 11, Buffer + 9, "foo", false) == Buffer + 8);
+    assert(code_search_around(Buffer + 1, Buffer + 10, Buffer + 1, "foo", false) == NULL);
+    assert(code_search_around(Buffer + 1, Buffer + 10, Buffer + 9, "foo", true) == NULL);
+    assert(code_search_around(Buffer, end, Buffer, "", false) == NULL);
+    assert(code_search_around(Buffer, Buffer + 2, Buffer, "foo", true) == NULL);
+
+    s32 current;
+    assert(code_search_count(Buffer, end, "foo", Buffer + 8, &current) == 3 && current == 2);
+    assert(code_search_count(Buffer, Buffer + 10, "foo", NULL, &current) == 1 && current == 0);
+    assert(code_search_count(Buffer, end, "", Buffer, &current) == 0);
+
+    setup("aaaaa");
+    assert(code_search_count(Buffer, Buffer + 5, "aa", NULL, &current) == 2);
+
+    puts("around ok");
+}
+
+static void testReplaceAll(void)
+{
+    setup("foo bar foo foo");
+
+    s32 end = 11;
+    assert(code_replace_all(&Text_, 0, &end, "foo", "x") == 2);
+    assert(strcmp(Buffer, "x bar x foo") == 0 && end == 7);
+
+    // what is put in is not searched again
+    end = (s32)strlen(Buffer);
+    assert(code_replace_all(&Text_, 0, &end, "x", "xx") == 2);
+    assert(strcmp(Buffer, "xx bar xx foo") == 0 && end == 13);
+
+    end = 13;
+    assert(code_replace_all(&Text_, 3, &end, "x", "") == 2);
+    assert(strcmp(Buffer, "xx bar  foo") == 0 && end == 11);
+
+    assert(code_replace_all(&Text_, 0, &end, "nothing", "y") == 0);
+
+    // All or nothing at the limit.
+    Text_.limit = strlen(Buffer) + 1;
+    end = (s32)strlen(Buffer);
+    assert(code_replace_all(&Text_, 0, &end, "x", "yy") == -1);
+    assert(strcmp(Buffer, "xx bar  foo") == 0 && end == 11);
+    assert(code_replace_all(&Text_, 0, &end, "bar", "barr") == 1);
+    assert(strcmp(Buffer, "xx barr  foo") == 0);
+
+    puts("replace all ok");
+}
+
 int main(void)
 {
     testFilter();
@@ -237,6 +301,8 @@ int main(void)
     testBookmarkForms();
     testGoto();
     testSearch();
+    testAround();
+    testReplaceAll();
 
     return 0;
 }

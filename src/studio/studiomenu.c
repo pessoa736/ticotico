@@ -23,6 +23,7 @@
 #include "studiomenu.h"
 #include "config.h"
 #include "export.h"
+#include "recent.h"
 #include "rom.h"
 #include "editors/code/code.h"
 #include "editors/sprite/sprite.h"
@@ -116,7 +117,9 @@ static void menubarSetMode(void* data, s32 id)
 enum
 {
     CodeActionFind = 100,
+    CodeActionReplace,
     CodeActionGoto,
+    CodeActionDefinition,
     CodeActionBookmarks,
     CodeActionOutline,
     CodeActionFont,
@@ -241,7 +244,9 @@ static void menubarCodeAction(void* data, s32 id)
     switch(id)
     {
         case CodeActionFind: codeFind(code); break;
+        case CodeActionReplace: codeReplace(code); break;
         case CodeActionGoto: codeGoto(code); break;
+        case CodeActionDefinition: codeDefinition(code); break;
         case CodeActionBookmarks: codeBookmarks(code); break;
         case CodeActionOutline: codeOutline(code); break;
         case CodeActionFont: studioCodeViewToggle(studio, CodeViewFont); break;
@@ -504,6 +509,8 @@ enum
     OptionIntegerScale,
     OptionAutohide,
     OptionCompact,
+    OptionOpenLast,
+    OptionClockMeter,
 #if defined(BUILD_SURF)
     OptionAutosave,
 #endif
@@ -540,6 +547,14 @@ static void menubarOption(void* data, s32 id)
         case OptionCompact:
             bar->compact = !bar->compact;
             config->data.options.compactBar = bar->compact;
+            break;
+
+        case OptionOpenLast:
+            config->data.options.openLast = !config->data.options.openLast;
+            break;
+
+        case OptionClockMeter:
+            config->data.options.clockMeter = !config->data.options.clockMeter;
             break;
 
 #if defined(BUILD_SURF)
@@ -727,8 +742,10 @@ static MenuBarItem MenubarOptions[] =
         MENU_TOGGLE("INTEGER SCALE", NULL, menubarOption, OptionIntegerScale),
         MENU_TOGGLE("AUTOHIDE MENU", NULL, menubarOption, OptionAutohide),
         MENU_TOGGLE("COMPACT BAR", NULL, menubarOption, OptionCompact),
-#if defined(BUILD_SURF)
         MENU_SEPARATOR,
+        MENU_TOGGLE("OPEN LAST CART", NULL, menubarOption, OptionOpenLast),
+        MENU_TOGGLE("CLOCK METER", "F10", menubarOption, OptionClockMeter),
+#if defined(BUILD_SURF)
         MENU_TOGGLE("SAVE SURF CARTS", NULL, menubarOption, OptionAutosave),
 #endif
 };
@@ -758,20 +775,29 @@ static MenuBarItem MenubarBanks[] =
 #undef BANK_ITEM
 #endif
 
-static MenuBarItem MenubarCodeApp[] =
+static MenuBarItem MenubarCodeView[] =
     {
-        MENU_ITEM_ICON("FIND", "CTRL+F", menubarCodeAction, CodeActionFind, tic_icon_find),
-        MENU_ITEM_ICON("GOTO", "CTRL+G", menubarCodeAction, CodeActionGoto, tic_icon_goto),
-        MENU_ITEM_ICON("BOOKMARKS", "CTRL+B", menubarCodeAction, CodeActionBookmarks, tic_icon_bookmark),
-        MENU_ITEM_ICON("OUTLINE", "CTRL+O", menubarCodeAction, CodeActionOutline, tic_icon_outline),
-        MENU_ITEM("CHARMAP", "ALT+C", menubarCodeAction, CodeActionPicker),
-        MENU_SEPARATOR,
         MENU_TOGGLE("TINY FONT", "ALT+F", menubarCodeAction, CodeActionFont),
         MENU_TOGGLE_ICON("SHADOW", "ALT+S", menubarCodeAction, CodeActionShadow, tic_icon_shadow),
         MENU_TOGGLE_ICON("LINES", "ALT+L", menubarCodeAction, CodeActionLineNumbers, tic_icon_line_numbers),
         MENU_TOGGLE("SIDEBAR", NULL, menubarCodeAction, CodeActionSidebar),
         MENU_TOGGLE("STATUSBAR", NULL, menubarCodeAction, CodeActionStatusbar),
         MENU_TOGGLE("MINIMAP", NULL, menubarCodeAction, CodeActionMinimap),
+};
+
+static const MenuBarCategory MenubarCodeViewMenu = MENU_CATEGORY("VIEW", MenubarCodeView);
+
+static MenuBarItem MenubarCodeApp[] =
+    {
+        MENU_ITEM_ICON("FIND", "CTRL+F", menubarCodeAction, CodeActionFind, tic_icon_find),
+        MENU_ITEM("REPLACE", "CTRL+H", menubarCodeAction, CodeActionReplace),
+        MENU_ITEM_ICON("GOTO", "CTRL+G", menubarCodeAction, CodeActionGoto, tic_icon_goto),
+        MENU_ITEM_ICON("BOOKMARKS", "CTRL+B", menubarCodeAction, CodeActionBookmarks, tic_icon_bookmark),
+        MENU_ITEM_ICON("OUTLINE", "CTRL+O", menubarCodeAction, CodeActionOutline, tic_icon_outline),
+        MENU_ITEM("DEFINITION", "ALT+D", menubarCodeAction, CodeActionDefinition),
+        MENU_ITEM("CHARMAP", "ALT+C", menubarCodeAction, CodeActionPicker),
+        MENU_SEPARATOR,
+        MENU_SUBMENU("VIEW", &MenubarCodeViewMenu),
         MENU_TOGGLE("ALL FILES", NULL, menubarCodeAction, CodeActionAllFiles),
         MENU_TOGGLE("SUGGEST", NULL, menubarCodeAction, CodeActionSuggest),
         MENU_TOGGLE("CHECK", NULL, menubarCodeAction, CodeActionCheck),
@@ -925,9 +951,22 @@ static const MenuBarItem MenubarEdit[] =
         MENU_ITEM_COLOR("PASTE", "CTRL+V", menubarAction, MenuActionPaste, tic_icon_paste, tic_color_yellow),
 };
 
+// The carts opened last, the newest first; filled by studiomenu_sync.
+static MenuBarItem MenubarRecentItems[RECENT_MAX];
+static char MenubarRecentLabels[RECENT_MAX][24];
+static MenuBarCategory MenubarRecentMenu = {"RECENT", MenubarRecentItems, 0, false, 0, -1, 0, false};
+
+static void menubarRecent(void* data, s32 id)
+{
+    StudioMenuContext* ctx = data;
+
+    studiomenu_recent_open(ctx->studio, id);
+}
+
 static MenuBarItem MenubarTic[] =
     {
         MENU_ITEM("NEW", NULL, NULL, 0),
+        MENU_SUBMENU("RECENT", &MenubarRecentMenu),
         MENU_ITEM("RUN", "CTRL+R", menubarAction, MenuActionRun),
         MENU_ITEM("RESUME", NULL, menubarAction, MenuActionResume),
         MENU_ITEM("SAVE", "CTRL+S", menubarAction, MenuActionSave),
@@ -949,9 +988,9 @@ static MenuBarItem MenubarTic[] =
 static const MenuBarItem* const MenubarCodePins[] =
     {
         EDIT_PINS & MenubarCodeApp[0], // FIND
-        &MenubarCodeApp[1],            // GOTO
-        &MenubarCodeApp[2],            // BOOKMARKS
-        &MenubarCodeApp[3],            // OUTLINE
+        &MenubarCodeApp[2],            // GOTO
+        &MenubarCodeApp[3],            // BOOKMARKS
+        &MenubarCodeApp[4],            // OUTLINE
 };
 
 static const MenuBarItem* const MenubarSpritePins[] =
@@ -989,7 +1028,8 @@ static const MenuBarItem* const MenubarSfxPins[] =
 enum
 {
     MenubarNewMax = MAX_SUPPORTED_LANGS,
-    MenubarNewIndex = 0, // NEW, RUN, RESUME, SAVE, EXPORT
+    MenubarNewIndex = 0,
+    MenubarRecentIndex = 1,
 };
 
 static MenuBarItem MenubarNewItems[MenubarNewMax];
@@ -1073,6 +1113,26 @@ MenuBarCategory* studiomenu_more(void)
 #endif
 }
 
+static void syncMenubarRecent(Studio* studio)
+{
+    s32 count = 0;
+
+    for(; count < RECENT_MAX; count++)
+    {
+        char* label = MenubarRecentLabels[count];
+
+        studiomenu_recent_label(studio, count, label, sizeof MenubarRecentLabels[count]);
+
+        if(!*label)
+            break;
+
+        MenubarRecentItems[count] = (MenuBarItem)MENU_ITEM(label, NULL, menubarRecent, count);
+    }
+
+    MenubarRecentMenu.count = count;
+    MenubarTic[MenubarRecentIndex].enabled = count > 0;
+}
+
 static void menubarCheck(MenuBarItem* items, s32 count, s32 id, bool on)
 {
     for(s32 i = 0; i < count; i++)
@@ -1134,6 +1194,8 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     // RESUME only means something while a paused run is still in the core.
     menubarEnable(MenubarTic, COUNT_OF(MenubarTic), MenuActionResume, studio_run_paused(studio));
 
+    syncMenubarRecent(studio);
+
     // SAVE writes the cart under the name it holds; without one there is no
     // file to write.
     menubarEnable(MenubarTic, COUNT_OF(MenubarTic), MenuActionSave, studioCart(studio)->name[0] != '\0');
@@ -1159,6 +1221,8 @@ void studiomenu_sync(Studio* studio, Menubar* bar, EditorMode mode, const Editor
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionIntegerScale, config->data.options.integerScale);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutohide, bar->autohide);
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionCompact, bar->compact);
+    menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionOpenLast, config->data.options.openLast);
+    menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionClockMeter, config->data.options.clockMeter);
 #if defined(BUILD_SURF)
     menubarCheck(MenubarOptions, COUNT_OF(MenubarOptions), OptionAutosave, config->data.options.autosave);
 #endif
@@ -1226,15 +1290,15 @@ void studiomenu_sync_editor(Studio* studio, Menubar* bar, EditorMode mode, void*
 
             // These two are VI-only: in the standard keybind ALT+F moves a
             // word and ALT+S does nothing.
-            menubarAccel(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionFont, vi ? "ALT+F" : NULL);
-            menubarAccel(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionShadow, vi ? "ALT+S" : NULL);
+            menubarAccel(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionFont, vi ? "ALT+F" : NULL);
+            menubarAccel(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionShadow, vi ? "ALT+S" : NULL);
 
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionFont, code->altFont);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionShadow, code->shadowText);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionLineNumbers, code->lineNumbers);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionSidebar, code->showGutter);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionStatusbar, code->showStatusbar);
-            menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionMinimap, code->showMinimap);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionFont, code->altFont);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionShadow, code->shadowText);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionLineNumbers, code->lineNumbers);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionSidebar, code->showGutter);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionStatusbar, code->showStatusbar);
+            menubarCheck(MenubarCodeView, COUNT_OF(MenubarCodeView), CodeActionMinimap, code->showMinimap);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionAllFiles, !code->file.on);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionSuggest, studio_config_get(studio)->data.options.codeSuggest);
             menubarCheck(MenubarCodeApp, COUNT_OF(MenubarCodeApp), CodeActionCheck, studio_config_get(studio)->data.options.codeCheck);

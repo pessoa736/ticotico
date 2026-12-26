@@ -78,6 +78,9 @@ typedef struct
     void (*clipboard)(void* host, CodeViClipboard op);
     bool (*clipboardNewline)(void* host);
 
+    // to where the word under the caret is made
+    void (*definition)(void* host);
+
 } CodeViHost;
 
 void code_vi_tick(Text* text, CodeViHost* host);

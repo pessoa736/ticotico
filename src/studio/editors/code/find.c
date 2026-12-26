@@ -188,3 +188,92 @@ const char* code_search_up(const char* start, const char* from, const char* need
 
     return NULL;
 }
+
+const char* code_search_around(const char* start, const char* end, const char* from, const char* needle, bool reverse)
+{
+    const size_t len = strlen(needle);
+
+    if(len == 0 || (size_t)(end - start) < len)
+        return NULL;
+
+    // The last place a match can begin at.
+    const char* last = end - len;
+
+    if(reverse)
+    {
+        const char* pos = from > start ? code_search_up(start, from <= last ? from : last + 1, needle) : NULL;
+        return pos ? pos : code_search_up(start, last + 1, needle);
+    }
+
+    const char* pos = from <= last ? code_search_down(start, from < start ? start : from, needle) : NULL;
+
+    if(!pos || pos > last)
+        pos = code_search_down(start, start, needle);
+
+    return pos && pos <= last ? pos : NULL;
+}
+
+s32 code_search_count(const char* start, const char* end, const char* needle, const char* at, s32* current)
+{
+    const size_t len = strlen(needle);
+    s32 count = 0;
+
+    *current = 0;
+
+    if(len)
+        for(const char* pos = strstr(start, needle); pos && pos + len <= end; pos = strstr(pos + len, needle))
+        {
+            count++;
+
+            if(pos == at)
+                *current = count;
+        }
+
+    return count;
+}
+
+s32 code_replace_all(Text* text, s32 start, s32* end, const char* needle, const char* with)
+{
+    s32 current;
+    const char* from = text->src + start;
+    const char* stop = text->src + *end;
+    const s32 count = code_search_count(from, stop, needle, NULL, &current);
+
+    if(!count)
+        return 0;
+
+    const size_t needleSize = strlen(needle);
+    const size_t withSize = strlen(with);
+    const size_t size = strlen(text->src) - count * needleSize + count * withSize;
+
+    if(size > text->limit)
+        return -1;
+
+    // Built aside in one pass: moving the rest of the text at every match is
+    // slow in a big cart.
+    char* rest = malloc(size - start + 1);
+
+    if(!rest)
+        return -1;
+
+    char* out = rest;
+
+    for(s32 i = 0; i < count; i++)
+    {
+        const char* pos = strstr(from, needle);
+
+        memcpy(out, from, pos - from);
+        out += pos - from;
+        memcpy(out, with, withSize);
+        out += withSize;
+        from = pos + needleSize;
+    }
+
+    strcpy(out, from);
+    strcpy(text->src + start, rest);
+    free(rest);
+
+    *end += count * ((s32)withSize - (s32)needleSize);
+
+    return count;
+}

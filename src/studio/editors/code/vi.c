@@ -454,37 +454,6 @@ end:
     return pos;
 }
 
-static char* findFunctionDefinition(Text* text, char* name, size_t length)
-{
-    char* result = NULL;
-
-    const tic_script* config = text->options.script;
-
-    if(config && config->getOutline)
-    {
-        s32 osize = 0;
-        const tic_outline_item* items = config->getOutline(text->src, &osize);
-
-        if(items)
-        {
-            for(s32 i = 0; i < osize; i++)
-            {
-                const tic_outline_item* it = items + i;
-
-                if(text->state[it->pos - text->src].syntax == SyntaxType_COMMENT)
-                    continue;
-                if(strncmp(name, it->pos, length) == 0)
-                {
-                    result = (char*)it->pos;
-                    break;
-                }
-            }
-        }
-    }
-
-    return result;
-}
-
 static void processViChange(Text* text, CodeViHost* host)
 {
     //if on a delimiter change the contents of the delimiter
@@ -678,18 +647,7 @@ void code_vi_tick(Text* text, CodeViHost* host)
         }
 
         else if(clear && viPressed(host, tic_key_leftbracket))
-        {
-            char* word_start = leftPos(text, text->cursor.position, isalnum_);
-            char* word_end = rightPos(text, text->cursor.position, isalnum_);
-            size_t size = word_end - word_start;
-
-            char* def = findFunctionDefinition(text, word_start, size);
-            if(def != NULL)
-            {
-                text->cursor.position = def;
-                updateColumn(text);
-            }
-        }
+            host->definition(host->host);
 
         else if(clear && viPressed(host, tic_key_r))
             setEditorMode(host, CODE_VI_EDIT_REPLACE);
