@@ -1445,6 +1445,12 @@ static void drawPopup(tic_mem* tic, const MenuBarCategory* category,
     bool marks = category->selected >= 0;
     s32 iconX = (hasIcons(category) || hasToggles(category)) ? IconWidth : 0;
 
+    // What the screen has in the overlay bank would be seen over the menu.
+    VBANK(tic, 1)
+    {
+        tic_api_rect(tic, popup->x, popup->y, popup->w, popup->h, tic->ram->vram.vars.clear);
+    }
+
     tic_api_rect(tic, popup->x, popup->y, popup->w, popup->h, tic_color_white);
 
     for(s32 i = 0; i < category->count; i++)

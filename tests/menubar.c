@@ -577,6 +577,46 @@ static void openSubmenu(tic_mem* tic, Menubar* bar)
     assert(bar->subItem == 4);
 }
 
+// A screen may have a part of it in the overlay bank: a menu is over that too,
+// and leaves the rest of it alone.
+static void testOverlay(tic_mem* tic)
+{
+    Menubar bar = makeMenubar();
+
+    VBANK(tic, 1)
+    {
+        tic_api_cls(tic, tic_color_red);
+        tic->ram->vram.vars.clear = tic_color_cyan;
+    }
+
+    tic_api_cls(tic, tic_color_purple);
+    openSubmenu(tic, &bar);
+    draw(&bar, tic);
+
+    s32 covered = 0;
+
+    for(s32 y = MENUBAR_HEIGHT; y < TIC80_HEIGHT; y++)
+        for(s32 x = 0; x < TIC80_WIDTH; x++)
+        {
+            const bool menu = screenAt(tic, x, y) != tic_color_purple;
+            covered += menu;
+
+            VBANK(tic, 1)
+            {
+                assert(screenAt(tic, x, y) == (menu ? tic_color_cyan : tic_color_red));
+            }
+        }
+
+    assert(covered);
+
+    VBANK(tic, 1)
+    {
+        tic_api_cls(tic, tic->ram->vram.vars.clear = 0);
+    }
+
+    puts("overlay ok");
+}
+
 static void testSubmenuHover(tic_mem* tic)
 {
     Menubar bar = makeMenubar();
@@ -1509,6 +1549,7 @@ int main(void)
     testPartialBar(tic);
     testPointerOwnership(tic);
     testChecked(tic);
+    testOverlay(tic);
     testSubmenuHover(tic);
     testSubmenuFollow(tic);
     testSubmenuSticky(tic);

@@ -272,6 +272,36 @@ static void settle(void)
     frame();
 }
 
+// The screen as it is seen: both banks, each in its colours.
+static const u32* seen(void)
+{
+    Tic->ram->vram.palette = Palette;
+    tic_core_blit_ex(Tic, (tic_blit_callback){0});
+    return Tic->product.screen + TIC80_MARGIN_TOP * TIC80_FULLWIDTH + TIC80_MARGIN_LEFT;
+}
+
+// In how many places of it a tile is, in these colours.
+static s32 placesOf(const tic_tile* tile, const tic_blitpal* colors, s32 scale)
+{
+    const u32* screen = seen();
+    const s32 side = TIC_SPRITESIZE * scale;
+    s32 count = 0;
+
+    for(s32 y = 0; y <= TIC80_HEIGHT - side; y++)
+        for(s32 x = 0; x <= TIC80_WIDTH - side; x++)
+        {
+            s32 i = 0;
+
+            while(i < side * side && screen[(y + i / side) * TIC80_FULLWIDTH + x + i % side] ==
+                                         colors->data[tic_tool_peek4(tile->data, i / side / scale * TIC_SPRITESIZE + i % side / scale)])
+                i++;
+
+            count += i == side * side;
+        }
+
+    return count;
+}
+
 static void shot(const char* name)
 {
     const char* prefix = getenv("TIC_GIT_SHOT");
@@ -293,12 +323,7 @@ static void shot(const char* name)
     fprintf(file, "P6\n%i %i\n255\n", TIC80_WIDTH, TIC80_HEIGHT);
 
     for(s32 i = 0; i < TIC80_WIDTH * TIC80_HEIGHT; i++)
-    {
-        const u32 c = Colors[tic_tool_peek4(Tic->ram->vram.screen.data, i)];
-        fputc(c >> 16 & 0xff, file);
-        fputc(c >> 8 & 0xff, file);
-        fputc(c & 0xff, file);
-    }
+        fwrite(&seen()[i / TIC80_WIDTH * TIC80_FULLWIDTH + i % TIC80_WIDTH], 1, 3, file);
 
     fclose(file);
 }
@@ -577,6 +602,14 @@ static void testConflicts(void)
     shot("conflict-map");
     keyFrame(tic_key_down);
     shot("conflict-tile");
+
+    // the two of them, to choose by
+    static tic_tile red, green;
+    hero(&red, 2);
+    hero(&green, 6);
+    const tic_blitpal colors = tic_tool_palette_blit(&Palette, TIC80_PIXEL_COLOR_RGBA8888);
+    assert(placesOf(&red, &colors, 5) == 1 && placesOf(&green, &colors, 5) == 1);
+
     keyFrame(tic_key_down);
     shot("conflict-code");
     keyFrame(tic_key_home);
@@ -593,8 +626,6 @@ static void testConflicts(void)
     assert(Screen.tab == GIT_CHANGES && Screen.changed == 0);
     assert(strstr(Tic->cart.code.data, "cls(1)") && Tic->cart.bank0.map.data[4] == 2);
 
-    static tic_tile green;
-    hero(&green, 6);
     assert(memcmp(&green, &Tic->cart.bank0.tiles.data[1], sizeof green) == 0);
 
     gitscreen_push(&Screen);
@@ -1378,6 +1409,74 @@ static void testBlank(void)
     puts("git screen blank ok");
 }
 
+// A cart's tiles are in its own colours, whatever the studio's are.
+static void testColors(void)
+{
+    char url[160];
+    snprintf(url, sizeof url, "%s/colors.git", Root);
+    siteMake(url, "main");
+    gitscreen_clone(&Screen, url);
+    settle();
+
+    tic_tile* tile = &Tic->cart.bank0.tiles.data[1];
+    tic_rgb* own = Tic->cart.bank0.palette.vbank0.colors;
+
+    for(s32 i = 0; i < TIC_SPRITESIZE * TIC_SPRITESIZE; i++)
+        tic_tool_poke4(tile->data, i, (u8)(i % TIC_PALETTE_SIZE));
+
+    for(s32 i = 0; i < TIC_PALETTE_SIZE; i++)
+        own[i] = (tic_rgb){(u8)(250 - i * 13), (u8)(i * 16), (u8)(90 + i * 37 % 128)};
+
+    Screen.tab = GIT_CHANGES;
+    gitscreen_enter(&Screen);
+    frame();
+    shot("colors");
+
+    // none of them is the studio's: all but one are as they are, and that one
+    // is the closest the studio has to any
+    const tic_blitpal studio = tic_tool_palette_blit(&Palette, TIC80_PIXEL_COLOR_RGBA8888);
+    tic_blitpal colors = tic_tool_palette_blit(&Tic->cart.bank0.palette.vbank0, TIC80_PIXEL_COLOR_RGBA8888);
+    s32 closest = INT32_MAX, which = 0, match = 0;
+
+    for(s32 i = 0; i < TIC_PALETTE_SIZE * TIC_PALETTE_SIZE; i++)
+    {
+        const tic_rgb *a = &own[i / TIC_PALETTE_SIZE], *b = &Palette.colors[i % TIC_PALETTE_SIZE];
+        const s32 distance = (a->r - b->r) * (a->r - b->r) + (a->g - b->g) * (a->g - b->g) + (a->b - b->b) * (a->b - b->b);
+
+        if(distance < closest)
+        {
+            closest = distance;
+            which = i / TIC_PALETTE_SIZE;
+            match = i % TIC_PALETTE_SIZE;
+        }
+    }
+
+    assert(closest && !placesOf(tile, &colors, 1));
+    colors.data[which] = studio.data[match];
+    assert(placesOf(tile, &colors, 1) == 1);
+
+    // with one that the studio has too, there is nothing to give up
+    own[6] = Palette.colors[3];
+    gitscreen_enter(&Screen);
+    frame();
+    colors = tic_tool_palette_blit(&Tic->cart.bank0.palette.vbank0, TIC80_PIXEL_COLOR_RGBA8888);
+    assert(placesOf(tile, &colors, 1) == 1);
+
+    // a panel is over the list, and the tiles of it are gone
+    Screen.panel = GIT_AUTHOR;
+    frame();
+    assert(!placesOf(tile, &colors, 1));
+
+    VBANK(Tic, 1)
+    {
+        for(s32 i = 0; i < TIC80_WIDTH * TIC80_HEIGHT; i++)
+            assert(tic_tool_peek4(Tic->ram->vram.screen.data, i) == Tic->ram->vram.vars.clear);
+    }
+
+    assert(gitscreen_escape(&Screen));
+    puts("git screen colors ok");
+}
+
 // The Edit menu over the fields: a token goes in and not out.
 static void testClipboard(void)
 {
@@ -1440,6 +1539,7 @@ int main(void)
     testBranches();
     testBranchEdges();
     testBlank();
+    testColors();
     testClipboard();
 
     gitlink_close(Link);

@@ -225,14 +225,39 @@ static void openLogin(GitScreen* screen, GitAction after, bool fresh)
         askCode(screen);
 }
 
-// The colours of the studio nearest to the cart's own.
-static void matchColors(GitScreen* screen)
+// The colours of the cart's tiles: its own, or the studio's while it has none.
+static const tic_palette* tilePalette(const GitScreen* screen)
 {
     const tic_palette* cart = &screen->tic->cart.bank0.palette.vbank0;
-    const bool own = screen->deps.palette && !tic_tool_empty(cart, sizeof *cart);
+    return screen->deps.palette && tic_tool_empty(cart, sizeof *cart) ? screen->deps.palette : cart;
+}
+
+static s32 colorDistance(const tic_rgb* a, const tic_rgb* b)
+{
+    const s32 red = a->r - b->r, green = a->g - b->g, blue = a->b - b->b;
+    return red * red + green * green + blue * blue;
+}
+
+// The screen has the studio's colours and the tiles the cart's, so the tiles
+// go to the overlay bank. One colour of it is clear, and there the studio's
+// nearest is seen from under it: of the sixteen, the one that has it closest.
+static void matchColors(GitScreen* screen)
+{
+    const tic_rgb* cart = tilePalette(screen)->colors;
+    const tic_rgb* studio = screen->deps.palette ? screen->deps.palette->colors : cart;
+    s32 closest = INT32_MAX;
 
     for(s32 i = 0; i < TIC_PALETTE_SIZE; i++)
-        screen->colors[i] = own ? (u8)tic_nearest_color(screen->deps.palette->colors, &cart->colors[i], TIC_PALETTE_SIZE) : (u8)i;
+    {
+        screen->colors[i] = (u8)tic_nearest_color(studio, &cart[i], TIC_PALETTE_SIZE);
+        const s32 distance = colorDistance(&cart[i], &studio[screen->colors[i]]);
+
+        if(distance < closest)
+        {
+            closest = distance;
+            screen->clear = (u8)i;
+        }
+    }
 }
 
 // The cart stays linked to the repository it came from, even if what is there
@@ -1206,12 +1231,23 @@ static void drawScroll(GitScreen* screen, s32 y, s32 count, s32 rows)
     tic_api_rect(screen->tic, TIC80_WIDTH - 1, y + (height - size) * screen->scroll[screen->tab] / (count - rows), 1, size, tic_color_light_grey);
 }
 
-static void drawTile(GitScreen* screen, const tic_tile* tile, s32 x, s32 y, s32 scale)
+// Tiles side by side, in both banks (see matchColors).
+static void drawTiles(GitScreen* screen, const tic_tile* const* tiles, s32 count, s32 x, s32 y, s32 step, s32 scale)
 {
-    for(s32 row = 0; row < TIC_SPRITESIZE; row++)
-        for(s32 col = 0; col < TIC_SPRITESIZE; col++)
-            tic_api_rect(screen->tic, x + col * scale, y + row * scale, scale, scale,
-                         screen->colors[tic_tool_peek4(tile->data, row * TIC_SPRITESIZE + col)]);
+    for(s32 bank = 0; bank < 2; bank++)
+    {
+        VBANK(screen->tic, bank)
+        {
+            for(s32 i = 0; i < count; i++)
+                for(s32 row = 0; row < TIC_SPRITESIZE; row++)
+                    for(s32 col = 0; col < TIC_SPRITESIZE; col++)
+                    {
+                        const u8 color = tic_tool_peek4(tiles[i]->data, row * TIC_SPRITESIZE + col);
+                        tic_api_rect(screen->tic, x + i * step + col * scale, y + row * scale, scale, scale,
+                                     bank ? color : screen->colors[color]);
+                    }
+        }
+    }
 }
 
 // A path as the cart's part and what it is called there: "tiles", "sfx", or
@@ -1298,8 +1334,12 @@ static void drawChange(GitScreen* screen, const tic_git_change* change, s32 y)
 
     if(tiles)
     {
+        const tic_tile* changed[TIC_GIT_ROWS];
+
         for(s32 i = 0; i < shown; i++)
-            drawTile(screen, &tiles[change->row[i]], PART + i * 10, y, 1);
+            changed[i] = &tiles[change->row[i]];
+
+        drawTiles(screen, changed, shown, PART, y, 10, 1);
 
         snprintf(text, sizeof text, "%d %.*s", change->rows, (s32)strlen(part) - (change->rows == 1), part);
     }
@@ -1609,7 +1649,7 @@ static void drawSide(GitScreen* screen, const tic_git_clash* clash, bool mine, t
         const s32 side = TIC_SPRITESIZE * TILE_SCALE;
         const s32 x = rect.x + (rect.w - side) / 2;
         const s32 y = rect.y + (rect.h - side) / 2;
-        drawTile(screen, &tile, x, y, TILE_SCALE);
+        drawTiles(screen, &(const tic_tile*){&tile}, 1, x, y, 0, TILE_SCALE);
         tic_api_rectb(tic, x - 1, y - 1, side + 2, side + 2, tic_color_light_grey);
         return;
     }
@@ -1626,18 +1666,22 @@ static void drawSide(GitScreen* screen, const tic_git_clash* clash, bool mine, t
         snprintf(where, sizeof where, "from x %d", first / 2);
         tiny(screen, where, rect.x + 3, rect.y + 3, tic_color_grey);
 
-        for(s32 i = 0; i < (rect.w - 6) / TIC_SPRITESIZE; i++)
+        const tic_tile* cells[TIC80_WIDTH / TIC_SPRITESIZE];
+        s32 count = 0;
+
+        for(; count < (rect.w - 6) / TIC_SPRITESIZE; count++)
         {
             u8 cell = 0;
 
-            if(first + i * 2 + 1 < size)
-                tic_tool_str2buf(text + first + i * 2, 2, &cell, true);
-            else if(first / 2 + i >= TIC_MAP_WIDTH)
+            if(first + count * 2 + 1 < size)
+                tic_tool_str2buf(text + first + count * 2, 2, &cell, true);
+            else if(first / 2 + count >= TIC_MAP_WIDTH)
                 break;
 
-            drawTile(screen, &tic->cart.banks[bank].tiles.data[cell], rect.x + 3 + i * TIC_SPRITESIZE, rect.y + 14, 1);
+            cells[count] = &tic->cart.banks[bank].tiles.data[cell];
         }
 
+        drawTiles(screen, cells, count, rect.x + 3, rect.y + 14, TIC_SPRITESIZE, 1);
         return;
     }
 
@@ -2299,6 +2343,12 @@ void gitscreen_tick(GitScreen* screen)
         look(screen);
 
     const Layout l = layout(screen);
+
+    VBANK(screen->tic, 1)
+    {
+        tic_api_cls(screen->tic, screen->tic->ram->vram.vars.clear = screen->clear);
+        screen->tic->ram->vram.palette = *tilePalette(screen);
+    }
 
     tic_api_rect(screen->tic, 0, screen->view->editorTop, TIC80_WIDTH, TIC80_HEIGHT - screen->view->editorTop, tic_color_black);
 
