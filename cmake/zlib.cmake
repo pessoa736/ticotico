@@ -30,4 +30,12 @@ set(ZLIB_SRC
 )
 
 add_library(zlib STATIC ${ZLIB_SRC})
+
+# Ours alone. Exported, inflate would also answer the system's libraries (Mesa,
+# curl), which start a stream with their own zlib's inflateInit_: where that is
+# zlib-ng, as on CachyOS, the two disagree on the stream's insides and crash.
+if(NOT MSVC)
+    target_compile_options(zlib PRIVATE -fvisibility=hidden)
+endif()
+
 target_include_directories(zlib INTERFACE ${THIRDPARTY_DIR}/zlib)

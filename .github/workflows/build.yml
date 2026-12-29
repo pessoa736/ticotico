@@ -283,6 +283,15 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/stub"
           cp bin/ticotico "$GITHUB_WORKSPACE/stub/ticotico"
 
+      # The system's libraries take a function the program exports in the place
+      # of their own zlib's, and crash where that one is zlib-ng (cmake/zlib.cmake).
+      - name: Check that zlib stays inside
+        run: |
+          if nm -D --defined-only build/bin/ticotico | grep -E " (inflate|deflate|crc32|adler32)"; then
+            echo "::error::the program exports zlib's functions to the system's libraries"
+            exit 1
+          fi
+
       - name: Export help (learn.md)
         run: |
           cd build
