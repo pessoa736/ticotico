@@ -2122,11 +2122,27 @@ typedef struct
     tic_vpu_batch batch;
 } LuaVec;
 
+// A batch in the vVPU RAM. Lua sees a vector as a few bytes of its own and is
+// in no hurry to collect it, so a full RAM is mostly of vectors nobody holds
+// any more: they go, and only what is still held can keep it full.
+static bool allocBatch(lua_State* lua, tic_core* core, s32 count, s32 dim, tic_vpu_batch* batch)
+{
+    if(core->vpu.api.alloc(core, count, dim, batch))
+        return true;
+
+    if(count < 1 || dim < 1)
+        return false;
+
+    lua_gc(lua, LUA_GCCOLLECT, 0);
+
+    return core->vpu.api.alloc(core, count, dim, batch);
+}
+
 static LuaVec* pushVec(lua_State* lua, tic_core* core, s32 count, s32 dim)
 {
     LuaVec* vec = lua_newuserdata(lua, sizeof(LuaVec));
 
-    if(!core->vpu.api.alloc(core, count, dim, &vec->batch))
+    if(!allocBatch(lua, core, count, dim, &vec->batch))
     {
         if(count < 1 || dim < 1)
             luaL_error(lua, "a vector needs a size");
@@ -2192,7 +2208,7 @@ static tic_vpu_batch argBatch(lua_State* lua, tic_core* core, s32 index, bool* t
     const float value = (float)luaL_checknumber(lua, index);
     tic_vpu_batch batch;
 
-    if(!core->vpu.api.alloc(core, 1, 1, &batch))
+    if(!allocBatch(lua, core, 1, 1, &batch))
         luaL_error(lua, "the vVPU RAM is full (64 KB)");
 
     *core->vpu.api.data(core, &batch) = value;
@@ -2457,7 +2473,7 @@ static tic_vpu_batch methodArg(lua_State* lua, tic_core* core, s32 index, s32 la
     const s32 dim = MAX(last - index + 1, 1);
     tic_vpu_batch batch;
 
-    if(!core->vpu.api.alloc(core, 1, dim, &batch))
+    if(!allocBatch(lua, core, 1, dim, &batch))
         luaL_error(lua, "the vVPU RAM is full (64 KB)");
 
     float* data = core->vpu.api.data(core, &batch);

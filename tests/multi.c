@@ -710,6 +710,47 @@ static void testJsVec(tic_mem* tic)
     }
 }
 
+// A vector nobody holds any more gives its place back when the vVPU RAM is
+// full, however far the language's own collector is from running: 500 vectors
+// a frame would fill it in 8 frames.
+static void testVecGarbage(tic_mem* tic)
+{
+    static const char* const Carts[] = {
+        "-- script: lua\n%s"
+        "function make() local v = vec(1, 2) for i = 1, 20000 do v = v + vec(0, 1) end return v end\n"
+        "trace(make().y)\n"
+        "local v = vec(1, 2) for i = 1, 20000 do v = 1 + v:min(9) end trace(v.x)\n"
+        // what is still held stays, and full of that is still an error
+        "local held = {} local ok = pcall(function() while true do held[#held + 1] = vec(#held, 7) end end)\n"
+        "trace(tostring(ok) .. ' ' .. tostring(#held > 4000) .. ' ' .. held[1].x .. ' ' .. held[4000].x)\n"
+        "function TIC() end\n",
+        "// script: js\n%s"
+        // each one holds itself, so only the collector can free it
+        "let v; for (let i = 0; i < 20000; i++) { v = new Vec(i, 2); v.self = v; }\n"
+        "trace(v.x);\n"
+        "for (let i = 0; i < 20000; i++) { v = Vec.batch(2, 2); v.self = v; v.add(1); }\n"
+        "trace(v.count);\n"
+        "const held = []; let full = false; try { for (;;) held.push(new Vec(held.length, 7)); } catch (e) { full = true; }\n"
+        "trace(full + ' ' + (held.length > 4000) + ' ' + held[0].x + ' ' + held[3999].x);\n"
+        "function TIC() {}\n",
+    };
+    char code[2048];
+
+    snprintf(code, sizeof code, Carts[0], "");
+    run(tic, code);
+    expect("20002.0\n10.0\nfalse true 0.0 3999.0\n");
+
+    snprintf(code, sizeof code, Carts[0], "-- lua: 5.5\n");
+    run(tic, code);
+    expect("20002.0\n10.0\nfalse true 0.0 3999.0\n");
+
+    snprintf(code, sizeof code, Carts[1], "");
+    run(tic, code);
+    expect("19999\n2\ntrue true 0 3999\n");
+
+    puts("vec garbage ok");
+}
+
 // A cart of one file runs as it always did, after one of several.
 static void testSingleAfterMulti(tic_mem* tic)
 {
@@ -746,6 +787,7 @@ int main(void)
     testLuaVec(tic, "");
     testLuaVec(tic, "-- lua: 5.5\n");
     testJsVec(tic);
+    testVecGarbage(tic);
 #if defined(TIC_BUILD_WITH_TS)
     testTypescript(tic);
 #endif

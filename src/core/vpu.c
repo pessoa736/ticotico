@@ -51,43 +51,24 @@ static void writeRegister(tic_core* core, s32 reg, u32 value)
         bytes[i] = (u8)(value >> (8 * i));
 }
 
-// The registers, after the blocks changed; neighbours that are both free
-// become one.
-static void settle(tic_core* core)
+// The registers, after a batch of so many words came or went.
+static void tally(tic_core* core, s32 size, s32 batches)
 {
-    u32* ram = words(core);
-    u32 used = 0, batches = 0;
+    core->vpu.used += size * 4;
+    core->vpu.batches += batches;
 
-    for(u32 at = FIRST; at < WORDS;)
-    {
-        u32 size = ram[at] >> 1;
-
-        if(!(ram[at] & 1))
-        {
-            while(at + size < WORDS && !(ram[at + size] & 1))
-                size += ram[at + size] >> 1;
-
-            ram[at] = size << 1;
-        }
-        else
-        {
-            used += size * 4;
-            batches++;
-        }
-
-        at += size;
-    }
-
-    writeRegister(core, TIC_VPU_REG_USED, used);
-    writeRegister(core, TIC_VPU_REG_FREE, (WORDS - FIRST) * 4 - used);
-    writeRegister(core, TIC_VPU_REG_BATCHES, batches);
+    writeRegister(core, TIC_VPU_REG_USED, (u32)core->vpu.used);
+    writeRegister(core, TIC_VPU_REG_FREE, (u32)((WORDS - FIRST) * 4 - core->vpu.used));
+    writeRegister(core, TIC_VPU_REG_BATCHES, (u32)core->vpu.batches);
 }
 
 void tic_vpu_reset(tic_core* core)
 {
     memset(core->vpu.ram, 0, sizeof core->vpu.ram);
     words(core)[FIRST] = (u32)(WORDS - FIRST) << 1;
-    settle(core);
+    core->vpu.first = FIRST;
+    core->vpu.used = core->vpu.batches = 0;
+    tally(core, 0, 0);
 }
 
 bool tic_vpu_new(tic_core* core, s32 count, s32 dim, tic_vpu_batch* batch)
@@ -98,14 +79,33 @@ bool tic_vpu_new(tic_core* core, s32 count, s32 dim, tic_vpu_batch* batch)
     u32* ram = words(core);
     const u32 need = 2 + (u32)(count * dim);
 
-    for(u32 at = FIRST; at < WORDS; at += ram[at] >> 1)
-    {
-        const u32 size = ram[at] >> 1;
+    // From the first free block on: before it there are only batches. A cart
+    // can write over the headers, so a size is checked before it is followed.
+    bool full = true;
 
-        if(size == 0)
+    for(u32 at = core->vpu.first; at < WORDS; at += ram[at] >> 1)
+    {
+        u32 size = ram[at] >> 1;
+
+        if(size == 0 || size > WORDS - at)
             break;
 
-        if((ram[at] & 1) || size < need)
+        if(ram[at] & 1)
+            continue;
+
+        // free ones side by side become one, here and not as each goes: a
+        // collector lets thousands go at once
+        while(at + size < WORDS && !(ram[at + size] & 1) && ram[at + size] >> 1 && ram[at + size] >> 1 <= WORDS - at - size)
+            size += ram[at + size] >> 1;
+
+        ram[at] = size << 1;
+
+        if(full)
+            core->vpu.first = at;
+
+        full = false;
+
+        if(size < need)
             continue;
 
         // the rest stays a free block, when there is room for one
@@ -121,7 +121,11 @@ bool tic_vpu_new(tic_core* core, s32 count, s32 dim, tic_vpu_batch* batch)
         memset(ram + at + 2, 0, (size_t)(need - 2) * 4);
 
         *batch = (tic_vpu_batch){.offset = (s32)(at + 2) * 4, .count = count, .dim = dim};
-        settle(core);
+
+        if(at == core->vpu.first)
+            core->vpu.first = at + (ram[at] >> 1);
+
+        tally(core, (s32)(ram[at] >> 1), 1);
         return true;
     }
 
@@ -161,13 +165,21 @@ bool tic_vpu_batch_at(tic_core* core, s32 offset, tic_vpu_batch* batch)
 
 void tic_vpu_free(tic_core* core, const tic_vpu_batch* batch)
 {
-    const s32 at = headerOf(core, batch->offset);
-
-    if(at < 0)
+    if(batch->offset % 4 || batch->offset < (FIRST + 2) * 4 || batch->offset >= TIC_VPU_SIZE)
         return;
 
-    words(core)[at] &= ~1u;
-    settle(core);
+    // The header says whether it is still this batch's, with no walk to it.
+    u32* ram = words(core);
+    const u32 at = (u32)batch->offset / 4 - 2;
+    const u32 size = ram[at] >> 1;
+    const u32 need = 2 + (u32)(batch->count * batch->dim);
+
+    if(!(ram[at] & 1) || (size != need && size != need + 1) || ram[at + 1] != ((u32)batch->count | (u32)batch->dim << 16))
+        return;
+
+    ram[at] &= ~1u;
+    core->vpu.first = MIN(core->vpu.first, at);
+    tally(core, -(s32)size, -1);
 }
 
 float* tic_vpu_data(tic_core* core, const tic_vpu_batch* batch)
