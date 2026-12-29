@@ -454,7 +454,7 @@ start:
                 ptr += strlen(config->blockStringStart);
                 continue;
             }
-            else if((config->stdStringStartEnd == NULL && (c == '"' || c == '\'')) || (config->stdStringStartEnd != NULL && c != 0 && strchr(config->stdStringStartEnd, c)))
+            else if(tic_script_quote_at(config, ptr))
             {
                 blockStdStringStart = ptr;
                 ptr++;
@@ -504,6 +504,7 @@ typedef enum
     TypeLang_JS,
     TypeLang_Lua,
     TypeLang_C,
+    TypeLang_Rust,
 
 } TypeLang;
 
@@ -520,6 +521,8 @@ static TypeLang typeLangOf(const tic_script* config)
         return TypeLang_Lua;
     if(strcmp(config->name, "c") == 0)
         return TypeLang_C;
+    if(strcmp(config->name, "rust") == 0)
+        return TypeLang_Rust;
 
     return TypeLang_None;
 }
@@ -916,6 +919,26 @@ static void markCommentTypes(const tic_script* config, const char* start, CodeSt
     }
 }
 
+static const char* const RustTypes[] = {
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "i128",
+    "isize",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "u128",
+    "usize",
+    "f32",
+    "f64",
+    "bool",
+    "char",
+    "str",
+};
+
 // A type name the cart declares: `class Foo`, `interface Foo`, `type Foo =`, `enum Foo`, `namespace Foo`.
 static void collectDeclaredTypes(TypeLang lang, const tic_script* config, const char* start, const CodeState* state, TypeNames* names)
 {
@@ -1009,6 +1032,9 @@ static void parseTypes(const tic_script* config, const char* start, CodeState* s
             else if(lang == TypeLang_TS)
                 type = wordIn(pos, size, TsTypes, COUNT_OF(TsTypes)) && *after != '(' && *after != ':' &&
                        !(*after == '=' && after[1] != '=' && (!prev || *prev == '\n' || *prev == ';' || *prev == '{' || *prev == '}'));
+            else if(lang == TypeLang_Rust)
+                // by its name: types and variants are CamelCase
+                type = wordIn(pos, size, RustTypes, COUNT_OF(RustTypes)) || (isupper((u8)*pos) && (hasLower(pos, size) || size == 1));
             else if(lang == TypeLang_C)
                 type = wordIn(pos, size, CTypes, COUNT_OF(CTypes)) ||
                        (size > 2 && pos[size - 2] == '_' && pos[size - 1] == 't');

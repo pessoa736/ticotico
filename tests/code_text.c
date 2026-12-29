@@ -719,6 +719,28 @@ static void testTypes(void)
     const tic_script lua = scriptNamed("lua", "--", "--[[", "]]", LuaKeywords, COUNT_OF(LuaKeywords));
     const tic_script c = scriptNamed("c", "//", "/*", "*/", CKeywords, COUNT_OF(CKeywords));
 
+    static const char* RustKeywords[] = {"fn", "let", "struct", "static"};
+    tic_script rust = scriptNamed("rust", "//", "/*", "*/", RustKeywords, COUNT_OF(RustKeywords));
+    rust.stdStringStartEnd = "\"";
+
+    // Rust: a lifetime opens no string, and a quote in a character neither
+    setupTypes(&rust,
+               "struct Name<'a> { text: &'a str }\n"
+               "let quote = '\"'; let after = 1;\n"
+               "let back = '\\''; let last = \"let\";\n"
+               "static MAX: u8 = Some(2);\n");
+    assert(syntaxOf("struct", Buffer) == SyntaxType_KEYWORD);
+    assert(syntaxOf("Name", Buffer) == SyntaxType_TYPE);
+    assert(syntaxOf("a>", Buffer) != SyntaxType_STRING);
+    assert(syntaxOf("str }", Buffer) == SyntaxType_TYPE);
+    assert(syntaxOf("\"'", Buffer) == SyntaxType_STRING);
+    assert(syntaxOf("let after", Buffer) == SyntaxType_KEYWORD);
+    assert(syntaxOf("let last", Buffer) == SyntaxType_KEYWORD);
+    assert(syntaxOf("let\"", Buffer) == SyntaxType_STRING);
+    assert(syntaxOf("MAX", Buffer) != SyntaxType_TYPE);
+    assert(syntaxOf("u8", Buffer) == SyntaxType_TYPE);
+    assert(syntaxOf("Some", Buffer) == SyntaxType_TYPE);
+
     // TypeScript: builtin types, names the cart declares, and uses of both
     setupTypes(&ts,
                "interface Point { x: number; y: number }\n"

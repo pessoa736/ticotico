@@ -82,6 +82,10 @@ extern tic_script EXPORT_SCRIPT(Wasm);
 extern tic_script EXPORT_SCRIPT(C);
 #endif
 
+#if defined(TIC_BUILD_WITH_RUST)
+extern tic_script EXPORT_SCRIPT(Rust);
+#endif
+
 #if defined(TIC_BUILD_WITH_JANET)
 extern tic_script EXPORT_SCRIPT(Janet);
 #endif
@@ -155,6 +159,10 @@ static const tic_script* Scripts[MAX_SUPPORTED_LANGS + 1] =
         &EXPORT_SCRIPT(Ruby),
 #endif
 
+#if defined(TIC_BUILD_WITH_RUST)
+        &EXPORT_SCRIPT(Rust),
+#endif
+
 #if defined(TIC_BUILD_WITH_SCHEME)
         &EXPORT_SCRIPT(Scheme),
 #endif
@@ -218,6 +226,10 @@ static struct LangRuntimeVersion LangRuntimeVersions[MAX_SUPPORTED_LANGS + 1] =
 
 #if defined(TIC_BUILD_WITH_FENNEL)
         {"fennel", TIC_RUNTIME_VERSION_FENNEL},
+#endif
+
+#if defined(TIC_BUILD_WITH_RUST)
+        {"rust", TIC_RUNTIME_VERSION_WASM},
 #endif
 
 #if defined(TIC_BUILD_WITH_SCHEME)

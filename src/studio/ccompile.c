@@ -28,12 +28,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-// tic80.h and tic80.c, embedded at configure time (cmake/cembed.cmake); a
-// build without that step compiles no C
+// tic80.h, tic80.c and tic80.rs, embedded at configure time
+// (cmake/cembed.cmake); a build without that step compiles nothing
 #if defined(__has_include)
 #if __has_include("c/tic80_h.h")
 #include "c/tic80_h.h"
 #include "c/tic80_c.h"
+#include "c/tic80_rs.h"
 #define CCOMPILE_EMBEDDED
 #endif
 #endif
@@ -41,6 +42,7 @@
 #if !defined(CCOMPILE_EMBEDDED)
 static const char Tic80H[] = "";
 static const char Tic80C[] = "";
+static const char Tic80Rs[] = "";
 #define CCOMPILE_NO_PROCESS
 #endif
 
@@ -66,6 +68,35 @@ static const char* const CompileFlags[] =
         "-Wl,--no-entry,--import-memory,--initial-memory=262144,--max-memory=262144,-zstack-size=106496,--stack-first,--strip-debug,--gc-sections",
 };
 
+// The same for Rust, whose standard library is there: its heap is what the
+// stack and the statics leave of the 256 KB.
+static const char* const RustFlags[] =
+    {
+        "--target",
+        "wasm32-unknown-unknown",
+        "--crate-type",
+        "cdylib",
+        "--crate-name",
+        "cart",
+        "--edition",
+        "2024",
+        "--error-format=short",
+        "--color=never",
+        "-Aunused",
+        "-Anonstandard-style",
+        "-Cpanic=abort",
+        "-Copt-level=2",
+        "-Cstrip=symbols",
+        "-Clink-arg=--import-memory",
+        "-Clink-arg=--initial-memory=262144",
+        "-Clink-arg=--max-memory=262144",
+        "-Clink-arg=-zstack-size=106496",
+        "-Clink-arg=--stack-first",
+};
+
+// For a cart that leaves the studio: smaller, and slower to compile.
+static const char* const RustReleaseFlags[] = {"-Copt-level=s", "-Clto=fat", "-Ccodegen-units=1"};
+
 #define HASH_SECTION "tic80.source"
 
 static bool hasSuffix(const char* name, const char* suffix)
@@ -74,9 +105,9 @@ static bool hasSuffix(const char* name, const char* suffix)
     return size > length && strcmp(name + size - length, suffix) == 0;
 }
 
-static bool isC(const tic_script* script)
+static bool isLanguage(const tic_script* script, const char* name)
 {
-    return script && script->name && strcmp(script->name, "c") == 0;
+    return script && script->name && strcmp(script->name, name) == 0;
 }
 
 s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources, s32 max)
@@ -88,9 +119,10 @@ s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources,
     for(s32 i = 0; i < count && found < max; i++)
     {
         const bool header = i > 0 && hasSuffix(files[i].name, ".h");
-        const bool source = i == 0 ? isC(main) : hasSuffix(files[i].name, ".c");
+        const bool rust = i == 0 ? isLanguage(main, "rust") : hasSuffix(files[i].name, ".rs");
+        const bool source = i == 0 ? isLanguage(main, "c") : hasSuffix(files[i].name, ".c");
 
-        if(!header && !source)
+        if(!header && !source && !rust)
             continue;
 
         CSource* it = &sources[found++];
@@ -99,9 +131,11 @@ s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources,
             .size = files[i].end - files[i].start,
             .firstLine = files[i].firstLine,
             .header = header,
+            .rust = rust,
         };
 
-        const char* name = i == 0 ? "main.c" : files[i].name;
+        const char* name = i > 0 ? files[i].name : rust ? "main.rs"
+                                                        : "main.c";
         const size_t size = MIN(strlen(name), sizeof it->name - 1);
         memcpy(it->name, name, size);
         it->name[size] = '\0';
@@ -110,11 +144,58 @@ s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources,
     return found;
 }
 
+static CLanguage languageOf(const CSource* sources, s32 count)
+{
+    // a cart with nothing but headers has nothing to compile
+    for(s32 i = 0; i < count; i++)
+        if(!sources[i].header)
+            return sources[i].rust ? CLanguage_Rust : CLanguage_C;
+
+    return CLanguage_None;
+}
+
+CLanguage ccompile_language(const tic_cartridge* cart, const tic_script* main)
+{
+    CSource sources[CCOMPILE_FILES];
+    return languageOf(sources, ccompile_sources(cart->code.data, main, sources, CCOMPILE_FILES));
+}
+
+const char* ccompile_name(CLanguage language)
+{
+    return language == CLanguage_Rust ? "Rust" : "C";
+}
+
+const char* ccompile_compiler(CLanguage language)
+{
+    return language == CLanguage_Rust ? "rustc" : "clang";
+}
+
+const char* ccompile_needs(CLanguage language)
+{
+    return language == CLanguage_Rust ? "Rust needs rustc (rustup.rs, or TIC80_RUSTC) and its WASM target: rustup target add wasm32-unknown-unknown"
+                                      : "C needs clang with the wasm32 target and wasm-ld (or TIC80_CLANG)";
+}
+
+// The same name, where the PC's files know no case too.
+static bool sameName(const char* a, const char* b)
+{
+    for(; *a && tolower((u8)*a) == tolower((u8)*b); a++, b++)
+        ;
+
+    return *a == *b;
+}
+
 // A name a file of the compiler's folder can take.
 static bool nameOk(const char* name)
 {
-    if(!*name || *name == '.' || strcmp(name, "tic80.h") == 0 || strcmp(name, "tic80.c") == 0)
+    static const char* const Own[] = {"tic80.h", "tic80.c", "tic80.rs", "cart.wasm"};
+
+    if(!*name || *name == '.')
         return false;
+
+    for(size_t i = 0; i < sizeof Own / sizeof Own[0]; i++)
+        if(sameName(name, Own[i]))
+            return false;
 
     for(const char* c = name; *c; c++)
         if(!isalnum((u8)*c) && *c != '_' && *c != '-' && *c != '.')
@@ -348,14 +429,349 @@ static const char* lineProblem(const char* p, const CSource* sources, s32 count)
     return "only tic80.h and the cart's own .h files can be included";
 }
 
-const char* ccompile_check(const CSource* sources, s32 count, char* error, size_t size)
+// ---------------------------------------------------------------------------
+// Rust: the source as tokens, with no comment, and a string only as ". It
+// reads the same tokens rustc does, or a cart could write one inside what
+// looks like a string here.
+
+typedef struct
+{
+    const char* at;
+    const char* end;
+    s32 line; // of the cart, from 0
+    const char* token;
+    size_t size;
+    s32 tokenLine;
+} RustTokens;
+
+static bool identStart(char c)
+{
+    return isalpha((u8)c) || c == '_' || (u8)c >= 0x80;
+}
+
+static bool identPart(char c)
+{
+    return identStart(c) || isdigit((u8)c);
+}
+
+static char peekAt(const RustTokens* it, s32 offset)
+{
+    return offset < it->end - it->at ? it->at[offset] : '\0';
+}
+
+// A space of Rust's: 0 for none, else its bytes.
+static s32 rustSpace(const RustTokens* it)
+{
+    // NEL, the two marks of direction, the line and the paragraph separators
+    static const char* const Wide[] = {"\xc2\x85", "\xe2\x80\x8e", "\xe2\x80\x8f", "\xe2\x80\xa8", "\xe2\x80\xa9"};
+
+    if(it->at < it->end && isspace((u8)*it->at))
+        return 1;
+
+    for(size_t i = 0; i < sizeof Wide / sizeof Wide[0]; i++)
+    {
+        const size_t size = strlen(Wide[i]);
+
+        if((size_t)(it->end - it->at) >= size && memcmp(it->at, Wide[i], size) == 0)
+            return (s32)size;
+    }
+
+    return 0;
+}
+
+static void skipIdent(RustTokens* it)
+{
+    while(it->at < it->end && identPart(*it->at) && !rustSpace(it))
+        it->at++;
+}
+
+static void stepRust(RustTokens* it)
+{
+    if(it->at < it->end && *it->at++ == '\n')
+        it->line++;
+}
+
+// The rest of a string, its first quote read.
+static void skipRustString(RustTokens* it, char quote)
+{
+    while(it->at < it->end && *it->at != quote)
+    {
+        if(*it->at == '\\')
+            stepRust(it);
+        stepRust(it);
+    }
+
+    stepRust(it);
+}
+
+// r"..." and r#"..."#, the r read: false when it is none, and nothing moves.
+static bool skipRustRaw(RustTokens* it)
+{
+    s32 hashes = 0;
+
+    while(peekAt(it, hashes) == '#')
+        hashes++;
+
+    if(peekAt(it, hashes) != '"')
+        return false;
+
+    it->at += hashes + 1;
+
+    while(it->at < it->end)
+    {
+        const bool quote = *it->at == '"';
+        stepRust(it);
+
+        s32 closed = 0;
+
+        while(quote && closed < hashes && peekAt(it, closed) == '#')
+            closed++;
+
+        if(quote && closed == hashes)
+        {
+            it->at += hashes;
+            break;
+        }
+    }
+
+    return true;
+}
+
+static bool nextRust(RustTokens* it)
+{
+    static const char String[] = "\"";
+
+    for(;;)
+    {
+        const char c = peekAt(it, 0), after = peekAt(it, 1);
+
+        if(it->at >= it->end)
+            return false;
+
+        const s32 space = rustSpace(it);
+
+        if(space > 1)
+            it->at += space;
+        else if(space)
+            stepRust(it);
+        else if(c == '/' && after == '/')
+            while(it->at < it->end && *it->at != '\n')
+                it->at++;
+        else if(c == '/' && after == '*')
+        {
+            // these go one inside another
+            s32 depth = 0;
+
+            do
+            {
+                const char a = peekAt(it, 0), b = peekAt(it, 1);
+
+                if((a == '/' && b == '*') || (a == '*' && b == '/'))
+                {
+                    depth += a == '/' ? 1 : -1;
+                    it->at += 2;
+                }
+                else
+                    stepRust(it);
+            } while(depth && it->at < it->end);
+        }
+        else
+            break;
+    }
+
+    const char c = *it->at;
+    it->tokenLine = it->line;
+
+    if(identStart(c))
+    {
+        const char* start = it->at;
+
+        skipIdent(it);
+
+        const size_t size = (size_t)(it->at - start);
+        const bool raw = (size == 1 && *start == 'r') || (size == 2 && (*start == 'b' || *start == 'c') && start[1] == 'r');
+
+        if(raw && skipRustRaw(it))
+        {
+            skipIdent(it);
+            it->token = String;
+            it->size = 1;
+            return true;
+        }
+
+        // r#name is name
+        if(size == 1 && *start == 'r' && peekAt(it, 0) == '#' && identStart(peekAt(it, 1)))
+        {
+            it->at++;
+            return nextRust(it);
+        }
+
+        it->token = start;
+        it->size = size;
+        return true;
+    }
+
+    it->token = it->at;
+    it->size = 1;
+    stepRust(it);
+
+    if(c == '"')
+    {
+        skipRustString(it, '"');
+        it->token = String;
+    }
+    else if(c == '\'')
+    {
+        // 'a' is a character and 'a a lifetime
+        const char* rest = it->at;
+        bool character = !identPart(peekAt(it, 0)) || peekAt(it, 1) == '\'';
+
+        if(!character && (*rest & 0x80))
+        {
+            // one of up to four bytes
+            while(rest < it->end && (*rest & 0x80) && rest - it->at < 4)
+                rest++;
+
+            character = rest < it->end && *rest == '\'';
+        }
+
+        if(character)
+        {
+            skipRustString(it, '\'');
+            it->token = String;
+        }
+        else if(peekAt(it, 0) == 'r' && peekAt(it, 1) == '#')
+            it->at += 2;
+    }
+    else if(!isdigit((u8)c))
+        return true;
+
+    // the suffix of a literal, the digits of a number, the name of a lifetime
+    skipIdent(it);
+    return true;
+}
+
+static bool isToken(const RustTokens* it, const char* text)
+{
+    return strlen(text) == it->size && memcmp(it->token, text, it->size) == 0;
+}
+
+static bool anyToken(const RustTokens* it, const char* const* texts, size_t count)
+{
+    for(size_t i = 0; i < count; i++)
+        if(isToken(it, texts[i]))
+            return true;
+
+    return false;
+}
+
+static RustTokens rustTokens(const CSource* source)
+{
+    return (RustTokens){.at = source->text, .end = source->text + source->size, .line = source->firstLine};
+}
+
+// What a source of Rust can't have, as it reads the PC when it compiles: the
+// files and the variables of the PC, by a macro, and libraries of it, by an
+// attribute. A macro of the cart can write an attribute with words from
+// anywhere, so where there is one, they are refused anywhere.
+static const char* rustProblem(const CSource* source, bool macros, s32* line)
+{
+    static const char* const Words[] = {"include", "include_str", "include_bytes", "env", "option_env", "asm", "global_asm", "naked_asm"};
+    static const char* const Attributes[] = {"path", "link", "feature"};
+
+    RustTokens it = rustTokens(source);
+
+    // rustc skips these without reading them
+    while(it.at < it.end && (rustSpace(&it) || memcmp(it.at, "\xef\xbb\xbf", (size_t)MIN(3, it.end - it.at)) == 0))
+        it.at++;
+
+    *line = source->firstLine;
+
+    if(peekAt(&it, 0) == '-' && peekAt(&it, 1) == '-')
+        return "a cart starts with no front matter";
+
+    if(peekAt(&it, 0) == '#' && peekAt(&it, 1) == '!' && peekAt(&it, 2) != '[')
+        return "a cart starts with no #! line";
+
+    it = rustTokens(source);
+
+    s32 depth = 0; // of the brackets of an attribute, 0 out of one
+    bool hash = false;
+
+    while(nextRust(&it))
+    {
+        *line = it.tokenLine;
+
+        if(anyToken(&it, Words, sizeof Words / sizeof Words[0]))
+            return "a cart can't read the PC when it compiles: no include!, env! or asm!";
+
+        if((depth || macros) && anyToken(&it, Attributes, sizeof Attributes / sizeof Attributes[0]))
+            return depth ? "path, link and feature are not for the attributes of a cart"
+                         : "path, link and feature are no names for a cart with macro_rules!";
+
+        if(depth)
+            depth += isToken(&it, "[") - isToken(&it, "]");
+        else if(hash && isToken(&it, "["))
+            depth = 1;
+
+        // #[ and #![
+        hash = isToken(&it, "#") || (hash && isToken(&it, "!"));
+    }
+
+    return NULL;
+}
+
+static bool hasMacros(const CSource* sources, s32 count)
 {
     for(s32 i = 0; i < count; i++)
+        for(RustTokens it = rustTokens(&sources[i]); sources[i].rust && nextRust(&it);)
+            if(isToken(&it, "macro_rules") || isToken(&it, "macro"))
+                return true;
+
+    return false;
+}
+
+const char* ccompile_check(const CSource* sources, s32 count, char* error, size_t size)
+{
+    const CLanguage language = languageOf(sources, count);
+    const bool macros = hasMacros(sources, count);
+
+    for(s32 i = 0; i < count; i++)
     {
-        if(!nameOk(sources[i].name))
+        const CSource* source = &sources[i];
+        const s32 line = MAX(source->firstLine, 1); // the one that names the file
+
+        if(!nameOk(source->name))
         {
-            snprintf(error, size, "cart:%i: '%s' is no name for a C file", sources[i].firstLine, sources[i].name);
+            snprintf(error, size, "cart:%i: '%s' is no name for a %s file", line, source->name, source->rust ? "Rust" : "C");
             return error;
+        }
+
+        if(!source->header && source->rust != (language == CLanguage_Rust))
+        {
+            snprintf(error, size, "cart:%i: a cart has C or Rust, not both: %s", line, source->name);
+            return error;
+        }
+
+        for(s32 k = 0; k < i; k++)
+            if(sameName(sources[k].name, source->name))
+            {
+                snprintf(error, size, "cart:%i: there are two files named %s", line, source->name);
+                return error;
+            }
+
+        if(source->rust)
+        {
+            s32 at = 0;
+            const char* reason = rustProblem(source, macros, &at);
+
+            if(reason)
+            {
+                snprintf(error, size, "cart:%i:1: error: %s", at + 1, reason);
+                return error;
+            }
+
+            continue;
         }
 
         Cleaned cleaned = {0};
@@ -405,15 +821,33 @@ static u64 fnv(u64 hash, const void* data, size_t size)
     return hash;
 }
 
-u64 ccompile_hash(const CSource* sources, s32 count)
+static u64 fnvTexts(u64 hash, const char* const* texts, size_t count)
+{
+    for(size_t i = 0; i < count; i++)
+        hash = fnv(hash, texts[i], strlen(texts[i]) + 1);
+
+    return hash;
+}
+
+u64 ccompile_hash(const CSource* sources, s32 count, bool release)
 {
     u64 hash = 14695981039346656037ull;
 
-    for(size_t i = 0; i < sizeof CompileFlags / sizeof CompileFlags[0]; i++)
-        hash = fnv(hash, CompileFlags[i], strlen(CompileFlags[i]) + 1);
+    if(languageOf(sources, count) == CLanguage_Rust)
+    {
+        hash = fnvTexts(hash, RustFlags, sizeof RustFlags / sizeof RustFlags[0]);
 
-    hash = fnv(hash, Tic80H, sizeof Tic80H);
-    hash = fnv(hash, Tic80C, sizeof Tic80C);
+        if(release)
+            hash = fnvTexts(hash, RustReleaseFlags, sizeof RustReleaseFlags / sizeof RustReleaseFlags[0]);
+
+        hash = fnv(hash, Tic80Rs, sizeof Tic80Rs);
+    }
+    else
+    {
+        hash = fnvTexts(hash, CompileFlags, sizeof CompileFlags / sizeof CompileFlags[0]);
+        hash = fnv(hash, Tic80H, sizeof Tic80H);
+        hash = fnv(hash, Tic80C, sizeof Tic80C);
+    }
 
     for(s32 i = 0; i < count; i++)
     {
@@ -507,16 +941,17 @@ s32 ccompile_add_hash(u8* module, s32 size, s32 capacity, u64 hash)
     return total;
 }
 
-bool ccompile_needed(const tic_cartridge* cart, const tic_script* main)
+bool ccompile_needed(const tic_cartridge* cart, const tic_script* main, bool release)
 {
     CSource sources[CCOMPILE_FILES];
     const s32 count = ccompile_sources(cart->code.data, main, sources, CCOMPILE_FILES);
 
-    for(s32 i = 0; i < count; i++)
-        if(!sources[i].header)
-            return ccompile_module_hash((const u8*)cart->binary.data, cart->binary.size) != ccompile_hash(sources, count);
+    if(languageOf(sources, count) == CLanguage_None)
+        return false;
 
-    return false;
+    const u64 hash = ccompile_module_hash((const u8*)cart->binary.data, cart->binary.size);
+
+    return hash != ccompile_hash(sources, count, true) && (release || hash != ccompile_hash(sources, count, false));
 }
 
 // ---------------------------------------------------------------------------
@@ -539,6 +974,7 @@ bool ccompile_needed(const tic_cartridge* cart, const tic_script* main)
 #include <windows.h>
 #define SLASH "\\"
 #else
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -563,10 +999,10 @@ static bool pathOf(char* out, size_t size, const char* folder, const char* name)
     return true;
 }
 
-static const char* compilerName(void)
+static const char* compilerName(CLanguage language)
 {
-    const char* name = getenv("TIC80_CLANG");
-    return name && *name ? name : "clang";
+    const char* name = getenv(language == CLanguage_Rust ? "TIC80_RUSTC" : "TIC80_CLANG");
+    return name && *name ? name : ccompile_compiler(language);
 }
 
 static bool makeFolder(char* path, size_t size)
@@ -592,31 +1028,59 @@ static bool makeFolder(char* path, size_t size)
 #endif
 }
 
-static void removeFolder(const char* path, const CSource* sources, s32 count)
+// The compiler's folder, with what a compiler that was stopped left in it:
+// its own files, in folders of its own at most a few deep.
+static void removeFolder(const char* path, s32 depth)
 {
     char file[1024];
-    static const char* const Own[] = {"tic80.h", "tic80.c", "cart.wasm"};
-
-    for(size_t i = 0; i < sizeof Own / sizeof Own[0]; i++)
-    {
-        pathOf(file, sizeof file, path, Own[i]);
-        remove(file);
-    }
-
-    for(s32 i = 0; i < count; i++)
-    {
-        pathOf(file, sizeof file, path, sources[i].name);
-        remove(file);
-    }
 
 #if defined(_WIN32)
+    WIN32_FIND_DATAA found;
+    HANDLE list = pathOf(file, sizeof file, path, "*") ? FindFirstFileA(file, &found) : INVALID_HANDLE_VALUE;
+
+    for(BOOL more = list != INVALID_HANDLE_VALUE; more; more = FindNextFileA(list, &found))
+    {
+        const char* name = found.cFileName;
+        const bool folder = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        const bool link = (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+    DIR* list = opendir(path);
+
+    for(struct dirent* found; list && (found = readdir(list));)
+    {
+        const char* name = found->d_name;
+#endif
+        if(strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || !pathOf(file, sizeof file, path, name))
+            continue;
+
+#if defined(_WIN32)
+        if(folder && !link && depth)
+            removeFolder(file, depth - 1);
+        else if(folder)
+            RemoveDirectoryA(file);
+        else
+            DeleteFileA(file);
+    }
+
+    if(list != INVALID_HANDLE_VALUE)
+        FindClose(list);
+
     RemoveDirectoryA(path);
 #else
+        // a link goes, never what it names
+        if(unlink(file) != 0 && depth)
+            removeFolder(file, depth - 1);
+    }
+
+    if(list)
+        closedir(list);
+
     rmdir(path);
 #endif
 }
 
-static bool writeFile(const char* folder, const char* name, const char* head, const char* text, size_t size)
+// head goes before the text; lines empty ones before both.
+static bool writeFile(const char* folder, const char* name, s32 lines, const char* head, const char* text, size_t size)
 {
     char path[1024];
     if(!pathOf(path, sizeof path, folder, name))
@@ -627,7 +1091,10 @@ static bool writeFile(const char* folder, const char* name, const char* head, co
     if(!file)
         return false;
 
-    const bool ok = (!head || fputs(head, file) >= 0) && fwrite(text, 1, size, file) == size;
+    for(s32 i = 0; i < lines; i++)
+        fputc('\n', file);
+
+    const bool ok = (!head || fputs(head, file) >= 0) && fwrite(text, 1, size, file) == size && !ferror(file);
     return fclose(file) == 0 && ok;
 }
 
@@ -638,6 +1105,7 @@ typedef struct
 #if defined(_WIN32)
     HANDLE process;
     HANDLE pipe;
+    HANDLE job; // the process and those it starts: rustup's rustc is one more
 #else
     pid_t pid;
     int pipe;
@@ -686,13 +1154,22 @@ static bool processStart(Process* process, const char* const* argv)
 
     PROCESS_INFORMATION info = {0};
 
-    if(!CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &startup, &info))
+    if(!CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, NULL, &startup, &info))
     {
         CloseHandle(readPipe);
         CloseHandle(writePipe);
         return false;
     }
 
+    process->job = CreateJobObjectA(NULL, NULL);
+
+    if(process->job && !AssignProcessToJobObject(process->job, info.hProcess))
+    {
+        CloseHandle(process->job);
+        process->job = NULL;
+    }
+
+    ResumeThread(info.hThread);
     CloseHandle(writePipe);
     CloseHandle(info.hThread);
 
@@ -799,6 +1276,10 @@ static bool processPoll(Process* process, char* output, size_t size, size_t* len
         *code = (s32)exit;
         CloseHandle(process->process);
         CloseHandle(process->pipe);
+
+        if(process->job)
+            CloseHandle(process->job);
+
         process->running = false;
     }
 #else
@@ -854,7 +1335,10 @@ static void processKill(Process* process)
         return;
 
 #if defined(_WIN32)
-    TerminateProcess(process->process, 1);
+    if(process->job)
+        TerminateJobObject(process->job, 1);
+    else
+        TerminateProcess(process->process, 1);
 #else
     kill(process->pid, SIGKILL);
 #endif
@@ -890,11 +1374,50 @@ static void copyText(char* out, size_t size, const char* text)
     out[length] = '\0';
 }
 
+// The compiler's lines without its own words around them: rustc counts its
+// errors, and names a file of the cart where the cart has one code.
+static void tidyRust(char* output, const CSource* sources, s32 count)
+{
+    char* out = output;
+
+    for(const char* line = output; *line;)
+    {
+        const char* end = strchr(line, '\n');
+        const char* next = end ? end + 1 : line + strlen(line);
+
+        if(strncmp(line, "error: aborting due to ", 23) != 0 && !(strncmp(line, "warning: ", 9) == 0 && end && end - line > 8 && strncmp(end - 8, " emitted", 8) == 0))
+        {
+            for(s32 i = 0; i < count; i++)
+            {
+                const size_t size = strlen(sources[i].name);
+
+                if(strncmp(line, sources[i].name, size) == 0 && line[size] == ':' && isdigit((u8)line[size + 1]))
+                {
+                    // no longer than the shortest name, "a.rs"
+                    memcpy(out, "cart", 4);
+                    out += 4;
+                    line += size;
+                    break;
+                }
+            }
+
+            memmove(out, line, (size_t)(next - line));
+            out += next - line;
+        }
+
+        line = next;
+    }
+
+    *out = '\0';
+}
+
 struct CCompileJob
 {
     char folder[1024];
     CSource sources[CCOMPILE_FILES]; // names only: the texts are written
     s32 count;
+    CLanguage language;
+    bool release;
     u64 hash;
     Process process;
     char output[16 * 1024];
@@ -905,7 +1428,7 @@ struct CCompileJob
 
 static void dropJob(CCompileJob* job)
 {
-    removeFolder(job->folder, job->sources, job->count);
+    removeFolder(job->folder, 3);
     free(job);
 }
 
@@ -922,7 +1445,7 @@ static bool startCompiler(CCompileJob* job)
     include[sizeof include - 1] = '\0';
     pathOf(out, sizeof out, job->folder, "cart.wasm");
 
-    argv[argc++] = compilerName();
+    argv[argc++] = compilerName(CLanguage_C);
 
     for(size_t i = 0; i < sizeof CompileFlags / sizeof CompileFlags[0]; i++)
         argv[argc++] = CompileFlags[i];
@@ -947,13 +1470,63 @@ static bool startCompiler(CCompileJob* job)
     if(processStart(&job->process, argv))
         return true;
 
-    snprintf(job->output, sizeof job->output, "can't run %s: C needs clang, with the wasm32 target and wasm-ld (or set TIC80_CLANG)", compilerName());
+    snprintf(job->output, sizeof job->output, "can't run %s: %s", compilerName(CLanguage_C), ccompile_needs(CLanguage_C));
+    return false;
+}
+
+// Starts rustc on the first file: the others are its modules, mod name;.
+static bool startRust(CCompileJob* job)
+{
+    const char* argv[64];
+    s32 argc = 0;
+    char remap[1100], out[1100], root[1100], home[1024];
+
+    // the messages, and the module, name no folder of the PC
+    snprintf(remap, sizeof remap, "--remap-path-prefix=%s" SLASH "=", job->folder);
+    pathOf(out, sizeof out, job->folder, "cart.wasm");
+    pathOf(root, sizeof root, job->folder, job->sources[0].name);
+
+    argv[argc++] = compilerName(CLanguage_Rust);
+
+    for(size_t i = 0; i < sizeof RustFlags / sizeof RustFlags[0]; i++)
+        argv[argc++] = RustFlags[i];
+
+    for(size_t i = 0; job->release && i < sizeof RustReleaseFlags / sizeof RustReleaseFlags[0]; i++)
+        argv[argc++] = RustReleaseFlags[i];
+
+    argv[argc++] = remap;
+    argv[argc++] = "-o";
+    argv[argc++] = out;
+    argv[argc++] = root;
+    argv[argc] = NULL;
+
+    if(processStart(&job->process, argv))
+        return true;
+
+    // rustup puts it in a folder that a studio opened by its icon may not see
+#if defined(_WIN32)
+    const char* user = getenv("USERPROFILE");
+    const char* path = ".cargo\\bin\\rustc.exe";
+#else
+    const char* user = getenv("HOME");
+    const char* path = ".cargo/bin/rustc";
+#endif
+
+    if(user && !getenv("TIC80_RUSTC") && pathOf(home, sizeof home, user, path))
+    {
+        argv[0] = home;
+
+        if(processStart(&job->process, argv))
+            return true;
+    }
+
+    snprintf(job->output, sizeof job->output, "can't run %s: %s", compilerName(CLanguage_Rust), ccompile_needs(CLanguage_Rust));
     return false;
 }
 
 // A job on these sources, its files written: NULL when it can't start, and
 // output says why.
-static CCompileJob* beginJob(const CSource* sources, s32 count, u64 hash, char* output, size_t size)
+static CCompileJob* beginJob(const CSource* sources, s32 count, bool release, char* output, size_t size)
 {
     CCompileJob* job = calloc(1, sizeof(CCompileJob));
 
@@ -971,10 +1544,14 @@ static CCompileJob* beginJob(const CSource* sources, s32 count, u64 hash, char* 
     }
 
     job->count = count;
-    job->hash = hash;
+    job->language = languageOf(sources, count);
+    job->release = release;
+    job->hash = ccompile_hash(sources, count, release);
 
-    bool ok = writeFile(job->folder, "tic80.h", NULL, Tic80H, sizeof Tic80H - 1) &&
-              writeFile(job->folder, "tic80.c", NULL, Tic80C, sizeof Tic80C - 1);
+    const bool rust = job->language == CLanguage_Rust;
+    bool ok = rust ? writeFile(job->folder, "tic80.rs", 0, NULL, Tic80Rs, sizeof Tic80Rs - 1)
+                   : writeFile(job->folder, "tic80.h", 0, NULL, Tic80H, sizeof Tic80H - 1) &&
+                         writeFile(job->folder, "tic80.c", 0, NULL, Tic80C, sizeof Tic80C - 1);
 
     for(s32 i = 0; i < count; i++)
     {
@@ -983,16 +1560,17 @@ static CCompileJob* beginJob(const CSource* sources, s32 count, u64 hash, char* 
 
         if(ok)
         {
-            // the compiler names the cart's lines
+            // the compiler names the cart's lines: Rust has no #line, and
+            // empty ones before the file's give the same
             char head[64];
             snprintf(head, sizeof head, "#line %i \"cart\"\n", sources[i].firstLine + 1);
-            ok = writeFile(job->folder, sources[i].name, head, sources[i].text, (size_t)sources[i].size);
+            ok = writeFile(job->folder, sources[i].name, sources[i].rust ? sources[i].firstLine : 0, sources[i].rust ? NULL : head, sources[i].text, (size_t)sources[i].size);
         }
     }
 
     if(!ok)
         snprintf(job->output, sizeof job->output, "can't write the files for the compiler");
-    else if(startCompiler(job))
+    else if(rust ? startRust(job) : startCompiler(job))
         return job;
 
     copyText(output, size, job->output);
@@ -1000,7 +1578,7 @@ static CCompileJob* beginJob(const CSource* sources, s32 count, u64 hash, char* 
     return NULL;
 }
 
-CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, char* output, size_t size)
+CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
     CSource sources[CCOMPILE_FILES];
     const s32 count = ccompile_sources(cart->code.data, main, sources, CCOMPILE_FILES);
@@ -1010,7 +1588,7 @@ CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, c
     if(ccompile_check(sources, count, output, size))
         return NULL;
 
-    return beginJob(sources, count, ccompile_hash(sources, count), output, size);
+    return beginJob(sources, count, release, output, size);
 }
 
 bool ccompile_poll(CCompileJob* job)
@@ -1030,6 +1608,10 @@ bool ccompile_end(CCompileJob* job, tic_cartridge* cart, const tic_script* main,
     }
 
     dropFolder(job->output, job->folder);
+
+    if(job->language == CLanguage_Rust)
+        tidyRust(job->output, job->sources, job->count);
+
     bool ok = job->code == 0;
 
     // the cart changed while it compiled: this module is not of it
@@ -1038,9 +1620,9 @@ bool ccompile_end(CCompileJob* job, tic_cartridge* cart, const tic_script* main,
         CSource sources[CCOMPILE_FILES];
         const s32 count = ccompile_sources(cart->code.data, main, sources, CCOMPILE_FILES);
 
-        if(ccompile_hash(sources, count) != job->hash)
+        if(ccompile_hash(sources, count, job->release) != job->hash)
         {
-            snprintf(job->output, sizeof job->output, "the C changed while it compiled: run it again");
+            snprintf(job->output, sizeof job->output, "the %s changed while it compiled: run it again", ccompile_name(job->language));
             ok = false;
         }
     }
@@ -1084,28 +1666,36 @@ void ccompile_cancel(CCompileJob* job)
     dropJob(job);
 }
 
-bool ccompile_run(tic_cartridge* cart, const tic_script* main, char* output, size_t size)
+bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
-    CCompileJob* job = ccompile_begin(cart, main, output, size);
+    CCompileJob* job = ccompile_begin(cart, main, release, output, size);
     return job && ccompile_end(job, cart, main, output, size);
 }
 
-bool ccompile_available(void)
+bool ccompile_available(CLanguage language)
 {
-    // a module compiled once tells: clang, its wasm32 target and wasm-ld
-    static s32 known = -1;
+    // a module compiled once tells: the compiler, its target and its linker
+    static s32 known[CLanguage_Rust + 1];
 
-    if(known < 0)
+    if(!known[language])
     {
         static char output[1024];
-        static const char Probe[] = "int probe;\n";
-        const CSource source = {.name = "main.c", .text = Probe, .size = sizeof Probe - 1};
-        CCompileJob* job = beginJob(&source, 1, 0, output, sizeof output);
+        static const char C[] = "int probe;\n";
+        static const char Rust[] = "#![no_std]\n#[panic_handler] fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }\n";
+        const bool rust = language == CLanguage_Rust;
+        CSource source = {
+            .text = rust ? Rust : C,
+            .size = rust ? sizeof Rust - 1 : sizeof C - 1,
+            .rust = rust,
+        };
 
-        known = job && ccompile_end(job, NULL, NULL, output, sizeof output);
+        strcpy(source.name, rust ? "main.rs" : "main.c");
+
+        CCompileJob* job = beginJob(&source, 1, false, output, sizeof output);
+        known[language] = job && ccompile_end(job, NULL, NULL, output, sizeof output) ? 1 : -1;
     }
 
-    return known == 1;
+    return known[language] == 1;
 }
 
 #else
@@ -1115,11 +1705,10 @@ struct CCompileJob
     int unused;
 };
 
-CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, char* output, size_t size)
+CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
-    (void)cart;
-    (void)main;
-    snprintf(output, size, "C compiles on a PC only: this cart runs the module it came with");
+    (void)release;
+    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
     return NULL;
 }
 
@@ -1132,7 +1721,7 @@ bool ccompile_poll(CCompileJob* job)
 bool ccompile_end(CCompileJob* job, tic_cartridge* cart, const tic_script* main, char* output, size_t size)
 {
     (void)job;
-    return ccompile_run(cart, main, output, size);
+    return ccompile_run(cart, main, false, output, size);
 }
 
 void ccompile_cancel(CCompileJob* job)
@@ -1140,16 +1729,16 @@ void ccompile_cancel(CCompileJob* job)
     (void)job;
 }
 
-bool ccompile_run(tic_cartridge* cart, const tic_script* main, char* output, size_t size)
+bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
-    (void)cart;
-    (void)main;
-    snprintf(output, size, "C compiles on a PC only: this cart runs the module it came with");
+    (void)release;
+    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
     return false;
 }
 
-bool ccompile_available(void)
+bool ccompile_available(CLanguage language)
 {
+    (void)language;
     return false;
 }
 

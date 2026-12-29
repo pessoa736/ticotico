@@ -2699,16 +2699,27 @@ static char* joinCodeForExport(Console* console, bool own)
     tic_mem* tic = console->tic;
     const char* reason = NULL;
 
-    // a cart with C packs the module of the source it has now
-    if(ccompile_needed(&tic->cart, tic_get_script(tic)))
+    // a cart with C or Rust packs the module of the source it has now
+    if(ccompile_needed(&tic->cart, tic_get_script(tic), true))
     {
+        const CLanguage language = ccompile_language(&tic->cart, tic_get_script(tic));
+        const bool old = ccompile_needed(&tic->cart, tic_get_script(tic), false);
         static char output[16 * 1024];
 
-        if(!ccompile_available())
-            printError(console, "\nwarning: the C changed since its module was made, and there is no clang here");
-        else if(!ccompile_run(&tic->cart, tic_get_script(tic), output, sizeof output))
+        if(!ccompile_available(language))
         {
-            printError(console, "\nwarning: the C does not compile, its last module is packed\n");
+            // the module of a run is right too, only larger
+            if(old)
+            {
+                snprintf(output, sizeof output, "\nwarning: the %s changed since its module was made, and there is no %s here", ccompile_name(language), ccompile_compiler(language));
+                printError(console, output);
+            }
+        }
+        else if(!ccompile_run(&tic->cart, tic_get_script(tic), true, output, sizeof output))
+        {
+            char warning[128];
+            snprintf(warning, sizeof warning, "\nwarning: the %s does not compile, its last module is packed\n", ccompile_name(language));
+            printError(console, warning);
             printError(console, output);
         }
     }

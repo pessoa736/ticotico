@@ -2081,8 +2081,13 @@ jobs:
             echo "TIC80_TYPESCRIPT=$RUNNER_TEMP/tsc/node_modules/typescript/lib/typescript.js" >> "$GITHUB_ENV"
           fi
 
-      # ccompile-test compiles C carts where clang makes WASM, and skips that
-      # part elsewhere.
+      # ccompile-test compiles C carts where clang makes WASM, and Rust ones
+      # where rustc does, and skips that part elsewhere.
+      - name: The WASM target of the runner's rustc
+        shell: bash
+        timeout-minutes: 5
+        run: rustup target add wasm32-unknown-unknown || echo "::warning::no rustc for WASM, so the Rust tests are skipped"
+
       - name: A clang that makes WASM
         shell: bash
         timeout-minutes: 10

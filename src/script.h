@@ -118,6 +118,16 @@ const char* tic_script_file_line(const char* line, s32* size);
 // extension or one no language claims, then the version its own header asks.
 const tic_script* tic_script_for_file(const char* name, s32 size, const tic_script* main, const char* code);
 
+// A string starts here, or a character: Rust's ' starts a lifetime too, which
+// has no end.
+static inline bool tic_script_quote_at(const tic_script* script, const char* pos)
+{
+    if(*pos == '\'' && script && script->name && strcmp(script->name, "rust") == 0)
+        return pos[1] == '\\' || (pos[1] && pos[1] != '\'' && pos[2] == '\'');
+
+    return *pos && strchr(script && script->stdStringStartEnd ? script->stdStringStartEnd : "\"'", *pos) != NULL;
+}
+
 // A file of data, not code: .txt, .json or .csv. It has no language, and
 // tic_script_for_file is not asked for it.
 bool tic_script_data_file(const char* name, s32 size);
