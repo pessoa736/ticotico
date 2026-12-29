@@ -739,24 +739,24 @@ const char* ccompile_check(const CSource* sources, s32 count, char* error, size_
     for(s32 i = 0; i < count; i++)
     {
         const CSource* source = &sources[i];
-        const s32 line = MAX(source->firstLine, 1); // the one that names the file
+        const s32 named = MAX(source->firstLine, 1); // the one that names the file
 
         if(!nameOk(source->name))
         {
-            snprintf(error, size, "cart:%i: '%s' is no name for a %s file", line, source->name, source->rust ? "Rust" : "C");
+            snprintf(error, size, "cart:%i: '%s' is no name for a %s file", named, source->name, source->rust ? "Rust" : "C");
             return error;
         }
 
         if(!source->header && source->rust != (language == CLanguage_Rust))
         {
-            snprintf(error, size, "cart:%i: a cart has C or Rust, not both: %s", line, source->name);
+            snprintf(error, size, "cart:%i: a cart has C or Rust, not both: %s", named, source->name);
             return error;
         }
 
         for(s32 k = 0; k < i; k++)
             if(sameName(sources[k].name, source->name))
             {
-                snprintf(error, size, "cart:%i: there are two files named %s", line, source->name);
+                snprintf(error, size, "cart:%i: there are two files named %s", named, source->name);
                 return error;
             }
 
