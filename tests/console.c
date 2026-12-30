@@ -4,6 +4,7 @@
  *
  * Target console-test in cmake/tests.cmake; `ctest -R console` runs it.
  */
+#include "studio/helptext.h"
 #include "studio/embed.h"
 #include "studio/screens/console.h"
 #include "studio/account.h"
@@ -1376,6 +1377,58 @@ static void testHelpAlias(void)
     assert(!said(host, "unknown topic"));
 
     hostFree(host);
+}
+
+// `news` has the newest version alone, one line to a title, and `news all` every
+// one. The words of the badges are on their color.
+static void testNews(void)
+{
+    s32 filled[2] = {0};
+
+    for(s32 all = 0; all < 2; all++)
+    {
+        Host* host = hostNew(all ? "news all" : "news");
+        ConsoleAsk ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+        hostTick(host);
+
+        bool shown = true;
+
+        for(s32 i = 0; i < HelpNewsCount; i++)
+        {
+            const HelpNewsRow* row = &HelpNews[i];
+
+            // the first of a version, and only it, may name one: the newest none
+            assert(row->first ? !row->version == !i : !row->version);
+            assert(strlen(row->title) <= ConsoleRow - strlen(" NEW  "));
+
+            shown = shown && (i == 0 || !row->first || all);
+
+            char line[64];
+            snprintf(line, sizeof line, " %s  %s", row->fix ? "FIX" : "NEW", row->title);
+            assert(said(host, line) == shown);
+        }
+
+        assert(said(host, "new in Ticotico"));
+
+        for(s32 i = 0; i < ConsoleSpan; i++)
+            filled[all] += host->console->color[i] > 0xf;
+
+        hostFree(host);
+    }
+
+    assert(filled[0] >= ConsoleRow && filled[1] > filled[0]);
+
+    Host* host = hostNew("news old");
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    hostTick(host);
+    assert(said(host, "unknown parameter"));
+    hostFree(host);
+
+    puts("news ok");
 }
 
 // The fill help is one topic: the API pages point at it, and the document
@@ -3605,6 +3658,7 @@ int main(void)
     testExport(false);
     testHelpAlias();
     testHelpFill();
+    testNews();
     testHelpRam();
     testHelpRamCopy();
     testSelectionRowBreak();

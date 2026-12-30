@@ -94,7 +94,10 @@
 #define CONSOLE_OPTIONS_SIZE 4096
 #define CONSOLE_BUFFER_ROWS  (CONSOLE_BUFFER_SIZE / CONSOLE_BUFFER_WIDTH)
 #define CONSOLE_ERROR_UNSET  (-CONSOLE_BUFFER_SIZE - 1)
-#define DEFAULT_CHMOD        0755
+
+// With it, a cell's color is behind the symbol and not the symbol's.
+#define CONSOLE_CELL_FILLED 0x10
+#define DEFAULT_CHMOD       0755
 // Slot 0 draws the ─ glyph, while a cell of 0 is the empty one: the console
 // keeps the line under a byte no slot uses.
 #define CONSOLE_CELL_LINE 0xFF
@@ -175,7 +178,7 @@ static const struct HotkeysRowGeneral
         {"F7", "Assign cover image while in game."},
         {"F8", "Take a screenshot."},
         {"F9", "Start/stop GIF video recording."},
-        {"F10", "Focus the menu bar, or show the clock meter while in game."},
+        {"F10", "Focus the menu bar, or show the clock and memory in use while in game."},
         {"F11/ALT+ENTER", "Fullscreen/window mode."},
         {
             "CTRL+Q",
@@ -978,12 +981,14 @@ static void drawConsoleText(Console* console)
     {
         const char* current = ptr++;
         char symbol = *current;
-        u8 color = *colorPointer++;
+        const u8 cell = *colorPointer++;
+        const bool filled = cell & CONSOLE_CELL_FILLED;
+        const u8 color = cell & (CONSOLE_CELL_FILLED - 1);
         bool hasSymbol = symbol && symbol != ' ';
         bool drawSelection = ptr > select.start && ptr <= select.end;
         s32 offset = (s32)(current - console->text);
         bool inverted = hovered && offset >= hovered->block && offset < hovered->block + hovered->size;
-        bool inverse = drawSelection || inverted;
+        bool inverse = drawSelection || inverted || filled;
         s32 x = pos.x * STUDIO_TEXT_WIDTH;
         s32 y = pos.y * STUDIO_TEXT_HEIGHT;
 
@@ -991,6 +996,8 @@ static void drawConsoleText(Console* console)
             tic_api_rect(tic, x, y - 1, STUDIO_TEXT_WIDTH, STUDIO_TEXT_HEIGHT, hasSymbol ? color : CONSOLE_INPUT_COLOR);
         else if(inverted)
             tic_api_rect(tic, x, y - 1, STUDIO_TEXT_WIDTH, STUDIO_TEXT_HEIGHT, CONSOLE_ERROR_TEXT_COLOR);
+        else if(filled)
+            tic_api_rect(tic, x, y - 1, STUDIO_TEXT_WIDTH, STUDIO_TEXT_HEIGHT, color);
 
         if(hasSymbol)
             drawChar(console->tic, symbol, x, y, inverse ? TIC_COLOR_BG : color, false);
@@ -2091,6 +2098,86 @@ static void onInstallDemosCommand(Console* console)
     }
 
     commandDone(console);
+}
+
+// Text on a color, on what is left of the line.
+static void printFilled(Console* console, const char* text, u8 color)
+{
+#ifndef BAREMETALPI
+    printf("%s", text);
+#endif
+
+    for(; *text && console->cursor.pos.x < CONSOLE_BUFFER_WIDTH; text++, console->cursor.pos.x++)
+        setSymbol(console, *text, color | CONSOLE_CELL_FILLED, cursorOffset(console));
+
+    if(console->cursor.pos.x == CONSOLE_BUFFER_WIDTH)
+        nextLine(console);
+
+    scrollConsole(console);
+}
+
+static void printNewsRow(Console* console, const HelpNewsRow* row)
+{
+    enum
+    {
+        Indent = STRLEN(" NEW ") + 1
+    };
+
+    printLine(console);
+    printFilled(console, row->fix ? " FIX " : " NEW ", row->fix ? tic_color_light_green : tic_color_orange);
+
+    char text[TICNAME_MAX];
+    snprintf(text, sizeof text, " %s\n", row->title);
+    consolePrint(console, text, tic_color_white);
+
+    snprintf(text, sizeof text, "%*s%s", Indent, "", row->text);
+    consolePrintOffset(console, text, CONSOLE_FRONT_TEXT_COLOR, Indent);
+}
+
+static void onNewsCommand(Console* console)
+{
+    const bool all = console->desc->count && strcmp(console->desc->params->key, "all") == 0;
+
+    if(console->desc->count && !all)
+    {
+        printError(console, "\nunknown parameter:\n");
+        printError(console, console->desc->params->key);
+        commandDone(console);
+        return;
+    }
+
+    for(const HelpNewsRow* row = HelpNews; row < HelpNews + HelpNewsCount; row++)
+    {
+        if(row->first)
+        {
+            if(row != HelpNews && !all)
+                break;
+
+            char title[CONSOLE_BUFFER_WIDTH + 1];
+            char line[CONSOLE_BUFFER_WIDTH + 1];
+
+            snprintf(title, sizeof title, " new in " TIC_NAME " %s", row->version ? row->version : TIC_VERSION_DATE);
+            snprintf(line, sizeof line, "%-*s", CONSOLE_BUFFER_WIDTH, title);
+
+            // a blank line between two versions
+            if(row != HelpNews)
+                printLine(console);
+
+            printLine(console);
+            printFilled(console, line, tic_color_red);
+            console->input.text = console->text + cursorOffset(console);
+        }
+
+        printNewsRow(console, row);
+    }
+
+    commandDone(console);
+}
+
+static void tabCompleteNews(TabCompleteData* data)
+{
+    addTabCompleteOption(data, "all");
+    finishTabComplete(data);
 }
 
 static void onGameMenuCommand(Console* console)
@@ -4506,6 +4593,15 @@ static void onWebLoginCommand(Console* console)
         NULL,                                                                           \
         onClsCommand,                                                                   \
         NULL,                                                                           \
+        NULL)                                                                           \
+                                                                                        \
+    macro("news",                                                                       \
+        NULL,                                                                           \
+        "Show what this version brought.\n"                                            \
+        "`news all` shows the versions before too.",                                    \
+        "news [all]",                                                                   \
+        onNewsCommand,                                                                  \
+        tabCompleteNews,                                                                \
         NULL)                                                                           \
                                                                                         \
     macro("demo",                                                                       \

@@ -68,6 +68,7 @@ void tic_vpu_reset(tic_core* core)
     words(core)[FIRST] = (u32)(WORDS - FIRST) << 1;
     core->vpu.first = FIRST;
     core->vpu.used = core->vpu.batches = 0;
+    core->vpu.held = -1;
     tally(core, 0, 0);
 }
 

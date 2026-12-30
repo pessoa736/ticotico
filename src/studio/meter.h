@@ -1,6 +1,7 @@
-// The clock meter over a running cart: how much of the vCPU's and the vVPU's
-// cycles its frames use, and how many of its TICs a second still run. A cart
-// with a "clock:" line that uses more than it has gets slow and says nothing.
+// The meter over a running cart: how much of the vCPU's and the vVPU's cycles
+// its frames use, how many of its TICs a second still run, and how full its
+// memory is. A cart with a "clock:" line that uses more than it has gets slow
+// and says nothing.
 #pragma once
 
 #include "tic.h"
@@ -15,6 +16,11 @@ typedef struct
     u64 vpuUsed;
     u64 vpuBudget;
     u64 skipped; // TICs skipped since the cart started
+
+    // Read only when the numbers change, not in every frame.
+    const u8* vram; // TIC_VRAM_SIZE bytes
+    const u8* ram;  // the TIC_RAM_SIZE - TIC_VRAM_SIZE after them
+    s32 vectors;    // bytes of the vVPU RAM in use
 } MeterFrame;
 
 typedef struct
@@ -24,6 +30,7 @@ typedef struct
     s32 ran;
     s32 cpu;
     s32 vpu;
+    s32 vectors;
 
     struct
     {
@@ -32,6 +39,12 @@ typedef struct
         s32 cpu; // of the budget, in percent
         s32 vpu;
         s32 fps;
+
+        // of each memory, in percent: the bytes that are not zero, and for
+        // the vectors the ones their batches take
+        s32 ram;
+        s32 vram;
+        s32 vectors;
     } shown;
 } Meter;
 
