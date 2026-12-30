@@ -138,7 +138,8 @@ static void testApiAndLevels(Typeck* tc)
                                "sfx(0, \"C-4\", 10); trace({ a: 1 });\n"}};
     typeck_request(tc, api, 1, NULL);
     assert(answer(tc, before, &r));
-    assert(problemOn(&r, "main.ts", 1) && !strncmp(problemOn(&r, "main.ts", 1)->message, "Argument of type", 16));
+    const TypeckProblem* sprite = problemOn(&r, "main.ts", 1);
+    assert(sprite && !strncmp(sprite->message, "Argument of type", 16));
     assert(problemOn(&r, "main.ts", 2));
     assert(!problemOn(&r, "main.ts", 3));
     assert(!problemOn(&r, "main.ts", 4));
