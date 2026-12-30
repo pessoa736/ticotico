@@ -980,6 +980,10 @@ static void drawMeter(Studio* studio)
                                     .vpuUsed = core->clock.vpuUsed,
                                     .vpuBudget = core->clock.vpuBudget,
                                     .skipped = core->clock.skipped,
+                                    // at the end of a frame the bank drawn last may be the other
+                                    .vram = core->state.vbank.id ? core->state.vbank.mem.data : tic->ram->vram.data,
+                                    .ram = tic->ram->data + TIC_VRAM_SIZE,
+                                    .vectors = core->vpu.held < 0 ? core->vpu.used : MIN(core->vpu.held, core->vpu.used),
                                 });
 
     if(!getConfig(studio)->options.clockMeter)

@@ -1,4 +1,4 @@
-/* The clock meter: the numbers it shows for the frames it is given, and that it
+/* The clock and memory meter: the numbers it shows for the frames it is given, and that it
  * draws in its corner and nowhere else. */
 #include "studio/meter.h"
 
@@ -69,6 +69,40 @@ static void testSlow(void)
     puts("slow ok");
 }
 
+// The memories: read twice a second, but the vectors in every frame.
+static void testMemory(void)
+{
+    static u8 vram[TIC_VRAM_SIZE];
+    static u8 ram[TIC_RAM_SIZE - TIC_VRAM_SIZE];
+    MeterFrame frame = {.vram = vram, .ram = ram};
+
+    Meter meter;
+    meter_reset(&meter);
+
+    // With no clock too. One byte is not nothing, and one missing is not all.
+    memset(vram, 1, sizeof vram / 2);
+    ram[sizeof ram - 1] = 9;
+    frame.vectors = 16;
+    meter_frame(&meter, &frame);
+    assert(!meter.shown.clock);
+    assert(meter.shown.vram == 50 && meter.shown.ram == 1 && meter.shown.vectors == 1);
+
+    memset(vram, 0, sizeof vram);
+    memset(ram, 1, sizeof ram - 1);
+    ram[0] = 0;
+
+    for(s32 i = 1; i < METER_FRAMES; i++)
+    {
+        assert(meter.shown.vram == 50 && meter.shown.ram == 1);
+        frame.vectors = i == 7 ? 0x10000 - 64 : 0;
+        meter_frame(&meter, &frame);
+    }
+
+    assert(meter.shown.vram == 0 && meter.shown.ram == 99 && meter.shown.vectors == 100);
+
+    puts("memory ok");
+}
+
 static void testDraw(void)
 {
     enum
@@ -105,7 +139,7 @@ static void testDraw(void)
         for(s32 i = 0; i < Size; i++)
         {
             const s32 x = i % TIC80_FULLWIDTH, y = i / TIC80_FULLWIDTH;
-            const bool corner = y <= TIC_FONT_HEIGHT && x >= TIC80_FULLWIDTH / 2 && x < TIC80_FULLWIDTH - TIC80_MARGIN_RIGHT;
+            const bool corner = y <= 2 * TIC_FONT_HEIGHT && x >= TIC80_FULLWIDTH / 2 && x < TIC80_FULLWIDTH - TIC80_MARGIN_RIGHT;
 
             if(screen[i] != Untouched)
             {
@@ -126,6 +160,7 @@ int main(void)
 {
     testNumbers();
     testSlow();
+    testMemory();
     testDraw();
 
     return 0;

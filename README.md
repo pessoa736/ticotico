@@ -19,7 +19,7 @@ The name comes from the *tico-tico*, the rufous-collared sparrow, a small bird f
 | **AI assistants** | `ticotico --mcp` is a server for Claude and other assistants: they make a cart, draw, run it and see the screen, while you have it open in the editor |
 | **Safety copies** | What you have not saved comes back after a crash, and `backup` opens any of the last 20 saves of a cart |
 | **Animation preview** | P in the sprite editor plays the selected sprite and the next ones while you draw them, at the speed your cart will use |
-| **Clock** | A 3.58 MHz clock, as in the consoles of the time, for the carts that ask for it. F10 shows how much of it the game spends |
+| **Clock** | A 3.58 MHz clock, as in the consoles of the time, for the carts that ask for it. F10 shows how much of it the game spends, and how full its memory is |
 | **vVPU** | Thousands of vectors moved and drawn in one call, in 64 KB of their own |
 | **Look** | Its own bird, opening and TICOTICO palette. The other palettes are in the sprite editor's menu |
 | **Carts** | Saved as `.tico`. TIC-80's `.tic` carts open as they are |
