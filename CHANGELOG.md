@@ -39,6 +39,15 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Leitura mais rápida:** o índice de um cart de 64 KB é feito em 1,2 ms, contra 1,7 ms antes, com as mesmas sugestões ([PR 24](https://github.com/pessoa736/ticotico/pull/24))
 - **`install typescript`** no console baixa o compilador que checa os tipos: 4 MB de rede e 10 MB no disco, uma vez só ([PR 25](https://github.com/pessoa736/ticotico/pull/25)). A versão é fixa, a 5.9.3, e o arquivo é conferido antes de ser guardado. Um cart em TypeScript mostra o comando enquanto o compilador não está lá
 
+### Menu do jogo pelo código (30/12)
+
+- **`menuset`, `menuget`, `menudel`, `menuopen` e `menuclose`**, iguais em todas as linguagens: o cart cria e muda os itens do GAME MENU enquanto roda ([PR 27](https://github.com/pessoa736/ticotico/pull/27)). O nome pode ter várias palavras, e um item pode ter valores (trocados com esquerda e direita), ficar dentro de outro ou aparecer desligado
+- São até 64 itens, com ids de 0 a 63, na ordem do id. Mudar um valor chama `MENU(index)` com o menu ainda aberto; escolher um item comum volta ao jogo, como antes
+- A linha `menu:` continua valendo, e o menu volta para ela quando o jogo recomeça
+- Um toque ou clique no nome de um item com valores passa para o próximo, também em OPTIONS
+- Exemplo: `demo` e depois `load menu`, um jogo com volume, dificuldade e cor no próprio menu
+- Conferido no Linux, no estúdio e num jogo exportado, com teclado e por toque numa janela de celular. Falta ver na web e num celular de verdade
+
 ### O cart como pasta (30/12)
 
 - **`project <pasta>`** guarda o cart numa pasta de arquivos de texto, no mesmo formato da tela de git: `main.lua`, um arquivo por script e `assets/` ([PR 26](https://github.com/pessoa736/ticotico/pull/26)). Sem o comando, tudo continua num `.tico` só

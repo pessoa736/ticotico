@@ -499,6 +499,15 @@ Fica no PC. No Android e na web não há como um assistente abrir o programa ass
 
 Em 29 e 30 de dezembro, dois esboços de telas próprias para o celular foram propostos e recusados. **Decidido: as telas ficam como estão**, iguais às do desktop, e o que entra são funções pequenas que deixam usar com uma mão só. A primeira: SHIFT, CTRL e ALT do teclado da tela ligam e desligam com um toque.
 
+## Menu do jogo pelo código
+
+Pedido em 29 de dezembro. Como ficou, e por quê:
+
+- **O cart escolhe o número de cada item**, em vez de receber um. Assim `MENU(index)` compara com um número conhecido, um item muda sem mexer nos outros, e a linha `menu:` são só os itens 0, 1, 2...
+- **Uma função só cria e muda** (`menuset`), com os valores num texto (`"OFF|ON"`). Lista ou tabela seria diferente em cada linguagem, e em C e Rust daria mais trabalho.
+- **Mudar um valor não fecha o menu.** `MENU(index)` roda na memória do jogo pausado, para o cart guardar a escolha com `pmem` na hora.
+- **Os valores não ficam guardados sozinhos.** Quem decide o que vai para o `pmem` é o jogo.
+
 ## Ordem de trabalho
 
 A ordem do que falta, com as tarefas, está no [ROADMAP.md](ROADMAP.md#ordem); o que já foi feito, no [CHANGELOG.md](CHANGELOG.md). Esta é de 26 de dezembro:
