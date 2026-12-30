@@ -16,6 +16,12 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Repositório público, então a Build é de graça
 - O download do firmware do Raspberry Pi é tentado de novo quando o servidor recusa um arquivo: uma recusa derrubava a Build e o pre-release
 
+### Atalhos com uma mão no celular (30/12)
+
+- No teclado da tela, um toque em SHIFT, CTRL ou ALT deixa a tecla ligada, e outro desliga. Segurar com um dedo e tocar com outro continua valendo
+- A tecla solta quando o teclado some. Num jogo rodando, ela é a normal
+- Vale no Android e na web. Falta conferir num celular de verdade
+
 ### Memória no F10 e o comando `news` (30/12)
 
 - **F10 no jogo:** embaixo do clock, quanto da RAM, da VRAM e da memória dos vetores está em uso. RAM e VRAM são a parte que não está em zero; VEC é quanto dos 64 KB dos vetores está em uso depois da limpeza do Lua, o único que encerra o jogo quando enche. A opção do menu passou a se chamar CLOCK AND MEMORY
