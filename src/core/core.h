@@ -319,6 +319,12 @@ typedef struct tic_core
     {
         u32 ram[0x10000 / 4];
         tic_vpu_api api;
+
+        // where the first free block may be, in words, and what the
+        // registers say
+        u32 first;
+        s32 used;
+        s32 batches;
     } vpu;
 
     struct

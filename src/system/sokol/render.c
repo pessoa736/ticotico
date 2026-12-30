@@ -224,8 +224,12 @@ void render_frame(const Studio* studio, const u32* framebuffer, bool dirty)
     render.params.resolution[1] = (float)sapp_height();
     const bool crt = studio_config(studio)->options.crt;
 
+    // Around the picture, the background of the studio's own palette: on a
+    // phone held upright that is most of the screen.
+    const tic_rgb* back = &studio_config(studio)->cart->bank0.palette.vbank0.colors[tic_color_black];
+
     sg_begin_pass(&(sg_pass){
-        .action = {.colors[0] = {.load_action = SG_LOADACTION_CLEAR, .clear_value = {0.1f, 0.11f, 0.17f, 1.0f}}},
+        .action = {.colors[0] = {.load_action = SG_LOADACTION_CLEAR, .clear_value = {back->r / 255.0f, back->g / 255.0f, back->b / 255.0f, 1.0f}}},
         .swapchain = sglue_swapchain(),
     });
 

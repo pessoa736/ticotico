@@ -68,6 +68,82 @@ static void testAlloc(tic_core* core)
     puts("vpu alloc ok");
 }
 
+// Batches that come and go in any order, as a collector lets them go: the
+// registers keep up, none falls on another, and the RAM is whole at the end.
+static void testChurn(tic_core* core)
+{
+    static tic_vpu_batch held[600];
+    tic_mem* tic = (tic_mem*)core;
+    u32 random = 1, used = 0, count = 0, full = 0;
+
+    tic_vpu_reset(core);
+    memset(held, 0, sizeof held);
+
+    for(s32 step = 0; step < 60000; step++)
+    {
+        random = random * 1664525 + 1013904223;
+        tic_vpu_batch* b = &held[(random >> 8) % 600];
+
+        if(b->count)
+        {
+            // its own numbers, still there
+            const float* data = tic_vpu_data(core, b);
+            for(s32 i = 0; i < b->count * b->dim; i++)
+                assert(data[i] == (float)(b - held));
+
+            const u32 before = reg(tic, TIC_VPU_REG_USED);
+            tic_vpu_free(core, b);
+            used += reg(tic, TIC_VPU_REG_USED) - before;
+            assert(before - reg(tic, TIC_VPU_REG_USED) >= (u32)(2 + b->count * b->dim) * 4);
+            count--;
+
+            // freed again, nothing goes with it
+            tic_vpu_free(core, b);
+            b->count = 0;
+        }
+        else if(tic_vpu_new(core, 1 + (s32)(random >> 20) % 40, 1 + (s32)(random >> 28) % 4, b))
+        {
+            for(s32 i = 0; i < b->count * b->dim; i++)
+                tic_vpu_data(core, b)[i] = (float)(b - held);
+
+            tic_vpu_batch found;
+            assert(tic_vpu_batch_at(core, b->offset, &found) && found.count == b->count && found.dim == b->dim);
+            used = reg(tic, TIC_VPU_REG_USED);
+            count++;
+        }
+        else
+        {
+            b->count = 0;
+            full++;
+        }
+
+        assert(reg(tic, TIC_VPU_REG_USED) == used && reg(tic, TIC_VPU_REG_BATCHES) == count);
+    }
+
+    assert(full > 0);
+
+    for(s32 i = 0; i < 600; i++)
+        if(held[i].count)
+            tic_vpu_free(core, &held[i]);
+
+    tic_vpu_batch whole;
+    assert(reg(tic, TIC_VPU_REG_USED) == 0 && reg(tic, TIC_VPU_REG_BATCHES) == 0);
+    assert(tic_vpu_new(core, 1, (TIC_VPU_SIZE - TIC_VPU_REGS) / 4 - 2, &whole));
+
+    // headers a cart wrote over: no batch, and no way out of the RAM
+    tic_vpu_reset(core);
+    tic_vpu_batch a, b;
+    assert(tic_vpu_new(core, 4, 2, &a) && tic_vpu_new(core, 4, 2, &b));
+    memset((u8*)core->vpu.ram + TIC_VPU_REGS, 0xff, TIC_VPU_SIZE - TIC_VPU_REGS);
+    tic_vpu_free(core, &a);
+    assert(!tic_vpu_new(core, 4, 2, &a));
+    memset((u8*)core->vpu.ram + TIC_VPU_REGS, 0, TIC_VPU_SIZE - TIC_VPU_REGS);
+    tic_vpu_free(core, &b);
+    assert(!tic_vpu_new(core, 4, 2, &b));
+
+    puts("vpu churn ok");
+}
+
 static tic_vpu_batch batchOf(tic_core* core, s32 count, s32 dim, const float* values)
 {
     tic_vpu_batch b;
@@ -270,6 +346,7 @@ int main(void)
     assert(tic);
 
     testAlloc((tic_core*)tic);
+    testChurn((tic_core*)tic);
     testOps((tic_core*)tic);
     testMemory((tic_core*)tic);
     testCommands((tic_core*)tic);

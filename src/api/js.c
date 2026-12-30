@@ -1964,6 +1964,22 @@ static bool jsVecBatch(JSValueConst value, tic_vpu_batch* batch)
     return vec;
 }
 
+// A batch in the vVPU RAM. A vector goes with its last reference, but one in a
+// cycle waits for the collector, which doesn't see the vVPU RAM fill: when it
+// is full, the collector runs before that is an error.
+static bool allocBatch(JSContext* ctx, tic_core* core, s32 count, s32 dim, tic_vpu_batch* batch)
+{
+    if(core->vpu.api.alloc(core, count, dim, batch))
+        return true;
+
+    if(count < 1 || dim < 1)
+        return false;
+
+    JS_RunGC(JS_GetRuntime(ctx));
+
+    return core->vpu.api.alloc(core, count, dim, batch);
+}
+
 static JSValue newJsVec(JSContext* ctx, s32 count, s32 dim, JsVec** out)
 {
     tic_core* core = getCore(ctx);
@@ -1972,7 +1988,7 @@ static JSValue newJsVec(JSContext* ctx, s32 count, s32 dim, JsVec** out)
     if(!vec)
         return JS_EXCEPTION;
 
-    if(!core->vpu.api.alloc(core, count, dim, &vec->batch))
+    if(!allocBatch(ctx, core, count, dim, &vec->batch))
     {
         js_free(ctx, vec);
         return count < 1 || dim < 1 ? JS_ThrowRangeError(ctx, "a vector needs a size")
@@ -2018,7 +2034,7 @@ static bool jsBatch(JSContext* ctx, JSValueConst value, tic_vpu_batch* batch, bo
 
     tic_core* core = getCore(ctx);
 
-    if(!core->vpu.api.alloc(core, 1, 1, batch))
+    if(!allocBatch(ctx, core, 1, 1, batch))
     {
         JS_ThrowRangeError(ctx, "the vVPU RAM is full (64 KB)");
         return false;
@@ -2146,7 +2162,7 @@ static bool jsArgs(JSContext* ctx, int argc, JSValueConst* argv, s32 index, s32 
     tic_core* core = getCore(ctx);
     *temporary = true;
 
-    if(!core->vpu.api.alloc(core, 1, dim, batch))
+    if(!allocBatch(ctx, core, 1, dim, batch))
     {
         JS_ThrowRangeError(ctx, "the vVPU RAM is full (64 KB)");
         return false;
