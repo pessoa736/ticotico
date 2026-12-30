@@ -16,6 +16,12 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Repositório público, então a Build é de graça
 - O download do firmware do Raspberry Pi é tentado de novo quando o servidor recusa um arquivo: uma recusa derrubava a Build e o pre-release
 
+### Memória no F10 e o comando `news` (30/12)
+
+- **F10 no jogo:** embaixo do clock, quanto da RAM, da VRAM e da memória dos vetores está em uso. RAM e VRAM são a parte que não está em zero; VEC é quanto dos 64 KB dos vetores está em uso depois da limpeza do Lua, o único que encerra o jogo quando enche. A opção do menu passou a se chamar CLOCK AND MEMORY
+- **`news`:** o que a última versão trouxe, no console, com uma etiqueta NEW ou FIX em cada linha; `news all` mostra também as versões de antes. A lista é `HelpNews`, em `src/studio/helptext.c`, e cada mudança que a pessoa percebe ganha uma linha
+- A memória da própria linguagem, como as tabelas do Lua, não entra no medidor
+
 ### Paleta própria (26/12)
 
 - **TICOTICO**: 16 cores quentes puxadas pelo vermelho, com preto quase absoluto, branco e um amarelo desbotado. É a do estúdio, a dos carts de `new` em todas as linguagens e a dos modelos de `templates/`
