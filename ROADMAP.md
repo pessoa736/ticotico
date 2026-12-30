@@ -12,9 +12,10 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
 | 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 5 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 6 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
-| 7 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 5 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
+| 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
+| 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a qualidade de vida (17) e o README (16).
@@ -89,6 +90,22 @@ meu-jogo/        só com "project meu-jogo"
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
 **Pronto quando** um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
+
+### 20. Menu do jogo pelo código
+
+Pedida em 29 de dezembro: APIs para o cart editar o próprio menu. Hoje o GAME MENU sai só da linha `menu:` do começo do código, e fica igual do início ao fim. Os nomes são separados por espaço, então um item não pode ter duas palavras, e o jogo só recebe o número do item escolhido, em `MENU(index)`.
+
+- [ ] Decidir os nomes das funções e o formato delas, iguais em todas as linguagens
+- [ ] Criar, trocar, tirar e reordenar itens com o jogo rodando, com nomes de mais de uma palavra
+- [ ] Item desligado (aparece, mas não dá para escolher) e item com valor, como `SOM: LIGADO`, trocado com esquerda e direita
+- [ ] Submenus, e abrir ou fechar o menu pelo código
+- [ ] A linha `menu:` e o `MENU(index)` continuam valendo: um cart antigo funciona sem mudar nada
+- [ ] Um limite de itens e de letras, e o menu volta ao da linha `menu:` quando o jogo recomeça
+- [ ] Lua, JS, TypeScript, C e Rust primeiro, com os tipos no editor; depois as outras linguagens
+- [ ] Funcionar também no jogo exportado e por toque, no celular
+- [ ] `help`, página na wiki e um cart de exemplo
+
+**Pronto quando** um jogo tem um menu de opções próprio, com volume e dificuldade, que muda enquanto ele roda, sem desenhar o menu à mão.
 
 ### 12. Rhai
 
