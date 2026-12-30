@@ -14,7 +14,8 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`a40bcda`
 | 4 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
 | 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
 | 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
+| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
+| 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock em Lua, JS e TypeScript (9), a qualidade de vida (17) e o README (16).
@@ -120,6 +121,19 @@ Cada etapa atualiza o `help` da sua parte. Já estão `ram`, `files`, `vpu`, o c
 - [ ] `help api`: revisar as funções da vVPU
 
 **Pronto quando** tudo o que o Ticotico acrescenta aparece no `help`.
+
+### 19. Wiki dentro do Ticotico
+
+Pedida em 29 de dezembro, para o final. A wiki inteira se lê dentro do programa, sem internet e sem sair do cart: hoje, o `help` só escreve textos curtos no console, e o resto está no site.
+
+- [ ] Uma tela de leitura, com a lista de páginas, busca, links entre elas e o caminho de volta
+- [ ] As páginas saem dos mesmos arquivos da wiki do GitHub (etapa 16) e vêm dentro do programa, para um texto só servir aos dois lugares
+- [ ] Os exemplos de código com as cores do editor, e um jeito de copiar um para o cart
+- [ ] Abrir direto na página certa: do `help` no console e da palavra embaixo do cursor no editor de código
+- [ ] Caber na tela de um celular e funcionar por toque
+- [ ] Medir quanto o programa cresce, e decidir o que fica de fora no 3DS, no Switch e no Raspberry Pi sem sistema
+
+**Pronto quando** dá para aprender a usar a vVPU, do começo ao primeiro exemplo rodando, sem abrir o navegador.
 
 ### 2. Correções para o oficial
 

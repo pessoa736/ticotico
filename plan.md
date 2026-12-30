@@ -495,7 +495,8 @@ A ordem do que falta, com as tarefas, está no [ROADMAP.md](ROADMAP.md#ordem); o
 4. **Servidor MCP.** Antes do Rust, porque ajuda a fazer e a testar o resto.
 5. **O resto da qualidade de vida**, com a exportação usando o jogador próprio.
 6. **Rust**, com a vVPU e o contador de ciclos dele e do C.
-7. **Editor, pasta do git, Rhai e a revisão do `help`.** O Rhai fica por último entre as linguagens porque nada depende dele, e o `help` fecha tudo.
+7. **Editor, pasta do git, Rhai e a revisão do `help`.** O Rhai fica por último entre as linguagens porque nada depende dele, e o `help` fecha os textos.
+8. **A wiki dentro do Ticotico** (pedida em 29 de dezembro), no fim, porque mostra os textos que as outras etapas ainda vão mudar.
 
 ## Contribuir com o oficial
 
