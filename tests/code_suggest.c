@@ -5,6 +5,7 @@
  * Target code-suggest-test in cmake/tests.cmake.
  */
 #include "studio/editors/code/suggest.h"
+#include "studio/editors/code/suggestjob.h"
 #include "script.h"
 
 #include <assert.h>
@@ -445,6 +446,85 @@ static void testDefine(void)
     puts("define ok");
 }
 
+// The index made on a thread: of a copy of the text, the last one asked for,
+// and of the language it is asked for.
+static bool takeJob(SuggestJob* job, const tic_script* script)
+{
+    const time_t start = time(NULL);
+
+    while(!suggest_job_ready(job))
+        if(time(NULL) - start > 30)
+            return false;
+
+    return suggest_job_take(job, script, &S);
+}
+
+static void testJob(void)
+{
+    SuggestJob* job = suggest_job_new();
+
+#if !defined(TIC_SUGGEST_JOB)
+    assert(!job);
+#else
+    assert(job && !suggest_job_busy(job) && !suggest_job_take(job, &Lua, &S));
+
+    // the text and the names change under it, and the sources go
+    char text[64 * 1024] = "local first = 1\nlocal second = 2\nfi";
+    char name[] = "other.lua";
+    char other[] = "function third() end";
+    {
+        SuggestSource sources[] = {
+            {.text = text, .size = (s32)strlen(text), .skipStart = (s32)strlen(text) - 2, .skipEnd = (s32)strlen(text)},
+            {.name = name, .text = other, .size = (s32)strlen(other)},
+        };
+
+        assert(suggest_job_start(job, &Lua, sources, 2));
+        memset(text, 'x', strlen(text));
+        memset(other, 'x', strlen(other));
+        memset(name, 'x', strlen(name));
+    }
+
+    assert(takeJob(job, &Lua) && !suggest_job_busy(job));
+    assert(S.size == 0);
+    suggest_query(&S, &Lua, "fi", 2, false);
+    assert(find("first") && !find("fi"));
+    suggest_query(&S, &Lua, "th", 2, false);
+    assert(find("third") && strcmp(find("third")->file, "other.lua") == 0);
+
+    // many in a row: the last one is what stays
+    for(s32 i = 0; i < 200; i++)
+    {
+        const s32 size = sprintf(text, "local last_%d = 1", i);
+        SuggestSource source = {.text = text, .size = size};
+        assert(suggest_job_start(job, &Lua, &source, 1));
+    }
+
+    const time_t start = time(NULL);
+
+    do
+    {
+        assert(time(NULL) - start < 30);
+        suggest_job_take(job, &Lua, &S);
+        suggest_query(&S, &Lua, "last_", 5, false);
+    } while(!find("last_199"));
+
+    assert(S.size == 1 && !suggest_job_busy(job));
+
+    // another language's is not taken
+    SuggestSource source = {.text = "let a = 1", .size = 9};
+    assert(suggest_job_start(job, &Ts, &source, 1));
+    assert(!takeJob(job, &Lua) && !suggest_job_busy(job));
+
+    // and it ends with a text on its way
+    memset(text, 'a', sizeof text);
+    source = (SuggestSource){.text = text, .size = sizeof text};
+    assert(suggest_job_start(job, &Lua, &source, 1));
+#endif
+
+    suggest_job_free(job);
+    puts("job ok");
+}
+
 int main(void)
 {
     suggest_init(&S);
@@ -460,6 +540,7 @@ int main(void)
     testLimits();
     testDefine();
     testSpeed();
+    testJob();
 
     suggest_free(&S);
 

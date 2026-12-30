@@ -559,13 +559,25 @@ if(BUILD_TESTS)
 
     tic80_add_test(code-find-test)
 
+    # the API's types, inside the two checkers of the code editor
+    include(${CMAKE_SOURCE_DIR}/cmake/cembed.cmake)
+    tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/typescript/tic80.d.ts ${CMAKE_BINARY_DIR}/c/tic80_dts.h Tic80Dts)
+    tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/lua/tic80.lua ${CMAKE_BINARY_DIR}/c/tic80_lua.h Tic80Lua)
+
     # The suggestion box's model links with nothing but the core's headers: the
     # name index, the ranking and the API names are driven with no editor and
     # no studio.
     add_executable(code-suggest-test
         ${CMAKE_SOURCE_DIR}/tests/code_suggest.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggest.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggestjob.c
     )
+
+    if(NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI)
+        find_package(Threads REQUIRED)
+        target_compile_definitions(code-suggest-test PRIVATE TIC_SUGGEST_JOB)
+        target_link_libraries(code-suggest-test PRIVATE Threads::Threads)
+    endif()
 
     tic80_add_test(code-suggest-test)
 
@@ -582,7 +594,7 @@ if(BUILD_TESTS)
         )
         add_dependencies(lsp-test lsp-fake-server)
         target_compile_definitions(lsp-test PRIVATE TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
-        target_include_directories(lsp-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include ${THIRDPARTY_DIR}/jsmn)
+        target_include_directories(lsp-test PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include ${THIRDPARTY_DIR}/jsmn)
         target_link_libraries(lsp-test PRIVATE Threads::Threads)
         tic80_add_test(lsp-test)
     endif()
@@ -621,7 +633,7 @@ if(BUILD_TESTS)
             ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
         )
         target_compile_definitions(typecheck-test PRIVATE TIC_TYPECHECK)
-        target_include_directories(typecheck-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
+        target_include_directories(typecheck-test PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
         target_link_libraries(typecheck-test PRIVATE quickjs)
         tic80_add_test(typecheck-test)
     endif()
@@ -653,6 +665,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/minimap.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/picker.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggest.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggestjob.c
         ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
         ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
         ${CMAKE_SOURCE_DIR}/src/studio/jdoc.c
@@ -673,7 +686,7 @@ if(BUILD_TESTS)
     if(NOT EMSCRIPTEN AND NOT WIN32)
         find_package(Threads REQUIRED)
         add_dependencies(code-editor-test lsp-fake-server)
-        target_compile_definitions(code-editor-test PRIVATE TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
+        target_compile_definitions(code-editor-test PRIVATE TIC_SUGGEST_JOB TIC_LSP LSP_FAKE_SERVER="$<TARGET_FILE:lsp-fake-server>")
         target_link_libraries(code-editor-test PRIVATE Threads::Threads)
     endif()
 

@@ -32,6 +32,7 @@
 #include "studio/vimode.h"
 #include "picker.h"
 #include "suggest.h"
+#include "suggestjob.h"
 #include "../../typecheck.h"
 #include "../../lsp.h"
 #include "text.h"
@@ -282,8 +283,13 @@ struct Code
     struct
     {
         Suggest model;
+        SuggestJob* job;                 // makes the index of a long text
+        const struct tic_script* script; // the index's language
         bool open;
-        bool built;  // the index has been read once
+        bool built; // the index has been read once
+        bool asked; // the box is looked at again when the index comes
+        bool askedByHand;
+        s32 askedAt; // where the caret was then
         bool member; // the word follows a dot
         bool force;  // opened by hand, with no letters typed yet
         s32 selected;

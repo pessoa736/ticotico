@@ -6,6 +6,8 @@
  * Target lsp-test in cmake/tests.cmake.
  */
 #include "studio/lsp.h"
+#include "api.h"
+#include "c/tic80_lua.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -205,6 +207,70 @@ static void testSettings(void)
     printf("lsp settings ok\n");
 }
 
+// Each kind has its level, and a message is its first line.
+static void testKinds(void)
+{
+    static const struct
+    {
+        const char* text;
+        const char* kind;
+        bool byDefault;
+        const char* message;
+    } Cases[] = {
+        {"TYPED\n", "types", true, "param-type-mismatch here"},
+        {"NIL\n", "nil", true, "nil here"},
+        {"NIL\n", "null", true, "nil here"},
+        {"FIELD\n", "fields", true, "undefined-field here"},
+        {"DEAD\n", "unreachable", false, "unreachable-code here"},
+        {"UNUSED\n", "unused", false, "unused-local here"},
+    };
+
+    for(size_t i = 0; i < sizeof Cases / sizeof *Cases; i++)
+    {
+        // a line of another kind goes with it, and stays as it is
+        char text[64];
+        snprintf(text, sizeof text, "%sBAD\n", Cases[i].text);
+
+        Lsp* lsp = openServer(NULL);
+        const TypeckFile file[] = {{"main.lua", text}};
+
+        lsp_request(lsp, file, 1, NULL, Version);
+        waitFor(lsp, NULL, 2 - !Cases[i].byDefault, 2 - Cases[i].byDefault, Cases[i].byDefault ? Cases[i].message : "bad here");
+
+        static const char* const Values[] = {"off", "warn", "error"};
+
+        for(s32 v = 0; v < 3; v++)
+        {
+            char levels[64];
+            snprintf(levels, sizeof levels, "other=off,  %s = %s", Cases[i].kind, Values[v]);
+            lsp_request(lsp, file, 1, levels, Version);
+
+            TypeckResult r;
+            lsp_take(lsp, NULL, &r);
+            assert(r.count == 1 + (v > 0));
+
+            for(s32 n = 0; n < r.count; n++)
+                if(r.problems[n].line == 1)
+                    assert(r.problems[n].error == (v == 2) && !strcmp(r.problems[n].message, Cases[i].message));
+                else
+                    assert(r.problems[n].error);
+        }
+
+        lsp_free(lsp);
+    }
+
+    printf("lsp kinds ok\n");
+}
+
+// Every function of the API is in the document the server gets.
+static void testApi(void)
+{
+#define TIC_API_DEF(name, ...) assert(strstr(Tic80Lua, "\nfunction " #name "("));
+    TIC_API_LIST(TIC_API_DEF)
+#undef TIC_API_DEF
+    printf("lsp api ok\n");
+}
+
 // Another cart: what was said about the last one goes at once. The same cart
 // again has its problems again, which the server would not repeat.
 static void testCarts(void)
@@ -298,6 +364,8 @@ int main(void)
     testServer();
     testFiles();
     testSettings();
+    testKinds();
+    testApi();
     testCarts();
     testDeaf();
     testFailures();

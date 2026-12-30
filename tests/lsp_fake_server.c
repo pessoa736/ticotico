@@ -8,10 +8,16 @@
  *   cls(     a warning, `undefined-global`, unless the settings name it
  *   VERSION  a warning whose message is the Lua version of the settings
  *   FILES    a warning whose message is how many files have a text
+ *   TYPED    a warning, `param-type-mismatch`, once it has the API's types
+ *   NIL      a warning, `need-check-nil`, with a second line
+ *   FIELD    a warning, `undefined-field`
+ *   DEAD     a hint, `unreachable-code`
  *
  * As LuaLS does, it asks for its settings only from a client that announces it
  * answers, says nothing before it has them, nothing for a file that never had
  * a problem, and nothing again when a change leaves the problems as they were.
+ * A file that is opened before it has loaded, which is when the settings come,
+ * is passed over and never looked at, unless it is in a workspace folder.
  * A file it was told is closed stays with it, with the text it had.
  *
  * With the argument "deaf" it answers `initialize` and then neither reads nor
@@ -40,6 +46,7 @@ typedef struct
 {
     char uri[300];
     bool open;
+    bool passed;
     char* text; // escaped as it came: a line is what ends in \n
     char* said;
 
@@ -49,6 +56,8 @@ static Doc Docs[128];
 static int DocCount;
 
 static bool AsksSettings;
+static bool HasFolder;
+static bool HasTypes;
 static char* Settings;
 static int Questions;
 
@@ -109,6 +118,10 @@ static int problemOf(const char* row, const char** hit, const char** code, char*
         {"cls(", "undefined-global", 2},
         {"VERSION", "version", 2},
         {"FILES", "files", 2},
+        {"TYPED", "param-type-mismatch", 2},
+        {"NIL", "need-check-nil", 2},
+        {"FIELD", "undefined-field", 2},
+        {"DEAD", "unreachable-code", 4},
     };
 
     for(size_t i = 0; i < sizeof Marks / sizeof *Marks; i++)
@@ -116,10 +129,14 @@ static int problemOf(const char* row, const char** hit, const char** code, char*
         *hit = strstr(row, Marks[i].mark);
         *code = Marks[i].code;
 
-        if(!*hit || (!strcmp(Marks[i].code, "undefined-global") && Settings && strstr(Settings, "\"cls\"")))
+        if(!*hit || (!strcmp(Marks[i].code, "undefined-global") && Settings && strstr(Settings, "\"cls\"")) ||
+           (!strcmp(Marks[i].mark, "TYPED") && !HasTypes))
             continue;
 
         snprintf(message, size, "%s here", *code);
+
+        if(!strcmp(*code, "need-check-nil"))
+            snprintf(message, size, "nil here\\nand again");
 
         if(!strcmp(*code, "version"))
         {
@@ -191,7 +208,7 @@ static void publishAll(void)
         return;
 
     for(int i = 0; i < DocCount; i++)
-        if(Docs[i].open)
+        if(Docs[i].open && !Docs[i].passed)
             publish(&Docs[i]);
 }
 
@@ -240,8 +257,16 @@ static void takeText(const char* message)
     if(!at)
         exit(1);
 
+    // the API's names and types are no file of the cart
+    if(strstr(message, "\"uri\":\"file:///tic80/api/tic80.lua\""))
+    {
+        HasTypes = strstr(at, "function spr(id, x, y") != NULL;
+        return;
+    }
+
     Doc* doc = docOf(message);
     free(doc->text);
+    doc->passed = AsksSettings && !Settings && !HasFolder;
     doc->text = copy(at + 8);
     doc->open = true;
 
@@ -282,6 +307,7 @@ int main(int argc, char** argv)
         if(strstr(message, "\"method\":\"initialize\""))
         {
             AsksSettings = strstr(message, "\"configuration\":true") != NULL;
+            HasFolder = strstr(message, "\"workspaceFolders\":[{\"uri\":\"file:///tic80\"") != NULL;
             writeMessage("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1}}}");
 
             // a request of the server's: the client answers it and goes on
