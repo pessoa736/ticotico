@@ -67,6 +67,7 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/editors/code/langlibs.c
     ${TIC80_SRC}/studio/editors/code/suggestjob.c
     ${TIC80_SRC}/studio/typecheck.c
+    ${TIC80_SRC}/studio/typeckfiles.c
     ${TIC80_SRC}/studio/lsp.c
     ${TIC80_SRC}/studio/jdoc.c
     ${TIC80_SRC}/studio/editors/code/code.c

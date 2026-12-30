@@ -38,6 +38,8 @@
 #include "ext/png.h"
 #include "ext/json.h"
 #include "studio/helptext.h"
+#include "studio/typecheck.h"
+#include "studio/typeckfiles.h"
 #include "zip.h"
 #include "retro_endianness.h"
 #include "runtime_versions.h"
@@ -2730,6 +2732,36 @@ static const char* withoutSite(const char* url)
     return url;
 }
 
+// How much of a file has arrived: the GET line, drawn again in its place, as a
+// fetch reports every chunk and a line for each would bury the result.
+static void printDownload(Console* console, const char* name, const net_get_data* data)
+{
+    // A trailing newline can leave the cursor on the row past the
+    // buffer: scroll before measuring, or the row would be outside it.
+    scrollConsole(console);
+
+    // The first report marks its row.
+    if(console->progressLine < 0)
+        console->progressLine = printOffset(console) / CONSOLE_BUFFER_WIDTH * CONSOLE_BUFFER_WIDTH;
+
+    console->cursor.pos = (tic_point){0, console->progressLine / CONSOLE_BUFFER_WIDTH};
+    console->input.text = console->text + console->progressLine;
+    console->input.pos = 0;
+    memset(console->input.text, 0, CONSOLE_BUFFER_WIDTH);
+
+    printf("\r");
+    printBack(console, "GET ");
+    printFront(console, name);
+
+    // a server may not say how much there is
+    if(data->progress.total > 0)
+    {
+        char buf[16];
+        snprintf(buf, sizeof buf, " [%i%%]", (s32)((s64)data->progress.size * 100 / data->progress.total));
+        printBack(console, buf);
+    }
+}
+
 static void onExportGet(const net_get_data* data)
 {
     GameExportData* exportData = (GameExportData*)data->calldata;
@@ -2738,30 +2770,8 @@ static void onExportGet(const net_get_data* data)
     switch(data->type)
     {
         case net_get_progress:
-        {
-            // A trailing newline can leave the cursor on the row past the
-            // buffer: scroll before measuring, or the row would be outside it.
-            scrollConsole(console);
-
-            // Redraw the GET line in place: a fetch reports every chunk, and a
-            // line per report buries the result. The first report marks its row.
-            if(console->progressLine < 0)
-                console->progressLine = printOffset(console) / CONSOLE_BUFFER_WIDTH * CONSOLE_BUFFER_WIDTH;
-
-            console->cursor.pos = (tic_point){0, console->progressLine / CONSOLE_BUFFER_WIDTH};
-            console->input.text = console->text + console->progressLine;
-            console->input.pos = 0;
-            memset(console->input.text, 0, CONSOLE_BUFFER_WIDTH);
-
-            printf("\r");
-            printBack(console, "GET ");
-            printFront(console, withoutSite(data->url));
-
-            char buf[8];
-            sprintf(buf, " [%i%%]", data->progress.size * 100 / data->progress.total);
-            printBack(console, buf);
-        }
-        break;
+            printDownload(console, withoutSite(data->url), data);
+            break;
         case net_get_error:
             if(retryExport(exportData))
                 break;
@@ -2923,6 +2933,97 @@ static void onNativeExportGet(const net_get_data* data)
             onExportGet(data);
     }
 }
+
+#if defined(TIC_TYPECHECK)
+typedef struct
+{
+    Console* console;
+    s32 attempts;
+} InstallData;
+
+static void onInstallGet(const net_get_data* data)
+{
+    InstallData* install = data->calldata;
+    Console* console = install->console;
+
+    if(data->type == net_get_progress)
+    {
+        printDownload(console, "TypeScript " TYPECK_VERSION, data);
+        return;
+    }
+
+    if(data->type == net_get_error && install->attempts < EXPORT_ATTEMPTS)
+    {
+        install->attempts++;
+        tic_net_get(console->net, TYPECK_PACKAGE, onInstallGet, install);
+        return;
+    }
+
+    free(install);
+    printNewLine(console);
+
+    const char* problem = data->type == net_get_error
+                              ? "file downloading error :("
+                              : typeck_install(tic_fs_pathroot(console->fs, ""), data->done.data, data->done.size);
+
+    if(problem)
+    {
+        printError(console, problem);
+        commandDone(console);
+        return;
+    }
+
+    printBack(console, "TypeScript " TYPECK_VERSION " is here :)\nThe code editor checks the types of a TypeScript cart from now on.");
+
+    // the editor looked for it when it opened
+    askStart(console, CONSOLE_ASK_TYPESCRIPT, onMoved);
+}
+
+static void onInstallCommand(Console* console)
+{
+    const char* what = console->desc->count ? console->desc->params->key : NULL;
+    char path[TYPECK_PATH];
+
+    if(!what || strcmp(what, "typescript") != 0)
+    {
+        printError(console, what ? "\nunknown parameter:\n" : "\nusage: install typescript");
+
+        if(what)
+            printError(console, what);
+
+        commandDone(console);
+        return;
+    }
+
+    if(typeck_find(tic_fs_pathroot(console->fs, ""), path, sizeof path))
+    {
+        printBack(console, "\nTypeScript is already here:\n");
+        printFront(console, path);
+        commandDone(console);
+        return;
+    }
+
+    InstallData* install = calloc(1, sizeof(InstallData));
+
+    if(!install)
+    {
+        commandDone(console);
+        return;
+    }
+
+    install->console = console;
+    install->attempts = 1;
+
+    printLine(console);
+    tic_net_get(console->net, TYPECK_PACKAGE, onInstallGet, install);
+}
+
+static void tabCompleteInstall(TabCompleteData* data)
+{
+    addTabCompleteOption(data, "typescript");
+    finishTabComplete(data);
+}
+#endif
 
 static void exportGame(Console* console, const char* name, const char* system, net_get_callback callback, ExportParams params)
 {
@@ -4361,6 +4462,23 @@ static const char HelpUsage[] = "help [<text>"
 #define GIT_CMD(macro)
 #endif
 
+// The checker of the code editor runs a compiler that is not in the program.
+#if defined(TIC_TYPECHECK)
+// clang-format off
+#define INSTALL_CMD(macro)                                                              \
+    macro("install",                                                                    \
+        NULL,                                                                           \
+        "Download the TypeScript compiler, once, so that the code editor checks the "   \
+        "types of a TypeScript cart. It takes 4 MB of network and 10 MB on the disk.",  \
+        "install typescript",                                                           \
+        onInstallCommand,                                                               \
+        tabCompleteInstall,                                                             \
+        NULL)
+// clang-format on
+#else
+#define INSTALL_CMD(macro)
+#endif
+
 // The account commands are a native-build feature: the web IDE's own change
 // decides between the pairing and the site session (shelf spec).
 #if !defined(__EMSCRIPTEN__)
@@ -4627,6 +4745,7 @@ static void onWebLoginCommand(Console* console)
     ACCOUNT_CMDS(macro)                                                                 \
                                                                                         \
     GIT_CMD(macro)                                                                      \
+    INSTALL_CMD(macro)                                                                  \
                                                                                         \
     macro("menu",                                                                       \
         NULL,                                                                           \

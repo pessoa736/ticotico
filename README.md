@@ -15,7 +15,7 @@ The name comes from the *tico-tico*, the rufous-collared sparrow, a small bird f
 | **Files** | A cart holds several files, each in its own language: `require` a Lua file from TypeScript and call its functions |
 | **Languages** | TypeScript, Lua 5.5, C and Rust, next to the ones TIC-80 has |
 | **git** | A git screen (ALT+7) with commit, history, branches, pull and push, on the computer and on Android. Tiles and maps show as pictures, and conflicts are solved piece by piece |
-| **Code editor** | Suggestions as you type, types and errors checked with TypeScript or LuaLS, when you add them, find and replace, go to definition |
+| **Code editor** | Suggestions as you type, types and errors checked with TypeScript, which `install typescript` downloads, or with LuaLS, when you add it, find and replace, go to definition |
 | **AI assistants** | `ticotico --mcp` is a server for Claude and other assistants: they make a cart, draw, run it and see the screen, while you have it open in the editor |
 | **Safety copies** | What you have not saved comes back after a crash, and `backup` opens any of the last 20 saves of a cart |
 | **Animation preview** | P in the sprite editor plays the selected sprite and the next ones while you draw them, at the speed your cart will use |

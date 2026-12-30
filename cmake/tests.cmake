@@ -400,6 +400,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/screens/start.c
         ${CMAKE_SOURCE_DIR}/src/studio/embed.c
         ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+        ${CMAKE_SOURCE_DIR}/src/studio/typeckfiles.c
         ${CMAKE_SOURCE_DIR}/src/ext/json.c
     )
 
@@ -407,8 +408,9 @@ if(BUILD_TESTS)
     target_include_directories(console-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
     # The console is an editors screen, and the filesystem's remote mounts are
     # compiled under the same condition. Of git it has only the command.
-    target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1)
-    target_link_libraries(console-test PRIVATE tic80core zip)
+    # `install` puts the TypeScript compiler on the disk and runs none.
+    target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1 TIC_TYPECHECK)
+    target_link_libraries(console-test PRIVATE tic80core zip zlib)
     tic80_add_test(console-test)
 
     add_executable(console-test-pro ${CONSOLE_TEST_SRC} ${CMAKE_SOURCE_DIR}/src/studio/project.c)
@@ -618,6 +620,7 @@ if(BUILD_TESTS)
             ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c
             ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c
             ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
+            ${CMAKE_SOURCE_DIR}/src/studio/typeckfiles.c
             ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
             ${CMAKE_SOURCE_DIR}/src/studio/fs.c
             ${CMAKE_SOURCE_DIR}/src/ext/json.c

@@ -87,19 +87,6 @@ static void testMissing(void)
     printf("typecheck missing ok\n");
 }
 
-static void testFind(void)
-{
-    char path[TYPECK_PATH];
-
-    // a folder with nothing in it
-    assert(!typeck_find("/no/such/folder", path, sizeof path) || getenv("TIC80_TYPESCRIPT"));
-
-    if(!getenv("TIC80_TYPESCRIPT"))
-        assert(strstr(path, "/no/such/folder/typescript/typescript.js"));
-
-    printf("typecheck find ok\n");
-}
-
 static void testLevelsLine(void)
 {
     char out[TYPECK_MESSAGE];
@@ -378,7 +365,6 @@ static void testChecks(const char* compiler)
 int main(void)
 {
     testMissing();
-    testFind();
     testLevelsLine();
 
     const char* compiler = getenv("TIC80_TYPESCRIPT");

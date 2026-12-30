@@ -116,6 +116,7 @@ typedef enum
     CONSOLE_ASK_PLAY,         // run the cart the launch came with
     CONSOLE_ASK_RESUME,       // back to the cart that is running
     CONSOLE_ASK_EXIT,         // leave the studio
+    CONSOLE_ASK_TYPESCRIPT,   // look for the TypeScript compiler again
     CONSOLE_ASK_CONFIG_RESET, // the configuration back to its defaults
     CONSOLE_ASK_CONFIRM,      // these rows: yes or no
     CONSOLE_ASK_CART_LOADED,  // take the loaded cart's identity, or refresh

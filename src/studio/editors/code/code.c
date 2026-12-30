@@ -3885,10 +3885,15 @@ const TypeckProblem* codeCheckProblem(const Code* code, s32 line)
     return found;
 }
 
-// Why nothing is checked, just after the checker gave up.
+// Why nothing is checked: there is no compiler, or the checker just gave up.
 static const char* checkFailure(const Code* code)
 {
     const u32 tick = code->check.failedTick;
+
+    // in the first seconds of a cart
+    if(code->check.missing && code->tickCounter < CheckFailureTicks)
+        return "Its types are not checked yet: type `install typescript` in the console.";
+
     return tick && code->tickCounter - tick < CheckFailureTicks ? code->check.result.failure : NULL;
 }
 
@@ -3989,6 +3994,8 @@ static void checkTick(Code* code)
                                                                : NULL;
     const bool supported = typescript ? typeck_supported() : lua && lsp_supported();
     bool wanted = options->check && program && *program && supported && code->mode == TEXT_EDIT_MODE;
+
+    code->check.missing = options->check && typescript && supported && !program;
 
     if(wanted && !code->file.on)
     {

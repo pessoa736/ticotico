@@ -94,6 +94,7 @@ static MapView mapFrame(Studio* studio);
 #include "core/core.h"
 #include "fs.h"
 #include "typecheck.h"
+#include "typeckfiles.h"
 #include "lsp.h"
 #if !defined(__EMSCRIPTEN__)
 #include "account.h"
@@ -2721,6 +2722,8 @@ static void serveConsole(Studio* studio)
 #if defined(TIC_BUILD_WITH_GIT)
             case CONSOLE_ASK_GIT: gitCommand(studio, ask.name); break;
 #endif
+
+            case CONSOLE_ASK_TYPESCRIPT: studio->typescript.looked = false; break;
 
             case CONSOLE_ASK_CONFIG_RESET:
                 studio->config->reset(studio->config);
