@@ -13,7 +13,7 @@ O nome vem do tico-tico, um passarinho que existe em quase todo o Brasil.
 | | No Ticotico |
 | --- | --- |
 | **Arquivos** | Um cart guarda vários arquivos, cada um na sua linguagem: dê `require` num arquivo Lua a partir do TypeScript e chame as funções dele |
-| **Linguagens** | TypeScript, Lua 5.5 e C, junto com as que o TIC-80 tem |
+| **Linguagens** | TypeScript, Lua 5.5, C e Rust, junto com as que o TIC-80 tem |
 | **git** | Uma tela de git (ALT+7) com commit, histórico, branches, pull e push, no computador e no Android. Tiles e mapas aparecem como imagem, e os conflitos são resolvidos parte por parte |
 | **Editor de código** | Sugestões enquanto você digita, tipos e erros conferidos pelo TypeScript ou pelo LuaLS, se você os puser na pasta, buscar e substituir, ir para a definição |
 | **Assistentes de IA** | `ticotico --mcp` é um servidor para o Claude e outros assistentes: eles criam um cart, desenham, rodam e veem a tela, enquanto você o tem aberto no editor |
@@ -66,13 +66,13 @@ function height(i, t)
 end
 ```
 
-Carts em C são compilados pelo [clang](https://clang.llvm.org) do seu computador. O cart compilado roda em qualquer lugar, sem clang.
+Carts em C são compilados pelo [clang](https://clang.llvm.org) do seu computador, e os em Rust pelo [rustc](https://rustup.rs), depois de `rustup target add wasm32-unknown-unknown`. O cart compilado roda em qualquer lugar, sem compilador.
 
 ## Os carts e o TIC-80
 
 - Todo cart do TIC-80 deve rodar aqui do mesmo jeito. Se algum não rodar, é um bug: [conte para a gente](https://github.com/pessoa736/ticotico/issues).
 - Um cart que só usa o que o TIC-80 tem também roda lá: `save meujogo.tic` grava com a extensão antiga.
-- Vários arquivos, TypeScript, Lua 5.5, C, o clock e a vVPU só existem aqui. O `export` faz um jogo com o jogador do próprio Ticotico, então tudo isso roda nele. Ele também junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C num cart WASM, então o cart que vai dentro também roda no TIC-80.
+- Vários arquivos, TypeScript, Lua 5.5, C, Rust, o clock e a vVPU só existem aqui. O `export` faz um jogo com o jogador do próprio Ticotico, então tudo isso roda nele. Ele também junta os arquivos num script só quando são todos Lua 5.3 ou todos JavaScript, e transforma um cart em C ou Rust num cart WASM, então o cart que vai dentro também roda no TIC-80.
 - Um cart não vê nada do seu computador: nenhum arquivo fora do cart, nenhum comando e nenhuma rede.
 
 ## Compilar

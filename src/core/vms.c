@@ -473,9 +473,9 @@ char* tic_core_flatten(const char* code, const tic_script* main, const char** re
 
     char* result = NULL;
 
-    // C runs as the WASM module the cart carries: an official player runs it
-    // as a wasm cart, with the header of the C file
-    if(vms->count && strcmp(main->name, "c") == 0)
+    // C and Rust run as the WASM module the cart carries: an official player
+    // runs it as a wasm cart, with the header of the main file
+    if(vms->count && (strcmp(main->name, "c") == 0 || strcmp(main->name, "rust") == 0))
     {
         for(s32 i = 1; i < vms->count && !*reason; i++)
         {

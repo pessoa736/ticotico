@@ -147,10 +147,12 @@ if(BUILD_EDITORS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH
     target_compile_definitions(tic80studio PUBLIC TIC_MCP)
 endif()
 
-# C: the cart's tic80.h and tic80.c, inside the studio (studio/ccompile.c)
+# C and Rust: the cart's tic80.h, tic80.c and tic80.rs, inside the studio
+# (studio/ccompile.c)
 include(${CMAKE_SOURCE_DIR}/cmake/cembed.cmake)
 tic80_embed_text(${TIC80LIB_DIR}/studio/c/tic80.h ${CMAKE_BINARY_DIR}/c/tic80_h.h Tic80H)
 tic80_embed_text(${TIC80LIB_DIR}/studio/c/tic80.c ${CMAKE_BINARY_DIR}/c/tic80_c.h Tic80C)
+tic80_embed_text(${TIC80LIB_DIR}/studio/rust/tic80.rs ${CMAKE_BINARY_DIR}/c/tic80_rs.h Tic80Rs)
 target_include_directories(tic80studio PRIVATE ${CMAKE_BINARY_DIR})
 
 if(USE_NAETT)

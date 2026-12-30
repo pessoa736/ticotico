@@ -465,10 +465,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             continue;
         }
 
-        const bool quote = script && script->stdStringStartEnd ? (c && strchr(script->stdStringStartEnd, c) != NULL)
-                                                               : (c == '"' || c == '\'');
-
-        if(quote)
+        if(tic_script_quote_at(script, pos))
         {
             // to the closing quote, or the end of the line: a quote being typed must not swallow the file
             for(pos++; pos < end && *pos != c && *pos != '\n'; pos++)

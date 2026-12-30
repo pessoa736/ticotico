@@ -66,6 +66,14 @@ if(BUILD_WITH_WASM)
         if(BUILD_WITH_C)
             target_compile_definitions(wasm PUBLIC TIC_BUILD_WITH_C=1)
         endif()
+
+        # Rust is the same, with rustc.
+        option(BUILD_WITH_RUST "Rust, compiled to WASM by the PC's rustc" ON)
+        message("BUILD_WITH_RUST: ${BUILD_WITH_RUST}")
+
+        if(BUILD_WITH_RUST)
+            target_compile_definitions(wasm PUBLIC TIC_BUILD_WITH_RUST=1)
+        endif()
     endif()
 
     target_link_libraries(wasm PRIVATE runtime)

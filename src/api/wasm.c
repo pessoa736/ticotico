@@ -1216,6 +1216,40 @@ m3ApiRawFunction(wasmtic_tstamp)
     m3ApiReturn(core->api.tstamp(tic));
 }
 
+// What a cart that stopped said before the trap: Rust's panic messages
+// (studio/rust/tic80.rs), which name the cart's line. wasm3 says only that it
+// trapped.
+static char Panic[1024];
+
+m3ApiRawFunction(wasmtic_panic)
+{
+    (void)_ctx;
+    m3ApiGetArgMem(const char*, text);
+
+    const char* end = (const char*)_mem + m3_GetMemorySize(runtime);
+    size_t size = 0;
+
+    while(text + size < end && size < sizeof Panic - 1 && text[size])
+        size++;
+
+    memcpy(Panic, text, size);
+    Panic[size] = '\0';
+
+    m3ApiSuccess();
+}
+
+static const char* trapText(M3Result trap)
+{
+    static char text[sizeof Panic];
+
+    if(!*Panic)
+        return trap;
+
+    memcpy(text, Panic, sizeof text);
+    *Panic = '\0';
+    return text;
+}
+
 m3ApiRawFunction(wasmtic_trace)
 {
     (void)_ctx;
@@ -1552,6 +1586,7 @@ M3Result linkTicAPI(IM3Module module)
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "time", "f()", &wasmtic_time)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "tstamp", "i()", &wasmtic_tstamp)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "trace", "v(*i)", &wasmtic_trace)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "ticotico_panic", "v(*)", &wasmtic_panic)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "tri", "v(ffffffi)", &wasmtic_tri)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "trib", "v(ffffffi)", &wasmtic_trib)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "ttri", "v(ffffffffffffiiifffi)", &wasmtic_ttri)));
@@ -1705,6 +1740,16 @@ static bool initWasm(tic_mem* tic, const char* code)
         return false;
     }
 
+    // a Rust cart's panic messages (studio/rust/tic80.rs), before its own code
+    IM3Function init = NULL;
+    *Panic = '\0';
+
+    if(!m3_FindFunction(&init, runtime, "ticotico_init") && init && (result = m3_CallV(init)))
+    {
+        core->data->error(core->data->data, result);
+        return false;
+    }
+
     m3_FindFunction(&BDR_function, runtime, BDR_FN);
     m3_FindFunction(&SCN_function, runtime, SCN_FN);
     m3_FindFunction(&BOOT_function, runtime, BOOT_FN);
@@ -1766,7 +1811,7 @@ static bool callWasm(tic_mem* tic, const char* name, const tic_value* args, s32 
 
     if(error)
     {
-        *ret = (tic_value){.type = tic_value_string, .string = core->files.keep(tic, error)};
+        *ret = (tic_value){.type = tic_value_string, .string = core->files.keep(tic, trapText(error))};
         return false;
     }
 
@@ -1805,7 +1850,7 @@ static void callWasmTick(tic_mem* tic)
     M3Result res = m3_CallV(TIC_function);
     if(res)
     {
-        core->data->error(core->data->data, res);
+        core->data->error(core->data->data, trapText(res));
     }
 }
 
@@ -1832,7 +1877,7 @@ static void callWasmBoot(tic_mem* tic)
     M3Result res = m3_CallV(BOOT_function);
     if(res)
     {
-        core->data->error(core->data->data, res);
+        core->data->error(core->data->data, trapText(res));
     }
 }
 
@@ -1855,7 +1900,7 @@ static void callWasmIntFunc(tic_mem* tic, IM3Function func, s32 value, void* dat
     M3Result res = m3_CallV(func, value);
     if(res)
     {
-        core->data->error(core->data->data, res);
+        core->data->error(core->data->data, trapText(res));
     }
 }
 
@@ -2002,6 +2047,27 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(Wasm) =
         .mark = {MarkRom, sizeof MarkRom, "wasmmark.tico"},
 };
 
+#if defined(TIC_BUILD_WITH_C) || defined(TIC_BUILD_WITH_RUST)
+
+// The line of the first error of the compiler's messages: "cart:12:5: error".
+static s32 getCompilerErrorLine(tic_mem* memory, const char* text)
+{
+    (void)memory;
+
+    for(const char* at = strstr(text, "cart:"); at; at = strstr(at + 1, "cart:"))
+    {
+        char* end = NULL;
+        const long line = strtol(at + 5, &end, 10);
+
+        if(end != at + 5 && *end == ':' && line > 0)
+            return (s32)line;
+    }
+
+    return 0;
+}
+
+#endif
+
 #if defined(TIC_BUILD_WITH_C)
 
 // C: the cart keeps its source, the clang of the PC compiles it to WASM
@@ -2123,23 +2189,6 @@ static const tic_outline_item* getCOutline(const char* code, s32* size)
     return items;
 }
 
-// The line of the first error of the compiler's messages: "cart:12:5: error".
-static s32 getCErrorLine(tic_mem* memory, const char* text)
-{
-    (void)memory;
-
-    for(const char* at = strstr(text, "cart:"); at; at = strstr(at + 1, "cart:"))
-    {
-        char* end = NULL;
-        const long line = strtol(at + 5, &end, 10);
-
-        if(end != at + 5 && *end == ':' && line > 0)
-            return (s32)line;
-    }
-
-    return 0;
-}
-
 // The demo: templates/c's, with its sprites, compiled by studio/ccompile.c's
 // options from src/studio/c/cdemo.c; the cart is wasmdemo.tic's with that
 // code and module, written by bin2txt -z.
@@ -2170,7 +2219,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(C) =
 
         .call = callWasm,
         .getOutline = getCOutline,
-        .errorLine = getCErrorLine,
+        .errorLine = getCompilerErrorLine,
         .eval = evalWasm,
 
         .blockCommentStart = "/*",
@@ -2187,6 +2236,158 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(C) =
         .useBinarySection = true,
 
         .demo = {CDemoRom, sizeof CDemoRom, NULL},
+};
+
+#endif
+
+#if defined(TIC_BUILD_WITH_RUST)
+
+// Rust: as C, with the rustc of the PC.
+
+static const char* const RustKeywords[] =
+    {
+        "as",
+        "async",
+        "await",
+        "break",
+        "const",
+        "continue",
+        "crate",
+        "dyn",
+        "else",
+        "enum",
+        "extern",
+        "false",
+        "fn",
+        "for",
+        "if",
+        "impl",
+        "in",
+        "let",
+        "loop",
+        "match",
+        "mod",
+        "move",
+        "mut",
+        "pub",
+        "ref",
+        "return",
+        "self",
+        "static",
+        "struct",
+        "super",
+        "trait",
+        "true",
+        "type",
+        "unsafe",
+        "use",
+        "where",
+        "while",
+};
+
+// The functions of Rust source: `fn name`, with only words before it on its
+// line, as pub, const, unsafe or extern "C".
+static const tic_outline_item* getRustOutline(const char* code, s32* size)
+{
+    static tic_outline_item* items = NULL;
+
+    free(items);
+    items = NULL;
+    *size = 0;
+
+    for(const char* line = code; *line;)
+    {
+        const char* pos = line;
+
+        while(*pos && *pos != '\n' && strncmp(pos, "fn ", 3) != 0 && (isalnum_(*pos) || strchr(" \t()\"", *pos)))
+        {
+            // to the next word
+            if(isalnum_(*pos))
+                while(isalnum_(*pos))
+                    pos++;
+            else
+                pos++;
+        }
+
+        if(strncmp(pos, "fn ", 3) == 0)
+        {
+            const char* name = pos + 3;
+
+            while(*name == ' ')
+                name++;
+
+            const char* end = name;
+
+            while(isalnum_(*end))
+                end++;
+
+            tic_outline_item* grown = end > name ? realloc(items, (*size + 1) * sizeof(tic_outline_item)) : NULL;
+
+            if(grown)
+            {
+                items = grown;
+                items[*size].pos = name;
+                items[*size].size = (s32)(end - name);
+                (*size)++;
+            }
+        }
+
+        while(*pos && *pos != '\n')
+            pos++;
+
+        line = *pos ? pos + 1 : pos;
+    }
+
+    return items;
+}
+
+// The demo: src/studio/rust/rustdemo.rs in the cart of the C one, compiled as
+// for an export.
+static const u8 RustDemoRom[] =
+    {
+#include "../build/assets/rustdemo.tic.dat"
+};
+
+TIC_EXPORT const tic_script EXPORT_SCRIPT(Rust) =
+    {
+        .id = 26,
+        .name = "rust",
+        .fileExtension = ".rs",
+        .projectComment = "//",
+        {
+            .init = initWasm,
+            .close = closeWasm,
+            .tick = callWasmTick,
+            .boot = callWasmBoot,
+
+            .callback =
+                {
+                    .scanline = callWasmScanline,
+                    .border = callWasmBorder,
+                    .menu = callWasmMenu,
+                },
+        },
+
+        .call = callWasm,
+        .getOutline = getRustOutline,
+        .errorLine = getCompilerErrorLine,
+        .eval = evalWasm,
+
+        .blockCommentStart = "/*",
+        .blockCommentEnd = "*/",
+        .blockCommentStart2 = NULL,
+        .blockCommentEnd2 = NULL,
+        .blockStringStart = NULL,
+        .blockStringEnd = NULL,
+        // ' starts a lifetime as well: the editor looks for characters itself
+        .stdStringStartEnd = "\"",
+        .singleComment = "//",
+
+        .keywords = RustKeywords,
+        .keywordsCount = COUNT_OF(RustKeywords),
+        .useBinarySection = true,
+
+        .demo = {RustDemoRom, sizeof RustDemoRom, NULL},
 };
 
 #endif

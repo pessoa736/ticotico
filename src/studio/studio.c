@@ -2423,11 +2423,11 @@ static void keepUnsaved(Studio* studio)
         unsaved_keep(&studio->unsaved.file, path, studio->rom.launched, hash.data, &studio->tic->cart);
 }
 
-// A cart with C compiles before it runs, when its source changed since its
+// A cart with C or Rust compiles before it runs, when its source changed since its
 // module was made: 1 runs now, 0 can't run (the console says why), -1 is
 // compiling, and the run comes when it ends (pollCompile), the studio
 // drawing meanwhile.
-static s32 compileC(Studio* studio, RunOrigin origin)
+static s32 compileCart(Studio* studio, RunOrigin origin)
 {
     tic_mem* tic = studio->tic;
     const tic_script* script = tic_get_script(tic);
@@ -2437,24 +2437,28 @@ static s32 compileC(Studio* studio, RunOrigin origin)
     if(studio->compiling.job)
         return -1;
 
-    if(!ccompile_needed(&tic->cart, script))
+    if(!ccompile_needed(&tic->cart, script, false))
         return 1;
 
-    if(!ccompile_available())
+    const CLanguage language = ccompile_language(&tic->cart, script);
+    char message[128];
+
+    if(!ccompile_available(language))
     {
         if(tic->cart.binary.size)
         {
-            console_trace(studio->console, "no clang here: the cart runs the module it came with\n", tic_color_yellow);
+            snprintf(message, sizeof message, "no %s for WASM here: the cart runs the module it came with\n", ccompile_compiler(language));
+            console_trace(studio->console, message, tic_color_yellow);
             return 1;
         }
 
-        console_error(studio->console, "C needs clang with the wasm32 target and wasm-ld (or TIC80_CLANG)");
+        console_error(studio->console, ccompile_needs(language));
         return 0;
     }
 
     static char output[16 * 1024];
 
-    studio->compiling.job = ccompile_begin(&tic->cart, script, output, sizeof output);
+    studio->compiling.job = ccompile_begin(&tic->cart, script, false, output, sizeof output);
     studio->compiling.origin = origin;
 
     if(!studio->compiling.job)
@@ -2481,7 +2485,8 @@ static s32 compileC(Studio* studio, RunOrigin origin)
         return 0;
     }
 
-    console_trace(studio->console, "compiling the C...\n", tic_color_grey);
+    snprintf(message, sizeof message, "compiling the %s...\n", ccompile_name(language));
+    console_trace(studio->console, message, tic_color_grey);
     return -1;
 }
 
@@ -2517,7 +2522,7 @@ void runGame(Studio* studio, RunOrigin origin)
 #if defined(BUILD_EDITORS)
     codeSetErrorLine(studio->code, -1);
 
-    if(compileC(studio, origin) <= 0)
+    if(compileCart(studio, origin) <= 0)
     {
         studioGoto(studio, TIC_CONSOLE_MODE, StudioGoScreen);
         return;

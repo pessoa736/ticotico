@@ -1794,18 +1794,19 @@ static bool readRequest(Call* call, PlayRequest* request)
     return true;
 }
 
-// C becomes a module before it runs, and the cart keeps it, as in the studio.
-static bool compileC(Call* call)
+// C or Rust becomes a module before it runs, and the cart keeps it, as in the studio.
+static bool compileCart(Call* call)
 {
     Tools* tools = call->tools;
+    const tic_cartridge* cart = &tools->tic->cart;
     static char output[4096];
 
-    if(!ccompile_needed(&tools->tic->cart, scriptOf(tools)))
+    if(!ccompile_needed(cart, scriptOf(tools), false))
         return true;
 
-    if(!ccompile_run(&tools->tic->cart, scriptOf(tools), output, sizeof output))
+    if(!ccompile_run(&tools->tic->cart, scriptOf(tools), false, output, sizeof output))
     {
-        mtext_format(call->out, "The C did not compile. The lines count through the whole cart, \"cart:12\".\n%s", output);
+        mtext_format(call->out, "The %s did not compile. The lines count through the whole cart, \"cart:12\".\n%s", ccompile_name(ccompile_language(cart, scriptOf(tools))), output);
         return false;
     }
 
@@ -1892,7 +1893,7 @@ static bool run(Call* call)
     if(tools->stuck)
         return fail(call, "A cart that ran before is still in a loop with no end, and no other can run until this server starts again: ask the person to reconnect it. The other tools work.");
 
-    if(!openCart(call) || !readRequest(call, &request) || !compileC(call))
+    if(!openCart(call) || !readRequest(call, &request) || !compileCart(call))
         return false;
 
     Play* play = play_run(&tools->tic->cart, &request, PLAY_SECONDS);
@@ -2040,12 +2041,12 @@ static bool check(Call* call)
     Tools* tools = call->tools;
     const tic_script* script = scriptOf(tools);
 
-    if(*script->fileExtension && strcmp(script->fileExtension, ".c") == 0)
+    if(strcmp(script->name, "c") == 0 || strcmp(script->name, "rust") == 0)
     {
-        if(!compileC(call))
+        if(!compileCart(call))
             return false;
 
-        mtext_add(call->out, "The C compiles.");
+        mtext_format(call->out, "The %s compiles.", ccompile_name(ccompile_language(&tools->tic->cart, script)));
         return true;
     }
 
@@ -2168,7 +2169,7 @@ static const struct Tool
 } List[] = {
     {"cart_list", "List the carts", "The carts in the folder and in the folders inside it.", "", "", true, false, cartList},
     {"cart_new", "Make a cart",
-     "Makes a cart from the starting one of its language, with a small sprite that walks, or an empty one. Languages: lua, ts, js, c and others.",
+     "Makes a cart from the starting one of its language, with a small sprite that walks, or an empty one. Languages: lua, ts, js, c, rust and others.",
      CART_FIELD ",'language':{'type':'string','description':'lua when left out'},"
                 "'title':{'type':'string'},'author':{'type':'string'},'description':{'type':'string','description':'One line about the game'},"
                 "'empty':{'type':'boolean','description':'Only the comment lines at the top, with no code and no drawings'}",
@@ -2219,7 +2220,7 @@ static const struct Tool
                                                                                                                                                                                                                                                                                                                                                                                                                                                       "'keys':{'type':'array','items':{'type':'string'},'description':'Of the keyboard: space, enter, a, f1'},"
                                                                                                                                                                                                                                                                                                                                                                                                                                                       "'mouse':{'type':'object','properties':{'x':{'type':'integer'},'y':{'type':'integer'},'left':{'type':'boolean'},'middle':{'type':'boolean'},'right':{'type':'boolean'}}}}}}," INT_FIELD("scale", "Size of the pictures, 1 to 4; 2 when left out"),
      "'cart'", false, false, run},
-    {"check", "Check the code", "Looks for problems without running: types in TypeScript, LuaLS in Lua, the compiler in C.", CART_FIELD, "'cart'", false, false, check},
+    {"check", "Check the code", "Looks for problems without running: types in TypeScript, LuaLS in Lua, the compiler in C and Rust.", CART_FIELD, "'cart'", false, false, check},
     {"help", "Read the help", "The functions of the API, one by its name, or the topics files, vpu and keys. All the names when left out.", "'topic':{'type':'string'}", "", true, false, help},
 };
 

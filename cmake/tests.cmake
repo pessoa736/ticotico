@@ -271,11 +271,13 @@ if(BUILD_TESTS)
         target_include_directories(cartfiles-test PRIVATE ${CMAKE_SOURCE_DIR}/src)
         tic80_add_test(cartfiles-test)
 
-        # C: the compiler driver, and, where clang can, carts compiled and run.
-        if(BUILD_WITH_WASM AND BUILD_WITH_C)
+        # C and Rust: the compiler driver, and, where clang and rustc can, carts
+        # compiled and run.
+        if(BUILD_WITH_WASM AND BUILD_WITH_C AND BUILD_WITH_RUST)
             include(${CMAKE_SOURCE_DIR}/cmake/cembed.cmake)
             tic80_embed_text(${CMAKE_SOURCE_DIR}/src/studio/c/tic80.h ${CMAKE_BINARY_DIR}/c/tic80_h.h Tic80H)
             tic80_embed_text(${CMAKE_SOURCE_DIR}/src/studio/c/tic80.c ${CMAKE_BINARY_DIR}/c/tic80_c.h Tic80C)
+            tic80_embed_text(${CMAKE_SOURCE_DIR}/src/studio/rust/tic80.rs ${CMAKE_BINARY_DIR}/c/tic80_rs.h Tic80Rs)
             add_executable(ccompile-test
                 ${CMAKE_SOURCE_DIR}/tests/ccompile.c
                 ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c

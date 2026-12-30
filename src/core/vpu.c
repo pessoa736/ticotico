@@ -539,7 +539,7 @@ tic_vpu_status tic_vpu_run(tic_core* core, tic_vpu_do what, s32 op, s32 dstName,
         case TIC_VPU_DO_DOT:
         case TIC_VPU_DO_DISTANCE: ok = dst.dim == 1 && dim && pair; break;
         case TIC_VPU_DO_CROSS: ok = (dst.dim == 3 ? dim == 3 : dst.dim == 1 && dim == 2) && pair; break;
-        case TIC_VPU_DO_MATMUL: ok = b.count == a.dim && dst.dim == b.dim && pair && dstName != aName && dstName != bName; break;
+        case TIC_VPU_DO_MATMUL: ok = b.count == a.dim && dst.dim == b.dim && fitsShape(dst.count, a.dim, &a) && dstName != aName && dstName != bName; break;
     }
 
     if(!ok)

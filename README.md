@@ -13,7 +13,7 @@ The name comes from the *tico-tico*, the rufous-collared sparrow, a small bird f
 | | In Ticotico |
 | --- | --- |
 | **Files** | A cart holds several files, each in its own language: `require` a Lua file from TypeScript and call its functions |
-| **Languages** | TypeScript, Lua 5.5 and C, next to the ones TIC-80 has |
+| **Languages** | TypeScript, Lua 5.5, C and Rust, next to the ones TIC-80 has |
 | **git** | A git screen (ALT+7) with commit, history, branches, pull and push, on the computer and on Android. Tiles and maps show as pictures, and conflicts are solved piece by piece |
 | **Code editor** | Suggestions as you type, types and errors checked with TypeScript or LuaLS, when you add them, find and replace, go to definition |
 | **AI assistants** | `ticotico --mcp` is a server for Claude and other assistants: they make a cart, draw, run it and see the screen, while you have it open in the editor |
@@ -66,13 +66,13 @@ function height(i, t)
 end
 ```
 
-C carts are compiled by the [clang](https://clang.llvm.org) of your computer. The compiled cart runs anywhere, with no clang.
+C carts are compiled by the [clang](https://clang.llvm.org) of your computer, and Rust ones by its [rustc](https://rustup.rs), after `rustup target add wasm32-unknown-unknown`. The compiled cart runs anywhere, with no compiler.
 
 ## Carts and TIC-80
 
 - Every TIC-80 cart is meant to run here the same way. If one doesn't, that is a bug: [tell us](https://github.com/pessoa736/ticotico/issues).
 - A cart that uses only what TIC-80 has runs there too: `save mygame.tic` writes the old extension.
-- Several files, TypeScript, Lua 5.5, C, the clock and the vVPU exist only here. `export` makes a game with Ticotico's own player, so all of that runs in it. It also joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C cart into a WASM one, so the cart inside runs on TIC-80 too.
+- Several files, TypeScript, Lua 5.5, C, Rust, the clock and the vVPU exist only here. `export` makes a game with Ticotico's own player, so all of that runs in it. It also joins the files into one script when they are all Lua 5.3 or all JavaScript, and turns a C or Rust cart into a WASM one, so the cart inside runs on TIC-80 too.
 - A cart sees nothing of your computer: no files outside the cart, no commands and no network.
 
 ## Build
