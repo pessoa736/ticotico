@@ -990,6 +990,80 @@ end function
 
 probe("sync/mask", @p_sync_mask)
 
+// ---- menuset
+
+p_menuset_all = function
+    tic80.menuset(10, "SOUND VOLUME", "LOW|HIGH", 1, 5, true)
+    tic80.menuget(10)
+end function
+
+probe("menuset/all", @p_menuset_all)
+
+p_menuset_label_only = function
+    tic80.menuset(11, "NEW GAME")
+    tic80.menuget(11)
+end function
+
+probe("menuset/label-only", @p_menuset_label_only)
+
+p_menuset_keeps_value = function
+    tic80.menuset(10, "SOUND", "OFF|LOW|HIGH")
+    tic80.menuget(10)
+end function
+
+probe("menuset/keeps-value", @p_menuset_keeps_value)
+
+p_menuset_disabled = function
+    tic80.menuset(12, "LOCKED", "", -1, -1, false)
+end function
+
+probe("menuset/disabled", @p_menuset_disabled)
+
+// ---- menuget
+
+p_menuget_no_item = function
+    tic80.menuget(63)
+end function
+
+probe("menuget/no-item", @p_menuget_no_item)
+
+// ---- menudel
+
+p_menudel_item = function
+    tic80.menudel(10)
+    tic80.menuget(10)
+end function
+
+probe("menudel/item", @p_menudel_item)
+
+p_menudel_all = function
+    tic80.menudel
+end function
+
+probe("menudel/all", @p_menudel_all)
+
+// ---- menuopen
+
+p_menuopen_top = function
+    tic80.menuopen
+end function
+
+probe("menuopen/top", @p_menuopen_top)
+
+p_menuopen_item = function
+    tic80.menuopen(5)
+end function
+
+probe("menuopen/item", @p_menuopen_item)
+
+// ---- menuclose
+
+p_menuclose_call = function
+    tic80.menuclose
+end function
+
+probe("menuclose/call", @p_menuclose_call)
+
 // ---- exit
 
 p_exit_call = function

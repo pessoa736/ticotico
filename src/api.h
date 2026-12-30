@@ -1060,7 +1060,74 @@ enum
         1,                                                                                                              \
         0,                                                                                                              \
         double,                                                                                                         \
-        tic_mem*, s32 startFreq, s32 endFreq)
+        tic_mem*, s32 startFreq, s32 endFreq)                                                                           \
+                                                                                                                        \
+                                                                                                                        \
+    macro(menuset,                                                                                                      \
+        "menuset(id label values=\"\" pos=-1 parent=-1 enabled=true)",                                                  \
+                                                                                                                        \
+        "Creates or changes an item of the GAME MENU, while the game runs too.\n"                                       \
+        "Items have ids from 0 to 63 and show in the order of their ids; `MENU(index)` gets the id. "                   \
+        "The `menu:` line at the top of the cart makes the first ones (0, 1, 2...), and the menu goes back to it when the game restarts.\n"\
+        "- `label`: the text, which may have spaces; an empty one is a blank line\n"                                    \
+        "- `values`: what the item can be, separated by bars, as `OFF|ON`; left and right change it, "                  \
+        "`MENU(index)` is called with the menu still open "                                                             \
+        "and `menuget()` tells which one it is\n"                                                                       \
+        "- `pos`: which value it starts at, from 0; -1 keeps the one it has\n"                                          \
+        "- `parent`: the id of the item this one is inside; an item with others inside opens them as a submenu\n"       \
+        "- `enabled`: false draws the item in grey, and it cannot be chosen\n"                                          \
+        "Setting an item again replaces all of it, but for the value when `pos` is -1.",                                \
+        6,                                                                                                              \
+        2,                                                                                                              \
+        0,                                                                                                              \
+        void,                                                                                                           \
+        tic_mem*, s32 id, const char* label, const char* values, s32 pos, s32 parent, bool enabled)                     \
+                                                                                                                        \
+                                                                                                                        \
+    macro(menuget,                                                                                                      \
+        "menuget(id) -> pos",                                                                                           \
+                                                                                                                        \
+        "Returns which value an item of the GAME MENU is at, from 0, or -1 when there is no such item or it has no values. "\
+        "See `menuset()`.",                                                                                             \
+        1,                                                                                                              \
+        1,                                                                                                              \
+        0,                                                                                                              \
+        s32,                                                                                                            \
+        tic_mem*, s32 id)                                                                                               \
+                                                                                                                        \
+                                                                                                                        \
+    macro(menudel,                                                                                                      \
+        "menudel(id=-1)",                                                                                               \
+                                                                                                                        \
+        "Removes an item of the GAME MENU and what is inside it, or all of them when called without an id. See `menuset()`.",\
+        1,                                                                                                              \
+        0,                                                                                                              \
+        0,                                                                                                              \
+        void,                                                                                                           \
+        tic_mem*, s32 id)                                                                                               \
+                                                                                                                        \
+                                                                                                                        \
+    macro(menuopen,                                                                                                     \
+        "menuopen(id=-1)",                                                                                              \
+                                                                                                                        \
+        "Pauses the game and opens the GAME MENU, or the submenu of an item. Going back from it returns to the game. "  \
+        "Called from `MENU(index)`, it opens the menu again after a choice.",                                           \
+        1,                                                                                                              \
+        0,                                                                                                              \
+        0,                                                                                                              \
+        void,                                                                                                           \
+        tic_mem*, s32 id)                                                                                               \
+                                                                                                                        \
+                                                                                                                        \
+    macro(menuclose,                                                                                                    \
+        "menuclose()",                                                                                                  \
+                                                                                                                        \
+        "Closes the GAME MENU and returns to the game, when called from `MENU(index)` after a value changed.",          \
+        0,                                                                                                              \
+        0,                                                                                                              \
+        0,                                                                                                              \
+        void,                                                                                                           \
+        tic_mem*)
 // clang-format on
 
 #define TIC_API_DEF(name, _, __, ___, ____, _____, ret, ...) ret tic_api_##name(__VA_ARGS__);

@@ -219,6 +219,24 @@ static void compileAndRun(tic_mem* tic, const char* code, const char* trace)
     }
 }
 
+// The GAME MENU a compiled cart made in its BOOT, which called menuset() with
+// texts of its memory.
+static void checkMenu(tic_mem* tic)
+{
+    tic_core* core = (tic_core*)tic;
+    const tic_menu_item* item = tic_core_menu_item(tic, 1);
+
+    assert(tic_core_menu_list(tic, -1, NULL) == 2);
+    assert(item && strcmp(item->label, "SOUND VOLUME") == 0 && strcmp(item->values, "LOW|HIGH") == 0);
+    assert(core->api.menuget(tic, 1) == 1);
+
+    item = tic_core_menu_item(tic, 2);
+    assert(item && item->disabled && item->parent == 1 && !*item->values);
+
+    s32 parent = 0, row = 0;
+    assert(tic_core_menu_asked(tic, &parent, &row) && parent == 1);
+}
+
 static void testCompile(tic_mem* tic)
 {
     if(!ccompile_available(CLanguage_C))
@@ -327,6 +345,24 @@ static void testCompile(tic_mem* tic)
     }
 
     assert(!strstr(output, "tic80-c-"));
+
+    compileAndRun(tic,
+                  "// script: c\n"
+                  "// menu: START\n"
+                  "#include \"tic80.h\"\n"
+                  "WASM_EXPORT(\"BOOT\") void BOOT(void)\n"
+                  "{\n"
+                  "    menuset(1, \"SOUND VOLUME\", \"LOW|HIGH\", 1, -1, true);\n"
+                  "    menuset(2, \"OFF\", NULL, -1, 1, false);\n"
+                  "    menuset(3, \"GONE\", \"\", -1, -1, true);\n"
+                  "    menudel(3);\n"
+                  "    menuclose();\n"
+                  "    menuopen(1);\n"
+                  "    trace(menuget(1) == 1 && menuget(0) == -1 ? \"menu\" : \"none\", 15);\n"
+                  "}\n"
+                  "WASM_EXPORT(\"TIC\") void TIC(void) {}\n",
+                  "menu\n");
+    checkMenu(tic);
 
     puts("ccompile compile ok");
 }
@@ -462,6 +498,25 @@ static void testRust(tic_mem* tic)
                        "use crate::{print, tic80::*};\n"
                        "pub fn square(x: i32) -> i32 { if x == 1 { print!(\"a\", 1, 1); trace!(\"one\"); } x * x }\n";
 
+    const char* menu = "// script: rust\n"
+                       "// menu: START\n"
+                       "mod tic80;\n"
+                       "use tic80::*;\n"
+                       "#[unsafe(export_name = \"BOOT\")]\n"
+                       "pub fn boot() {\n"
+                       "    menuset(1, format!(\"SOUND {}\", \"VOLUME\"), \"LOW|HIGH\", 1, -1, true);\n"
+                       "    menuset(2, \"OFF\", \"\", -1, 1, false);\n"
+                       "    menuset(3, \"GONE\", \"\", -1, -1, true);\n"
+                       "    menudel(3);\n"
+                       "    menuclose();\n"
+                       "    menuopen(1);\n"
+                       "    trace!(if menuget(1) == 1 && menuget(0) == -1 { \"menu\" } else { \"none\" });\n"
+                       "}\n"
+                       "#[unsafe(export_name = \"TIC\")]\n"
+                       "pub fn tic() {}\n";
+
+    compileAndRun(tic, menu, "menu\n");
+    checkMenu(tic);
     compileAndRun(tic, code, "one\n[1, 4, 9, 16] 2.72\ntext\nwidth\n");
 
     // for an export it compiles once more, and that module runs here as well

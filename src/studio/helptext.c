@@ -23,10 +23,11 @@
 #include "helptext.h"
 
 const HelpNewsRow HelpNews[] = {
-    {NULL, true, false, "A cart as a folder", "`project game` keeps it in text files, for any editor and git."},
-    {NULL, false, true, "NO to a reload", "The answer keeps the changes you had not saved."},
+    {NULL, true, false, "A game's own menu", "`menuset` makes its items, with values, while it runs."},
 
-    {"2026.12.30", true, false, "install typescript", "The console downloads what checks the types of a TypeScript cart."},
+    {"2026.12.30", true, false, "A cart as a folder", "`project game` keeps it in text files, for any editor and git."},
+    {NULL, false, true, "NO to a reload", "The answer keeps the changes you had not saved."},
+    {NULL, false, false, "install typescript", "The console downloads what checks the types of a TypeScript cart."},
     {NULL, false, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
     {NULL, false, false, "Your language's library", "`math.` and the others are in the box too, with parameters."},
     {NULL, false, false, "More kinds of warnings", "`-- check: undefined=error, nil=off` chooses each of them."},

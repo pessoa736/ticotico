@@ -1515,6 +1515,70 @@ static JSValue js_fset(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueC
     return JS_UNDEFINED;
 }
 
+static JSValue js_menuset(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
+{
+    (void)this_val;
+
+    if(argc < 2)
+        return throwError(ctx, "invalid parameters, menuset(id label values pos parent enabled)");
+
+    tic_core* core = getCore(ctx);
+    const bool valued = !JS_IsUndefined(argv[2]) && !JS_IsNull(argv[2]);
+    const char* label = JS_ToCString(ctx, argv[1]);
+    const char* values = valued ? JS_ToCString(ctx, argv[2]) : NULL;
+    const bool failed = !label || (valued && !values);
+
+    if(!failed)
+        core->api.menuset((tic_mem*)core, getInteger(ctx, argv[0]), label, values ? values : "",
+                          getInteger2(ctx, argv[3], -1), getInteger2(ctx, argv[4], -1),
+                          JS_IsUndefined(argv[5]) || JS_ToBool(ctx, argv[5]));
+
+    JS_FreeCString(ctx, label);
+    JS_FreeCString(ctx, values);
+
+    return failed ? JS_EXCEPTION : JS_UNDEFINED;
+}
+
+static JSValue js_menuget(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
+{
+    (void)argc;
+    (void)this_val;
+    tic_core* core = getCore(ctx);
+
+    return JS_NewInt32(ctx, core->api.menuget((tic_mem*)core, getInteger2(ctx, argv[0], -1)));
+}
+
+static JSValue js_menudel(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
+{
+    (void)argc;
+    (void)this_val;
+    tic_core* core = getCore(ctx);
+    core->api.menudel((tic_mem*)core, getInteger2(ctx, argv[0], -1));
+
+    return JS_UNDEFINED;
+}
+
+static JSValue js_menuopen(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
+{
+    (void)argc;
+    (void)this_val;
+    tic_core* core = getCore(ctx);
+    core->api.menuopen((tic_mem*)core, getInteger2(ctx, argv[0], -1));
+
+    return JS_UNDEFINED;
+}
+
+static JSValue js_menuclose(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
+{
+    (void)argc;
+    (void)argv;
+    (void)this_val;
+    tic_core* core = getCore(ctx);
+    core->api.menuclose((tic_mem*)core);
+
+    return JS_UNDEFINED;
+}
+
 static JSValue js_vqt(JSContext* ctx, JSValueConst this_val, s32 argc, JSValueConst* argv)
 {
     (void)argc;

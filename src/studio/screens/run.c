@@ -100,6 +100,15 @@ static void initPMemName(Run* run)
     strcat(run->saveid, md5);
 }
 
+void run_save(Run* run, const tic_persistent* pmem)
+{
+    if(memcmp(run->pmem.data, pmem->data, sizeof run->pmem.data))
+    {
+        tic_fs_saveroot(run->fs, run->saveid, pmem, sizeof *pmem, true);
+        memcpy(run->pmem.data, pmem->data, sizeof run->pmem.data);
+    }
+}
+
 static void tick(Run* run)
 {
     if(!run->deps.isActive(run->deps.host))
@@ -109,16 +118,7 @@ static void tick(Run* run)
 
     tic_core_tick(tic, &run->tickData);
 
-    enum
-    {
-        Size = sizeof(tic_persistent)
-    };
-
-    if(memcmp(run->pmem.data, tic->ram->persistent.data, Size))
-    {
-        tic_fs_saveroot(run->fs, run->saveid, &tic->ram->persistent, Size, true);
-        memcpy(run->pmem.data, tic->ram->persistent.data, Size);
-    }
+    run_save(run, &tic->ram->persistent);
 
     if(run->exit)
     {

@@ -1561,6 +1561,90 @@ m3ApiRawFunction(wasmtic_vec_do)
     m3ApiSuccess();
 }
 
+// A text of the cart's memory, up to its end, which a cart may write without
+// the zero; NULL, for a C pointer, is "".
+static const char* menuText(IM3Runtime runtime, const void* memory, const char* text, char* buffer, size_t size)
+{
+    const char* end = (const char*)memory + m3_GetMemorySize(runtime);
+    size_t length = 0;
+
+    while((const void*)text != memory && text + length < end && length < size - 1 && text[length])
+        length++;
+
+    memcpy(buffer, text, length);
+    buffer[length] = '\0';
+
+    return buffer;
+}
+
+m3ApiRawFunction(wasmtic_menuset)
+{
+    (void)_ctx;
+    m3ApiGetArg(int32_t, id);
+    m3ApiGetArgMem(const char*, label);
+    m3ApiGetArgMem(const char*, values);
+    m3ApiGetArg(int32_t, pos);
+    m3ApiGetArg(int32_t, parent);
+    m3ApiGetArg(bool, enabled);
+
+    // what doesn't fit is cut at a character by the core
+    char labelText[TIC_MENU_LABEL + 4], valuesText[TIC_MENU_VALUES + 4];
+    tic_core* core = getWasmCore(runtime);
+
+    core->api.menuset((tic_mem*)core, id, menuText(runtime, _mem, label, labelText, sizeof labelText),
+                      menuText(runtime, _mem, values, valuesText, sizeof valuesText), pos, parent, enabled);
+
+    m3ApiSuccess();
+}
+
+m3ApiRawFunction(wasmtic_menuget)
+{
+    (void)_ctx;
+    (void)_mem;
+    m3ApiReturnType(int32_t);
+    m3ApiGetArg(int32_t, id);
+
+    tic_core* core = getWasmCore(runtime);
+
+    m3ApiReturn(core->api.menuget((tic_mem*)core, id));
+}
+
+m3ApiRawFunction(wasmtic_menudel)
+{
+    (void)_ctx;
+    (void)_mem;
+    m3ApiGetArg(int32_t, id);
+
+    tic_core* core = getWasmCore(runtime);
+    core->api.menudel((tic_mem*)core, id);
+
+    m3ApiSuccess();
+}
+
+m3ApiRawFunction(wasmtic_menuopen)
+{
+    (void)_ctx;
+    (void)_mem;
+    m3ApiGetArg(int32_t, id);
+
+    tic_core* core = getWasmCore(runtime);
+    core->api.menuopen((tic_mem*)core, id);
+
+    m3ApiSuccess();
+}
+
+m3ApiRawFunction(wasmtic_menuclose)
+{
+    (void)_ctx;
+    (void)_mem;
+    (void)_sp;
+
+    tic_core* core = getWasmCore(runtime);
+    core->api.menuclose((tic_mem*)core);
+
+    m3ApiSuccess();
+}
+
 #undef VEC_RUN
 #undef VEC_ARG
 #undef VEC_CHECK
@@ -1601,6 +1685,11 @@ M3Result linkTicAPI(IM3Module module)
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "map", "v(iiiiiiiiii)", &wasmtic_map)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "memcpy", "v(iii)", &wasmtic_memcpy)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "memset", "v(iii)", &wasmtic_memset)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "menuset", "v(i**iii)", &wasmtic_menuset)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "menuget", "i(i)", &wasmtic_menuget)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "menudel", "v(i)", &wasmtic_menudel)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "menuopen", "v(i)", &wasmtic_menuopen)));
+    _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "menuclose", "v()", &wasmtic_menuclose)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "mget", "i(ii)", &wasmtic_mget)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "mset", "v(iii)", &wasmtic_mset)));
     _(SuppressLookupFailure(m3_LinkRawFunction(module, "env", "mouse", "v(*)", &wasmtic_mouse)));

@@ -438,6 +438,39 @@ static void trap_fset(tic_mem* tic, s32 index, u8 flag, bool value)
     api_record("fset(%d,%u,%s)", index, (unsigned)flag, b2s(value));
 }
 
+static void trap_menuset(tic_mem* tic, s32 id, const char* label, const char* values, s32 pos, s32 parent, bool enabled)
+{
+    Real_menuset(tic, id, label, values, pos, parent, enabled);
+    api_record("menuset(%d,\"%s\",\"%s\",%d,%d,%s)", id, label ? label : "<null>", values ? values : "<null>",
+               pos, parent, b2s(enabled));
+}
+
+static s32 trap_menuget(tic_mem* tic, s32 id)
+{
+    const s32 pos = Real_menuget(tic, id);
+    api_record("menuget(%d) -> %d", id, pos);
+
+    return pos;
+}
+
+static void trap_menudel(tic_mem* tic, s32 id)
+{
+    Real_menudel(tic, id);
+    api_record("menudel(%d)", id);
+}
+
+static void trap_menuopen(tic_mem* tic, s32 id)
+{
+    Real_menuopen(tic, id);
+    api_record("menuopen(%d)", id);
+}
+
+static void trap_menuclose(tic_mem* tic)
+{
+    Real_menuclose(tic);
+    api_record("menuclose()");
+}
+
 static double trap_fft(tic_mem* tic, s32 startFreq, s32 endFreq)
 {
     double value = Real_fft(tic, startFreq, endFreq);

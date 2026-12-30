@@ -161,6 +161,18 @@ pub mod sys {
         pub unsafe fn time() -> f32;
         pub unsafe fn tstamp() -> u32;
         pub unsafe fn trace(text: *const u8, color: u8);
+        pub unsafe fn menuset(
+            id: i32,
+            label: *const u8,
+            values: *const u8,
+            pos: i32,
+            parent: i32,
+            enabled: bool,
+        );
+        pub unsafe fn menuget(id: i32) -> i32;
+        pub unsafe fn menudel(id: i32);
+        pub unsafe fn menuopen(id: i32);
+        pub unsafe fn menuclose();
         pub unsafe fn tri(x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32, color: u8);
         pub unsafe fn trib(x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32, color: u8);
         pub unsafe fn ttri(
@@ -716,6 +728,55 @@ macro_rules! font {
     ($text: expr, $x: expr, $y: expr, $options: expr $(,)?) => {
         $crate::tic80::font_alloc($text, $x, $y, $options)
     };
+}
+
+// The GAME MENU: its items have ids from 0 to 63 and show in their order. The
+// "menu:" line makes the first ones; MENU(index), exported by the cart, gets
+// the id of the item chosen, or whose value changed.
+
+/// Creates or changes an item. `values` is what it can be, as "OFF|ON", or "";
+/// `pos` which of them it starts at, -1 to keep; `parent` the id of the item it
+/// is inside, -1 for the top; `enabled` false draws it in grey.
+pub fn menuset(
+    id: i32,
+    label: impl AsRef<str>,
+    values: impl AsRef<str>,
+    pos: i32,
+    parent: i32,
+    enabled: bool,
+) {
+    let label = c_string(label.as_ref());
+    let values = c_string(values.as_ref());
+    unsafe {
+        sys::menuset(
+            id,
+            label.as_ptr() as *const u8,
+            values.as_ptr() as *const u8,
+            pos,
+            parent,
+            enabled,
+        )
+    }
+}
+
+/// Which of its values an item is at, from 0; -1 for none.
+pub fn menuget(id: i32) -> i32 {
+    unsafe { sys::menuget(id) }
+}
+
+/// Removes an item and what is inside it; -1 removes them all.
+pub fn menudel(id: i32) {
+    unsafe { sys::menudel(id) }
+}
+
+/// Pauses the game and opens the menu, or an item's submenu; -1 for the top.
+pub fn menuopen(id: i32) {
+    unsafe { sys::menuopen(id) }
+}
+
+/// In MENU(), after a value changed: closes the menu, back to the game.
+pub fn menuclose() {
+    unsafe { sys::menuclose() }
 }
 
 pub fn trace_alloc(text: impl AsRef<str>, color: u8) {

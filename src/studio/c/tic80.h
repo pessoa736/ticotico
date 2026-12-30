@@ -414,6 +414,36 @@ WASM_IMPORT("trace")
 void trace(const char* text, int8_t color);
 
 // ---------------------------
+//      Game menu
+// ---------------------------
+
+// The GAME MENU's items have ids from 0 to 63 and show in their order. The
+// "menu:" line makes the first ones; MENU(index), exported by the cart, gets
+// the id of the item chosen, or whose value changed.
+
+WASM_IMPORT("menuset")
+// Creates or changes an item. values is what it can be, as "OFF|ON", or NULL;
+// pos which of them it starts at, -1 to keep; parent the id of the item it is
+// inside, -1 for the top; enabled false draws it in grey.
+void menuset(int32_t id, const char* label, const char* values, int32_t pos, int32_t parent, bool enabled);
+
+WASM_IMPORT("menuget")
+// Which of its values an item is at, from 0; -1 for none.
+int32_t menuget(int32_t id);
+
+WASM_IMPORT("menudel")
+// Removes an item and what is inside it; -1 removes them all.
+void menudel(int32_t id);
+
+WASM_IMPORT("menuopen")
+// Pauses the game and opens the menu, or an item's submenu; -1 for the top.
+void menuopen(int32_t id);
+
+WASM_IMPORT("menuclose")
+// In MENU(), after a value changed: closes the menu, back to the game.
+void menuclose(void);
+
+// ---------------------------
 //      vVPU
 // ---------------------------
 

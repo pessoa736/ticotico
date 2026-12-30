@@ -59,6 +59,7 @@ typedef struct
     MenuOptionSetHandler set;
     s32 width;
     s32 pos;
+    void* data; // for get and set, instead of the menu's
 } MenuOption;
 
 typedef void (*MenuItemHandler)(void*, s32);
@@ -73,9 +74,17 @@ typedef struct
     bool back;
     s32 width;
     tic_keycode hotkey;
+    bool disabled; // in grey: the cursor goes past it
 } MenuItem;
 
 void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos, MenuItemHandler handler, void* data);
+
+// The items changed while the menu shows them: the same menu, with no opening.
+void menu_update(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos);
+
+// The item under the cursor.
+s32 menu_pos(const Menu* menu);
+
 bool menu_back(Menu* menu);
 void menu_free(Menu* menu);
 

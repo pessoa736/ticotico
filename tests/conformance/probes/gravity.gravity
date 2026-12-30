@@ -818,6 +818,60 @@ func TIC() {
         sync(32767, 0, false)
     }
     probe("sync/mask", p_sync_mask)
+    // ---- menuset
+
+    func p_menuset_all() {
+        menuset(10, "SOUND VOLUME", "LOW|HIGH", 1, 5, true)
+        menuget(10)
+    }
+    probe("menuset/all", p_menuset_all)
+    func p_menuset_label_only() {
+        menuset(11, "NEW GAME")
+        menuget(11)
+    }
+    probe("menuset/label-only", p_menuset_label_only)
+    func p_menuset_keeps_value() {
+        menuset(10, "SOUND", "OFF|LOW|HIGH")
+        menuget(10)
+    }
+    probe("menuset/keeps-value", p_menuset_keeps_value)
+    func p_menuset_disabled() {
+        menuset(12, "LOCKED", "", -1, -1, false)
+    }
+    probe("menuset/disabled", p_menuset_disabled)
+    // ---- menuget
+
+    func p_menuget_no_item() {
+        menuget(63)
+    }
+    probe("menuget/no-item", p_menuget_no_item)
+    // ---- menudel
+
+    func p_menudel_item() {
+        menudel(10)
+        menuget(10)
+    }
+    probe("menudel/item", p_menudel_item)
+    func p_menudel_all() {
+        menudel()
+    }
+    probe("menudel/all", p_menudel_all)
+    // ---- menuopen
+
+    func p_menuopen_top() {
+        menuopen()
+    }
+    probe("menuopen/top", p_menuopen_top)
+    func p_menuopen_item() {
+        menuopen(5)
+    }
+    probe("menuopen/item", p_menuopen_item)
+    // ---- menuclose
+
+    func p_menuclose_call() {
+        menuclose()
+    }
+    probe("menuclose/call", p_menuclose_call)
     // ---- exit
 
     func p_exit_call() {

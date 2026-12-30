@@ -2798,6 +2798,74 @@ static void openVec(tic_core* core)
     lua_setglobal(lua, "vec");
 }
 
+// The text of an argument, which stays on the stack, or none for nil.
+static const char* menuText(lua_State* lua, s32 index)
+{
+    return lua_isnoneornil(lua, index) ? "" : luaL_tolstring(lua, index, NULL);
+}
+
+static s32 menuNumber(lua_State* lua, s32 index)
+{
+    return lua_isnoneornil(lua, index) ? -1 : getLuaNumber(lua, index);
+}
+
+static s32 lua_menuset(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+
+    // the texts go after the arguments: read those first
+    lua_settop(lua, 6);
+
+    if(lua_isnil(lua, 1) || lua_isnil(lua, 2))
+        return luaL_error(lua, "invalid params, menuset(id,label,[values],[pos],[parent],[enabled])\n");
+
+    const s32 pos = menuNumber(lua, 4);
+    const s32 parent = menuNumber(lua, 5);
+    const bool enabled = lua_isnil(lua, 6) || lua_toboolean(lua, 6);
+    const char* label = menuText(lua, 2);
+    const char* values = menuText(lua, 3);
+
+    core->api.menuset((tic_mem*)core, getLuaNumber(lua, 1), label, values, pos, parent, enabled);
+
+    return 0;
+}
+
+static s32 lua_menuget(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+
+    if(lua_isnoneornil(lua, 1))
+        return luaL_error(lua, "invalid params, menuget(id)\n");
+
+    lua_pushinteger(lua, core->api.menuget((tic_mem*)core, getLuaNumber(lua, 1)));
+
+    return 1;
+}
+
+static s32 lua_menudel(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+    core->api.menudel((tic_mem*)core, menuNumber(lua, 1));
+
+    return 0;
+}
+
+static s32 lua_menuopen(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+    core->api.menuopen((tic_mem*)core, menuNumber(lua, 1));
+
+    return 0;
+}
+
+static s32 lua_menuclose(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+    core->api.menuclose((tic_mem*)core);
+
+    return 0;
+}
+
 // The clock of old consoles (core.h): an instruction of the VM is a cycle.
 enum
 {

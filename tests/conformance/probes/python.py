@@ -990,6 +990,70 @@ def p_sync_mask():
 
 probe('sync/mask', p_sync_mask)
 
+# ---- menuset
+
+def p_menuset_all():
+    menuset(10, 'SOUND VOLUME', 'LOW|HIGH', 1, 5, True)
+    menuget(10)
+
+probe('menuset/all', p_menuset_all)
+
+def p_menuset_label_only():
+    menuset(11, 'NEW GAME')
+    menuget(11)
+
+probe('menuset/label-only', p_menuset_label_only)
+
+def p_menuset_keeps_value():
+    menuset(10, 'SOUND', 'OFF|LOW|HIGH')
+    menuget(10)
+
+probe('menuset/keeps-value', p_menuset_keeps_value)
+
+def p_menuset_disabled():
+    menuset(12, 'LOCKED', '', -1, -1, False)
+
+probe('menuset/disabled', p_menuset_disabled)
+
+# ---- menuget
+
+def p_menuget_no_item():
+    menuget(63)
+
+probe('menuget/no-item', p_menuget_no_item)
+
+# ---- menudel
+
+def p_menudel_item():
+    menudel(10)
+    menuget(10)
+
+probe('menudel/item', p_menudel_item)
+
+def p_menudel_all():
+    menudel()
+
+probe('menudel/all', p_menudel_all)
+
+# ---- menuopen
+
+def p_menuopen_top():
+    menuopen()
+
+probe('menuopen/top', p_menuopen_top)
+
+def p_menuopen_item():
+    menuopen(5)
+
+probe('menuopen/item', p_menuopen_item)
+
+# ---- menuclose
+
+def p_menuclose_call():
+    menuclose()
+
+probe('menuclose/call', p_menuclose_call)
+
 # ---- exit
 
 def p_exit_call():

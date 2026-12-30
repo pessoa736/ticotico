@@ -414,6 +414,33 @@ function exit() end
 
 function reset() end
 
+-- the game menu
+
+---Creates or changes an item of the GAME MENU, by its id, 0 to 63.
+---@param id number
+---@param label any
+---@param values? string what it can be, as "OFF|ON"
+---@param pos? number which of them it starts at, -1 to keep
+---@param parent? number the id of the item it is inside
+---@param enabled? any false draws it in grey
+function menuset(id, label, values, pos, parent, enabled) end
+
+---Which of its values an item is at, from 0, or -1.
+---@param id number
+---@return integer
+function menuget(id) end
+
+---Removes an item and what is inside it, or all of them.
+---@param id? number
+function menudel(id) end
+
+---Pauses the game and opens its menu, or an item's submenu.
+---@param id? number
+function menuopen(id) end
+
+---In MENU(index), after a value changed: back to the game.
+function menuclose() end
+
 -- the vVPU
 
 ---Count vectors of dim floats, in the vVPU RAM: a vector is a batch of one,

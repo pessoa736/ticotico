@@ -783,6 +783,55 @@ class Game is TIC {
       TIC.sync(32767, 0, false)
     }
 
+    // ---- menuset
+    probe("menuset/all") {
+      TIC.menuset(10, "SOUND VOLUME", "LOW|HIGH", 1, 5, true)
+      TIC.menuget(10)
+    }
+
+    probe("menuset/label-only") {
+      TIC.menuset(11, "NEW GAME")
+      TIC.menuget(11)
+    }
+
+    probe("menuset/keeps-value") {
+      TIC.menuset(10, "SOUND", "OFF|LOW|HIGH")
+      TIC.menuget(10)
+    }
+
+    probe("menuset/disabled") {
+      TIC.menuset(12, "LOCKED", "", -1, -1, false)
+    }
+
+    // ---- menuget
+    probe("menuget/no-item") {
+      TIC.menuget(63)
+    }
+
+    // ---- menudel
+    probe("menudel/item") {
+      TIC.menudel(10)
+      TIC.menuget(10)
+    }
+
+    probe("menudel/all") {
+      TIC.menudel()
+    }
+
+    // ---- menuopen
+    probe("menuopen/top") {
+      TIC.menuopen()
+    }
+
+    probe("menuopen/item") {
+      TIC.menuopen(5)
+    }
+
+    // ---- menuclose
+    probe("menuclose/call") {
+      TIC.menuclose()
+    }
+
     // ---- exit
     probe("exit/call") {
       TIC.exit()

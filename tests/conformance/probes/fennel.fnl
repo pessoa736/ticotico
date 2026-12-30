@@ -979,6 +979,70 @@
     (sync 32767 0 false)
     ))
 
+;; menuset
+
+(probe :menuset/all
+  (fn []
+    (menuset 10 "SOUND VOLUME" "LOW|HIGH" 1 5 true)
+    (menuget 10)
+    ))
+
+(probe :menuset/label-only
+  (fn []
+    (menuset 11 "NEW GAME")
+    (menuget 11)
+    ))
+
+(probe :menuset/keeps-value
+  (fn []
+    (menuset 10 "SOUND" "OFF|LOW|HIGH")
+    (menuget 10)
+    ))
+
+(probe :menuset/disabled
+  (fn []
+    (menuset 12 "LOCKED" "" -1 -1 false)
+    ))
+
+;; menuget
+
+(probe :menuget/no-item
+  (fn []
+    (menuget 63)
+    ))
+
+;; menudel
+
+(probe :menudel/item
+  (fn []
+    (menudel 10)
+    (menuget 10)
+    ))
+
+(probe :menudel/all
+  (fn []
+    (menudel)
+    ))
+
+;; menuopen
+
+(probe :menuopen/top
+  (fn []
+    (menuopen)
+    ))
+
+(probe :menuopen/item
+  (fn []
+    (menuopen 5)
+    ))
+
+;; menuclose
+
+(probe :menuclose/call
+  (fn []
+    (menuclose)
+    ))
+
 ;; exit
 
 (probe :exit/call

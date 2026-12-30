@@ -1055,6 +1055,74 @@ static bool grav_trace(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, ui
     RETURN_NOVALUE();
 }
 
+// MARK: menuset
+static bool grav_menuset(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
+{
+    TIC_GRAVITY_GET_CORE(vm, tic, core);
+
+    if(nargs < 3 || nargs > 7) RETURN_ERROR("invalid parameters, menuset id label [values pos parent enabled]");
+
+    // a copy: making the second text may collect the first
+    char label[TIC_MENU_LABEL * 2];
+    snprintf(label, sizeof label, "%s", grav_get_string(vm, args[2])->s);
+
+    const char* values = nargs > 3 && !VALUE_ISA_NULL(args[3]) ? grav_get_string(vm, args[3])->s : "";
+    const s32 pos = nargs > 4 ? grav_get_int_default(args[4], -1) : -1;
+    const s32 parent = nargs > 5 ? grav_get_int_default(args[5], -1) : -1;
+    const bool enabled = nargs > 6 ? grav_get_int_default(args[6], 1) != 0 : true;
+
+    core->api.menuset(tic, grav_get_int(args[1]), label, values, pos, parent, enabled);
+
+    RETURN_NOVALUE();
+}
+
+// MARK: menuget
+static bool grav_menuget(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
+{
+    TIC_GRAVITY_GET_CORE(vm, tic, core);
+
+    if(nargs != 2) RETURN_ERROR("invalid parameters, menuget id");
+
+    RETURN_VALUE(VALUE_FROM_INT(core->api.menuget(tic, grav_get_int(args[1]))), rindex);
+}
+
+// MARK: menudel
+static bool grav_menudel(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
+{
+    TIC_GRAVITY_GET_CORE(vm, tic, core);
+
+    if(nargs > 2) RETURN_ERROR("invalid parameters, menudel [id=-1]");
+
+    core->api.menudel(tic, nargs == 2 ? grav_get_int_default(args[1], -1) : -1);
+
+    RETURN_NOVALUE();
+}
+
+// MARK: menuopen
+static bool grav_menuopen(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
+{
+    TIC_GRAVITY_GET_CORE(vm, tic, core);
+
+    if(nargs > 2) RETURN_ERROR("invalid parameters, menuopen [id=-1]");
+
+    core->api.menuopen(tic, nargs == 2 ? grav_get_int_default(args[1], -1) : -1);
+
+    RETURN_NOVALUE();
+}
+
+// MARK: menuclose
+static bool grav_menuclose(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
+{
+    (void)args;
+    (void)nargs;
+    (void)rindex;
+    TIC_GRAVITY_GET_CORE(vm, tic, core);
+
+    core->api.menuclose(tic);
+
+    RETURN_NOVALUE();
+}
+
 // MARK: tri
 static bool grav_tri(gravity_vm* vm, gravity_value_t* args, uint16_t nargs, uint32_t rindex)
 {

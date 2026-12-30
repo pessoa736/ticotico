@@ -738,6 +738,60 @@
 ;
 
 
+\ ---- menuset
+
+: P_MENUSET_ALL
+    10 S" SOUND VOLUME" S" LOW|HIGH" 1 5 TRUE MENUSET
+    10 MENUGET DROP
+;
+
+: P_MENUSET_LABEL_ONLY
+    11 S" NEW GAME" S" " -1 -1 TRUE MENUSET
+    11 MENUGET DROP
+;
+
+: P_MENUSET_KEEPS_VALUE
+    10 S" SOUND" S" OFF|LOW|HIGH" -1 -1 TRUE MENUSET
+    10 MENUGET DROP
+;
+
+: P_MENUSET_DISABLED
+    12 S" LOCKED" S" " -1 -1 FALSE MENUSET
+;
+
+\ ---- menuget
+
+: P_MENUGET_NO_ITEM
+    63 MENUGET DROP
+;
+
+\ ---- menudel
+
+: P_MENUDEL_ITEM
+    10 MENUDEL
+    10 MENUGET DROP
+;
+
+: P_MENUDEL_ALL
+    -1 MENUDEL
+;
+
+\ ---- menuopen
+
+: P_MENUOPEN_TOP
+    -1 MENUOPEN
+;
+
+: P_MENUOPEN_ITEM
+    5 MENUOPEN
+;
+
+\ ---- menuclose
+
+: P_MENUCLOSE_CALL
+    MENUCLOSE
+;
+
 \ ---- exit
 
 : P_EXIT_CALL
@@ -849,6 +903,16 @@
     ['] P_VBANK_SWITCH S" #vbank/switch" PROBE
     ['] P_SYNC_DEFAULTS S" #sync/defaults" PROBE
     ['] P_SYNC_MASK S" #sync/mask" PROBE
+    ['] P_MENUSET_ALL S" #menuset/all" PROBE
+    ['] P_MENUSET_LABEL_ONLY S" #menuset/label-only" PROBE
+    ['] P_MENUSET_KEEPS_VALUE S" #menuset/keeps-value" PROBE
+    ['] P_MENUSET_DISABLED S" #menuset/disabled" PROBE
+    ['] P_MENUGET_NO_ITEM S" #menuget/no-item" PROBE
+    ['] P_MENUDEL_ITEM S" #menudel/item" PROBE
+    ['] P_MENUDEL_ALL S" #menudel/all" PROBE
+    ['] P_MENUOPEN_TOP S" #menuopen/top" PROBE
+    ['] P_MENUOPEN_ITEM S" #menuopen/item" PROBE
+    ['] P_MENUCLOSE_CALL S" #menuclose/call" PROBE
     ['] P_EXIT_CALL S" #exit/call" PROBE
     ['] P_RESET_CALL S" #reset/call" PROBE
 ;

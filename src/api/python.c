@@ -1173,6 +1173,75 @@ static bool py_trace(int argc, py_Ref argv)
     return true;
 }
 
+// menuset(id: int, label, values="", pos=-1, parent=-1, enabled=True)
+// void (*menuset)(tic_mem*, s32, const char*, const char*, s32, s32, bool)
+static bool py_menuset(int argc, py_Ref argv)
+{
+    (void)argc;
+    const int enabled = py_bool(py_arg(5));
+    if(enabled < 0) return false;
+
+    if(!py_str(py_arg(1))) return false;
+    py_Ref label = py_pushtmp();
+    py_assign(label, py_retval());
+
+    if(!py_str(py_arg(2))) return false;
+    py_Ref values = py_pushtmp();
+    py_assign(values, py_retval());
+
+    tic_core* core = get_core();
+    core->api.menuset((tic_mem*)core, py_int(py_arg(0)), py_tostr(label), py_tostr(values),
+                      py_int(py_arg(3)), py_int(py_arg(4)), enabled != 0);
+    py_pop();
+    py_pop();
+    py_newnone(py_retval());
+    return true;
+}
+
+// menuget(id: int) -> int
+// s32 (*menuget)(tic_mem*, s32)
+static bool py_menuget(int argc, py_Ref argv)
+{
+    (void)argc;
+    tic_core* core = get_core();
+    py_newint(py_retval(), core->api.menuget((tic_mem*)core, py_int(py_arg(0))));
+    return true;
+}
+
+// menudel(id=-1)
+// void (*menudel)(tic_mem*, s32)
+static bool py_menudel(int argc, py_Ref argv)
+{
+    (void)argc;
+    tic_core* core = get_core();
+    core->api.menudel((tic_mem*)core, py_int(py_arg(0)));
+    py_newnone(py_retval());
+    return true;
+}
+
+// menuopen(id=-1)
+// void (*menuopen)(tic_mem*, s32)
+static bool py_menuopen(int argc, py_Ref argv)
+{
+    (void)argc;
+    tic_core* core = get_core();
+    core->api.menuopen((tic_mem*)core, py_int(py_arg(0)));
+    py_newnone(py_retval());
+    return true;
+}
+
+// menuclose()
+// void (*menuclose)(tic_mem*)
+static bool py_menuclose(int argc, py_Ref argv)
+{
+    (void)argc;
+    (void)argv;
+    tic_core* core = get_core();
+    core->api.menuclose((tic_mem*)core);
+    py_newnone(py_retval());
+    return true;
+}
+
 // tri(x1: float, y1: float, x2: float, y2: float, x3: float, y3: float, color: int)
 // void (*tri)(tic_mem*, float, float, float, float, float, float, u32)
 static bool py_tri(int argc, py_Ref argv)
@@ -1427,6 +1496,11 @@ static void bind_pkpy_v2()
     py_bind(mod, "map(x=0, y=0, w=30, h=17, sx=0, sy=0, colorkey: int | list | None = None, scale=1, remap=None)", py_map);
     py_bind(mod, "memcpy(dest: int, source: int, size: int)", py_memcpy);
     py_bind(mod, "memset(dest: int, value: int, size: int)", py_memset);
+    py_bind(mod, "menuset(id: int, label, values=\"\", pos=-1, parent=-1, enabled=True)", py_menuset);
+    py_bind(mod, "menuget(id: int) -> int", py_menuget);
+    py_bind(mod, "menudel(id=-1)", py_menudel);
+    py_bind(mod, "menuopen(id=-1)", py_menuopen);
+    py_bind(mod, "menuclose()", py_menuclose);
     py_bind(mod, "mget(x: int, y: int) -> int", py_mget);
     py_bind(mod, "mset(x: int, y: int, tile_id: int)", py_mset);
     py_bind(mod, "mouse() -> tuple[int, int, bool, bool, bool, int, int]", py_mouse);

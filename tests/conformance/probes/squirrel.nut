@@ -857,6 +857,60 @@ probe("sync/mask", function() {
     sync(32767, 0, false);
 });
 
+// ---- menuset
+
+probe("menuset/all", function() {
+    menuset(10, "SOUND VOLUME", "LOW|HIGH", 1, 5, true);
+    menuget(10);
+});
+
+probe("menuset/label-only", function() {
+    menuset(11, "NEW GAME");
+    menuget(11);
+});
+
+probe("menuset/keeps-value", function() {
+    menuset(10, "SOUND", "OFF|LOW|HIGH");
+    menuget(10);
+});
+
+probe("menuset/disabled", function() {
+    menuset(12, "LOCKED", "", -1, -1, false);
+});
+
+// ---- menuget
+
+probe("menuget/no-item", function() {
+    menuget(63);
+});
+
+// ---- menudel
+
+probe("menudel/item", function() {
+    menudel(10);
+    menuget(10);
+});
+
+probe("menudel/all", function() {
+    menudel();
+});
+
+// ---- menuopen
+
+probe("menuopen/top", function() {
+    menuopen();
+});
+
+probe("menuopen/item", function() {
+    menuopen(5);
+});
+
+// ---- menuclose
+
+probe("menuclose/call", function() {
+    menuclose();
+});
+
 // ---- exit
 
 probe("exit/call", function() {

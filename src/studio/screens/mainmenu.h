@@ -36,6 +36,10 @@ typedef struct
     struct StudioOptions* options;
     void (*saveOptions)(void* host);
 
+    // MENU() ran while the game stays paused: what it changed in the
+    // persistent memory is saved, as after a TIC.
+    void (*savePaused)(void* host);
+
     bool (*runPaused)(void* host);
     void (*resume)(void* host);
     void (*run)(void* host);
@@ -49,4 +53,12 @@ typedef struct
 
 StudioMainMenu* mainmenu_init(const MainMenuDeps* deps);
 bool mainmenu_keyboard(StudioMainMenu* menu);
+
+// After the menu's own tick: tells the cart about a value the player changed.
+void mainmenu_tick(StudioMainMenu* menu);
+
+// Shows the GAME MENU, or the submenu of an item of it, as menuopen() asks:
+// going back returns to the game. Row is the item under the cursor, or -1.
+void mainmenu_open(StudioMainMenu* menu, s32 parent, s32 row);
+
 void mainmenu_free(StudioMainMenu* menu);

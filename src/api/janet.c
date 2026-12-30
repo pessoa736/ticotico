@@ -98,6 +98,11 @@ static Janet janet_fftr(int32_t argc, Janet* argv);
 static Janet janet_fftrs(int32_t argc, Janet* argv);
 static Janet janet_rrect(int32_t argc, Janet* argv);
 static Janet janet_rrectb(int32_t argc, Janet* argv);
+static Janet janet_menuset(int32_t argc, Janet* argv);
+static Janet janet_menuget(int32_t argc, Janet* argv);
+static Janet janet_menudel(int32_t argc, Janet* argv);
+static Janet janet_menuopen(int32_t argc, Janet* argv);
+static Janet janet_menuclose(int32_t argc, Janet* argv);
 
 static void closeJanet(tic_mem* tic);
 static bool initJanet(tic_mem* tic, const char* code);
@@ -177,6 +182,11 @@ static const JanetReg janet_c_functions[] =
         {"fftrs", janet_fftrs, NULL},
         {"rrect", janet_rrect, NULL},
         {"rrectb", janet_rrectb, NULL},
+        {"menuset", janet_menuset, NULL},
+        {"menuget", janet_menuget, NULL},
+        {"menudel", janet_menudel, NULL},
+        {"menuopen", janet_menuopen, NULL},
+        {"menuclose", janet_menuclose, NULL},
         {NULL, NULL, NULL}};
 
 static const char* const JanetKeywords[] =
@@ -1251,6 +1261,64 @@ static Janet janet_fset(int32_t argc, Janet* argv)
     tic_core* core = getJanetMachine();
     tic_mem* tic = (tic_mem*)core;
     core->api.fset(tic, index, flag, value);
+    return janet_wrap_nil();
+}
+
+static bool menuGiven(int32_t argc, const Janet* argv, s32 n)
+{
+    return argc > n && !janet_checktype(argv[n], JANET_NIL);
+}
+
+static s32 menuNumber(int32_t argc, const Janet* argv, s32 n)
+{
+    return menuGiven(argc, argv, n) ? janetInteger(argv[n]) : -1;
+}
+
+static Janet janet_menuset(int32_t argc, Janet* argv)
+{
+    janet_arity(argc, 2, 6);
+
+    tic_core* core = getJanetMachine();
+
+    core->api.menuset((tic_mem*)core, janetInteger(argv[0]), janet_getcstring(argv, 1),
+                      menuGiven(argc, argv, 2) ? janet_getcstring(argv, 2) : "", menuNumber(argc, argv, 3),
+                      menuNumber(argc, argv, 4), !menuGiven(argc, argv, 5) || janet_truthy(argv[5]));
+    return janet_wrap_nil();
+}
+
+static Janet janet_menuget(int32_t argc, Janet* argv)
+{
+    janet_fixarity(argc, 1);
+
+    tic_core* core = getJanetMachine();
+    return janet_wrap_integer(core->api.menuget((tic_mem*)core, janetInteger(argv[0])));
+}
+
+static Janet janet_menudel(int32_t argc, Janet* argv)
+{
+    janet_arity(argc, 0, 1);
+
+    tic_core* core = getJanetMachine();
+    core->api.menudel((tic_mem*)core, menuNumber(argc, argv, 0));
+    return janet_wrap_nil();
+}
+
+static Janet janet_menuopen(int32_t argc, Janet* argv)
+{
+    janet_arity(argc, 0, 1);
+
+    tic_core* core = getJanetMachine();
+    core->api.menuopen((tic_mem*)core, menuNumber(argc, argv, 0));
+    return janet_wrap_nil();
+}
+
+static Janet janet_menuclose(int32_t argc, Janet* argv)
+{
+    (void)argv;
+    janet_fixarity(argc, 0);
+
+    tic_core* core = getJanetMachine();
+    core->api.menuclose((tic_mem*)core);
     return janet_wrap_nil();
 }
 

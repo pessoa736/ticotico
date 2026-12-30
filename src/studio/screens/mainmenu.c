@@ -23,6 +23,7 @@
 #include "mainmenu.h"
 #include "studio/screens/menu.h"
 #include "studio/system.h"
+#include "core/core.h"
 #include "script.h"
 #include "tic_assert.h"
 #include "tools.h"
@@ -38,6 +39,15 @@ typedef struct
     s32 key;
 } Gamepads;
 
+// A row of the game menu: the item it is, and its values when it has them.
+typedef struct
+{
+    StudioMainMenu* main;
+    s32 id;
+    MenuOption option;
+    char values[TIC_MENU_VALUES];
+} GameRow;
+
 struct StudioMainMenu
 {
     MainMenuDeps deps;
@@ -46,8 +56,19 @@ struct StudioMainMenu
     Menu* menu;
     struct StudioOptions* options;
 
-    MenuItem* items;
-    s32 count;
+    // The game menu, while it shows: one submenu of it at a time.
+    struct
+    {
+        MenuItem* items;
+        GameRow* rows;
+        s32 count;
+
+        s32 parent;  // the item it is inside, -1 at the top
+        s32 opened;  // where menuopen() opened it: back from there is the game
+        bool byCart; // menuopen() opened it
+        u32 changes; // the items it shows (core->menu.changes)
+        s32 moved;   // the item whose value the player changed, or -1
+    } game;
 
     Gamepads gamepads;
 };
@@ -71,6 +92,7 @@ StudioMainMenu* mainmenu_init(const MainMenuDeps* deps)
         .options = deps->options,
         .tic = deps->tic,
         .gamepads.key = -1,
+        .game = {.parent = -1, .moved = -1},
     };
 
     showMainMenu(main, 0);
@@ -305,83 +327,260 @@ static const MenuItem OptionMenu[] =
 static_assert(COUNT_OF(OptionMenu) == OptionsMenu_Back + 1, "OptionMenuCount");
 
 static void showOptionsMenu(void* data, s32 pos);
+static void onResumeGame(void* data, s32 pos);
+static void showGameList(StudioMainMenu* main, s32 parent, s32 row);
+
 static void gameMenuHandler(void* data, s32 pos)
 {
     StudioMainMenu* main = data;
-    tic_mem* tic = main->tic;
+    const s32 id = main->game.rows[pos].id;
 
     // The menu can also be opened in the studio, where there is no pause to
     // return to: start the cart as RUN would.
-    if(main->deps.runPaused(main->deps.host))
-        main->deps.resume(main->deps.host);
-    else
-        main->deps.run(main->deps.host);
+    onResumeGame(data, pos);
 
-    tic_get_script(tic)->callback.menu(tic, pos, NULL);
+    tic_core_menu_call(main->tic, id);
 }
 
-static void freeItems(StudioMainMenu* menu)
+static void freeItems(StudioMainMenu* main)
 {
-    if(menu && menu->items)
+    for(s32 i = 0; i < main->game.count; i++)
     {
-        for(MenuItem *it = menu->items, *end = it + menu->count; it != end; ++it)
-            free((void*)it->label);
-
-        free(menu->items);
-        menu->count = 0;
-        menu->items = NULL;
+        free((void*)main->game.items[i].label);
+        free((void*)main->game.rows[i].option.values);
     }
+
+    FREE(main->game.items);
+    FREE(main->game.rows);
+    main->game.items = NULL;
+    main->game.rows = NULL;
+    main->game.count = 0;
 }
 
 void mainmenu_free(StudioMainMenu* menu)
 {
-    freeItems(menu);
+    if(menu)
+        freeItems(menu);
+
     FREE(menu);
 }
 
-static void initGameMenu(StudioMainMenu* main)
+static s32 gameValueGet(void* data)
+{
+    const GameRow* row = data;
+    const s32 pos = tic_api_menuget(row->main->tic, row->id);
+
+    return MAX(pos, 0);
+}
+
+static void gameValueSet(void* data, s32 pos)
+{
+    const GameRow* row = data;
+
+    // mainmenu_tick calls the cart, when the widget is done with its items
+    tic_core_menu_move(row->main->tic, row->id, pos);
+    row->main->game.moved = row->id;
+}
+
+static void onGameSubmenu(void* data, s32 pos)
+{
+    StudioMainMenu* main = data;
+    showGameList(main, main->game.rows[pos].id, -1);
+}
+
+// The submenu an item is in, -1 at the top.
+static s32 gameParent(const StudioMainMenu* main, s32 id)
+{
+    const tic_menu_item* item = tic_core_menu_item(main->tic, id);
+
+    return item && tic_core_menu_item(main->tic, item->parent) ? item->parent : -1;
+}
+
+// Where the cursor is after going back: at the item this submenu is of.
+static s32 gameBackRow(const StudioMainMenu* main)
+{
+    s32 ids[TIC_MENU_ITEMS];
+    const s32 count = tic_core_menu_list(main->tic, gameParent(main, main->game.parent), ids);
+
+    for(s32 i = 0; i < count; i++)
+        if(ids[i] == main->game.parent)
+            return i;
+
+    return 0;
+}
+
+static void onGameBack(void* data, s32 pos)
+{
+    StudioMainMenu* main = data;
+
+    if(main->game.byCart && main->game.parent == main->game.opened)
+        onResumeGame(data, pos);
+    else if(main->game.parent == -1)
+        showMainMenu(data, pos);
+    else
+        showGameList(main, gameParent(main, main->game.parent), main->game.parent);
+}
+
+// The values "OFF|ON" of an item, for the widget.
+static void initGameValues(GameRow* row, const tic_menu_item* item)
+{
+    const s32 count = tic_core_menu_count(item);
+    const char** values = malloc(sizeof *values * (size_t)count);
+    char* save = row->values;
+
+    memcpy(row->values, item->values, sizeof row->values);
+
+    for(s32 i = 0; i < count; i++)
+    {
+        values[i] = save;
+        save += strcspn(save, "|");
+
+        if(*save)
+            *save++ = '\0';
+    }
+
+    row->option = (MenuOption){
+        .values = values,
+        .count = count,
+        .get = gameValueGet,
+        .set = gameValueSet,
+        .data = row,
+    };
+}
+
+// The rows of a submenu of the game menu, then a blank line and BACK.
+static void initGameItems(StudioMainMenu* main, s32 parent)
 {
     tic_mem* tic = main->tic;
+    s32 ids[TIC_MENU_ITEMS];
 
     freeItems(main);
 
-    const char* value = tic_tool_metatag(tic->cart.code.data, "menu", tic_get_script(tic)->singleComment);
+    main->game.parent = parent;
+    main->game.changes = ((tic_core*)tic)->menu.changes;
 
-    if(*value)
+    const s32 count = tic_core_menu_list(tic, parent, ids);
+
+    if(count == 0 && parent == -1)
+        return;
+
+    main->game.count = count + 2;
+    main->game.items = calloc((size_t)main->game.count, sizeof *main->game.items);
+    main->game.rows = calloc((size_t)main->game.count, sizeof *main->game.rows);
+
+    for(s32 i = 0; i < count; i++)
     {
-        char* menu = strdup(value);
+        const tic_menu_item* item = tic_core_menu_item(tic, ids[i]);
+        GameRow* row = &main->game.rows[i];
 
-        SCOPE(free(menu))
+        row->main = main;
+        row->id = ids[i];
+
+        main->game.items[i] = (MenuItem){.label = strdup(item->label), .disabled = item->disabled};
+
+        if(*item->values)
         {
-            MenuItem* items = NULL;
-            s32 count = 0;
-
-            char* save = NULL;
-            char* label = tic_strtok_r(menu, " ", &save);
-            while(label)
-            {
-                items = realloc(items, sizeof(MenuItem) * ++count);
-                items[count - 1] = (MenuItem){.label = strdup(label), .handler = gameMenuHandler};
-
-                label = tic_strtok_r(NULL, " ", &save);
-            }
-
-            count += 2;
-            items = realloc(items, sizeof(MenuItem) * count);
-            items[count - 2] = (MenuItem){.label = strdup("")};
-            items[count - 1] = (MenuItem){.label = strdup("BACK"), .handler = showMainMenu, .back = true};
-
-            main->items = items;
-            main->count = count;
+            initGameValues(row, item);
+            main->game.items[i].option = &row->option;
         }
+        else
+            main->game.items[i].handler = tic_core_menu_list(tic, ids[i], NULL) ? onGameSubmenu : gameMenuHandler;
     }
+
+    main->game.rows[count].id = main->game.rows[count + 1].id = -1;
+    main->game.items[count] = (MenuItem){.label = strdup("")};
+    main->game.items[count + 1] = (MenuItem){.label = strdup("BACK"), .handler = onGameBack, .back = true};
+}
+
+static s32 gameRow(const StudioMainMenu* main, s32 id)
+{
+    for(s32 i = 0; i < main->game.count - 2; i++)
+        if(main->game.rows[i].id == id)
+            return i;
+
+    return 0;
+}
+
+static void showGameList(StudioMainMenu* main, s32 parent, s32 row)
+{
+    initGameItems(main, parent);
+    menu_init(main->menu, main->game.items, main->game.count, gameRow(main, row), gameBackRow(main), onGameBack, main);
 }
 
 static void showGameMenu(void* data, s32 pos)
 {
     (void)pos;
     StudioMainMenu* main = data;
-    menu_init(main->menu, main->items, main->count, 0, 0, showMainMenu, main);
+    main->game.byCart = false;
+    showGameList(main, -1, -1);
+}
+
+void mainmenu_open(StudioMainMenu* main, s32 parent, s32 row)
+{
+    main->game.byCart = true;
+    main->game.opened = parent;
+    showGameList(main, parent, row);
+}
+
+// The cart changed its items: the same submenu, or the top when it is gone.
+static void updateGameMenu(StudioMainMenu* main)
+{
+    const s32 pos = menu_pos(main->menu);
+    const s32 id = pos < main->game.count ? main->game.rows[pos].id : -1;
+    const s32 parent = main->game.parent;
+
+    if(tic_core_menu_list(main->tic, parent, NULL))
+    {
+        const bool back = id == -1;
+
+        initGameItems(main, parent);
+        menu_update(main->menu, main->game.items, main->game.count,
+                    back ? main->game.count - 1 : gameRow(main, id), gameBackRow(main));
+    }
+    else if(tic_core_menu_list(main->tic, -1, NULL))
+    {
+        main->game.opened = -1;
+        showGameList(main, -1, -1);
+    }
+    else if(main->game.byCart)
+        onResumeGame(main, 0);
+    else
+        showMainMenu(main, 0);
+}
+
+void mainmenu_tick(StudioMainMenu* main)
+{
+    const s32 moved = main->game.moved;
+
+    if(moved < 0)
+        return;
+
+    main->game.moved = -1;
+
+    // a cart that is not running has no MENU() to call
+    if(!main->deps.runPaused(main->deps.host))
+        return;
+
+    const tic_menu_result result = tic_core_menu_call_paused(main->tic, moved);
+    s32 parent, row;
+
+    if(result == TIC_MENU_FAILED)
+        return; // the host left for its console
+
+    main->deps.savePaused(main->deps.host);
+
+    if(result == TIC_MENU_EXIT)
+    {
+        // the run ends as the cart would end it
+        onResumeGame(main, 0);
+        tic_api_exit(main->tic);
+    }
+    else if(result == TIC_MENU_CLOSE || result == TIC_MENU_RESET)
+        onResumeGame(main, 0);
+    else if(tic_core_menu_asked(main->tic, &parent, &row))
+        showGameList(main, parent, row);
+    else if(main->game.changes != ((tic_core*)main->tic)->menu.changes)
+        updateGameMenu(main);
 }
 
 static inline s32 mainMenuOffset(StudioMainMenu* menu)
@@ -390,7 +589,7 @@ static inline s32 mainMenuOffset(StudioMainMenu* menu)
     // point is the item right after it. Skipping further (#2889) hid RESUME
     // GAME and RESET GAME whenever no cart was loaded, which put a lone
     // CLOSE GAME on top of the menu.
-    return menu->count ? 0 : 1;
+    return menu->game.count ? 0 : 1;
 }
 
 static void onBackFromOptionsMenu(void* data, s32 pos)
@@ -487,7 +686,12 @@ static void showMainMenu(void* data, s32 pos)
 {
     (void)pos;
     StudioMainMenu* main = data;
-    initGameMenu(main);
+
+    // a cart that is not running has the menu of its "menu:" line
+    if(!main->deps.runPaused(main->deps.host))
+        tic_core_menu_load(main->tic);
+
+    initGameItems(main, -1);
 
     s32 offset = mainMenuOffset(main);
     menu_init(main->menu, MainMenu + offset, COUNT_OF(MainMenu) - offset, 0, 0, main->deps.isCartLoaded(main->deps.host) ? onMenuBack : NULL, main);

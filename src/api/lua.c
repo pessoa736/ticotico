@@ -408,6 +408,11 @@ static const u8 DemoCar[] =
 #include "../build/assets/car.tic.dat"
 };
 
+static const u8 DemoMenu[] =
+    {
+#include "../build/assets/menu.tic.dat"
+};
+
 #define LUA_MARK_NAME "luamark.tico"
 
 #endif
@@ -467,6 +472,7 @@ TIC_EXPORT const tic_script EXPORT_SCRIPT(LUA_SCRIPT) =
             {DemoBenchmark, sizeof DemoBenchmark, "benchmark.tico"},
             {DemoBpp, sizeof DemoBpp, "bpp.tico"},
             {DemoCar, sizeof DemoCar, "car.tico"},
+            {DemoMenu, sizeof DemoMenu, "menu.tico"},
             {0},
         },
 #endif
