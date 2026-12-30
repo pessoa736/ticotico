@@ -26,6 +26,7 @@ const HelpNewsRow HelpNews[] = {
     {NULL, true, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
     {NULL, false, false, "Your language's library", "`math.` and the others are in the box too, with parameters."},
     {NULL, false, false, "More kinds of warnings", "`-- check: undefined=error, nil=off` chooses each of them."},
+    {NULL, false, false, "SHIFT, CTRL and ALT with one hand", "On a phone, a tap turns each on, and another turns it off."},
     {NULL, false, true, "The Lua checker answers", "LuaLS said nothing of the first cart, and now knows the API."},
 
     {"2026.12.30", true, false, "Memory next to the clock", "F10 in a game: how full RAM, VRAM and the vectors' RAM are."},

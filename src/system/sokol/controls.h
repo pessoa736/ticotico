@@ -52,6 +52,7 @@ typedef struct
     u8 gamepad;       // what the machine sees of the first pad
     const bool* keys; // the keys it sees, or NULL
     bool visible;     // the layer decides, the module animates
+    bool sticky;      // a tap on SHIFT, CTRL or ALT holds it until the next one
     float dt;
     u8 alpha; // the theme's touch alpha
 } ControlsInput;
