@@ -128,6 +128,31 @@ static inline bool tic_script_quote_at(const tic_script* script, const char* pos
     return *pos && strchr(script && script->stdStringStartEnd ? script->stdStringStartEnd : "\"'", *pos) != NULL;
 }
 
+// The letters a comment or a string of the language can start with. Whoever
+// reads a whole cart asks this table first: at most letters none does, and the
+// questions above are slow to put to each of them.
+static inline void tic_script_openers(const tic_script* script, bool openers[256])
+{
+    memset(openers, 0, 256 * sizeof(bool));
+
+    const char* const tokens[] = {
+        script ? script->blockCommentStart : NULL,
+        script ? script->blockCommentStart2 : NULL,
+        script ? script->blockStringStart : NULL,
+        script ? script->singleComment : NULL,
+    };
+
+    for(size_t i = 0; i < sizeof tokens / sizeof tokens[0]; i++)
+        if(tokens[i] && *tokens[i])
+            openers[(u8)*tokens[i]] = true;
+
+    for(const char* quote = script && script->stdStringStartEnd ? script->stdStringStartEnd : "\"'"; *quote; quote++)
+        openers[(u8)*quote] = true;
+
+    if(script && script->name && strcmp(script->name, "rust") == 0)
+        openers[(u8)'\''] = true;
+}
+
 // A file of data, not code: .txt, .json or .csv. It has no language, and
 // tic_script_for_file is not asked for it.
 bool tic_script_data_file(const char* name, s32 size);

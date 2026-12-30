@@ -330,9 +330,13 @@ static s32 childNamed(Members* members, s32 parent, const char* name)
 
 static bool startsWith(const char* pos, const char* end, const char* token)
 {
-    const size_t size = token ? strlen(token) : 0;
+    // asked at every letter of the cart: most answers are in the first one
+    if(!token || !*token || pos >= end || *pos != *token)
+        return false;
 
-    return size && (size_t)(end - pos) >= size && memcmp(pos, token, size) == 0;
+    const size_t size = strlen(token);
+
+    return (size_t)(end - pos) >= size && memcmp(pos, token, size) == 0;
 }
 
 static const char* findToken(const char* pos, const char* end, const char* token)
@@ -368,7 +372,7 @@ static Word wordOf(const Reader* reader, const char* at, s32 size, u32 hash)
     {
         const s32 i = reader->wordSlots[slot];
 
-        if((s32)strlen(Words[i].name) == size && memcmp(Words[i].name, at, (size_t)size) == 0)
+        if(Words[i].name[0] == *at && (s32)strlen(Words[i].name) == size && memcmp(Words[i].name, at, (size_t)size) == 0)
             return Words[i].word;
     }
 
@@ -465,6 +469,12 @@ static void readTokens(Reader* reader, const SuggestSource* source)
     const char* skipEnd = reader->text + source->skipEnd;
     const bool skips = source->skipEnd > 0;
     bool skipped = false;
+    bool openers[256];
+
+    tic_script_openers(reader->script, openers);
+
+    if(reader->language == LangJs)
+        openers['`'] = true;
 
     while(pos < reader->end && *pos)
     {
@@ -486,7 +496,7 @@ static void readTokens(Reader* reader, const SuggestSource* source)
         }
 
         TokenType type = TokenSign;
-        const char* next = skipText(reader, pos, &type);
+        const char* next = openers[(u8)*pos] ? skipText(reader, pos, &type) : pos;
 
         if(next > pos)
         {

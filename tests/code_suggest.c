@@ -579,13 +579,15 @@ static void testLimits(void)
     puts("limits ok");
 }
 
-static void testSpeed(void)
+// The time of an index and a query over a cart of about `size` letters.
+static double indexTime(s32 size)
 {
-    // a full 64 KB cart: the index is rebuilt on every keystroke, so it has to be cheap
     static char text[64 * 1024];
     size_t used = 0;
 
-    for(s32 i = 0; used < sizeof text - 200; i++)
+    assert(size <= (s32)sizeof text);
+
+    for(s32 i = 0; used < (size_t)size - 200; i++)
         used += (size_t)sprintf(text + used, "local function fn_%d(a, b)\n  local v_%d = a + b -- note\n  return v_%d\nend\n", i, i, i);
 
     SuggestSource source = {.text = text, .size = (s32)used};
@@ -618,8 +620,18 @@ static void testSpeed(void)
 
     printf("index of %zu bytes and a query: %.3f ms\n", used, ms);
 
-    // far under a frame (16 ms) even on a slow machine
-    assert(ms < 8.0);
+    return ms;
+}
+
+static void testSpeed(void)
+{
+    // up to this size the editor reads the cart between two letters, so it has
+    // to be a small part of a frame (16 ms) even on a slow machine
+    assert(indexTime(SUGGEST_DIRECT) < 4.0);
+
+    // a full cart is read on a thread, where there are any: within a frame
+    // still, for the builds that have none
+    assert(indexTime(64 * 1024) < 16.0);
 
     puts("speed ok");
 }

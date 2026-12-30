@@ -56,14 +56,14 @@ static bool isApiName(const tic_script* script, const char* name, s32 size)
     if(script && script->api_keywordsCount > 0)
     {
         for(s32 i = 0; i < script->api_keywordsCount; i++)
-            if((s32)strlen(script->api_keywords[i]) == size && memcmp(script->api_keywords[i], name, size) == 0)
+            if(script->api_keywords[i][0] == *name && (s32)strlen(script->api_keywords[i]) == size && memcmp(script->api_keywords[i], name, size) == 0)
                 return true;
 
         return false;
     }
 
     for(s32 i = 0; i < (s32)COUNT_OF(ApiNames); i++)
-        if((s32)strlen(ApiNames[i].name) == size && memcmp(ApiNames[i].name, name, size) == 0)
+        if(ApiNames[i].name[0] == *name && (s32)strlen(ApiNames[i].name) == size && memcmp(ApiNames[i].name, name, size) == 0)
             return true;
 
     return false;
@@ -75,7 +75,7 @@ static bool isKeyword(const tic_script* script, const char* name, s32 size)
         return false;
 
     for(s32 i = 0; i < script->keywordsCount; i++)
-        if((s32)strlen(script->keywords[i]) == size && memcmp(script->keywords[i], name, size) == 0)
+        if(script->keywords[i][0] == *name && (s32)strlen(script->keywords[i]) == size && memcmp(script->keywords[i], name, size) == 0)
             return true;
 
     return false;
@@ -98,7 +98,8 @@ static bool identChar(const tic_script* script, char c)
 
 static bool startsWith(const char* pos, const char* end, const char* token)
 {
-    if(!token || !*token)
+    // asked at every letter of the cart: most answers are in the first one
+    if(!token || !*token || pos >= end || *pos != *token)
         return false;
 
     const size_t size = strlen(token);
@@ -413,6 +414,9 @@ static void scanSource(Scan* scan, const SuggestSource* source)
     bool named = false; // the last word was a function's name, or its keyword
     bool macro = false; // the last word was `#define`
 
+    bool openers[256];
+    tic_script_openers(script, openers);
+
     const char* pos = text;
 
     while(pos < end && *pos)
@@ -424,8 +428,9 @@ static void scanSource(Scan* scan, const SuggestSource* source)
         }
 
         const char c = *pos;
+        const bool opener = openers[(u8)c];
 
-        if(script && startsWith(pos, end, script->blockCommentStart))
+        if(opener && script && startsWith(pos, end, script->blockCommentStart))
         {
             const char* close = findToken(pos + strlen(script->blockCommentStart), end, script->blockCommentEnd);
 
@@ -434,7 +439,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             continue;
         }
 
-        if(script && startsWith(pos, end, script->blockCommentStart2))
+        if(opener && script && startsWith(pos, end, script->blockCommentStart2))
         {
             const char* close = findToken(pos + strlen(script->blockCommentStart2), end, script->blockCommentEnd2);
 
@@ -443,7 +448,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             continue;
         }
 
-        if(script && startsWith(pos, end, script->blockStringStart))
+        if(opener && script && startsWith(pos, end, script->blockStringStart))
         {
             const char* close = findToken(pos + strlen(script->blockStringStart), end, script->blockStringEnd);
 
@@ -451,7 +456,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             continue;
         }
 
-        if(script && startsWith(pos, end, script->singleComment))
+        if(opener && script && startsWith(pos, end, script->singleComment))
         {
             const char* close = pos;
 
@@ -463,7 +468,7 @@ static void scanSource(Scan* scan, const SuggestSource* source)
             continue;
         }
 
-        if(tic_script_quote_at(script, pos))
+        if(opener && tic_script_quote_at(script, pos))
         {
             // to the closing quote, or the end of the line: a quote being typed must not swallow the file
             for(pos++; pos < end && *pos != c && *pos != '\n'; pos++)
@@ -830,7 +835,7 @@ static const char* const* libraryNames(const tic_script* script)
 static bool isLibraryName(const tic_script* script, const char* word, s32 size)
 {
     for(const char* const* name = libraryNames(script); name && *name; name++)
-        if(lang_lib_size(*name) == size && memcmp(*name, word, (size_t)size) == 0)
+        if(**name == *word && lang_lib_size(*name) == size && memcmp(*name, word, (size_t)size) == 0)
             return true;
 
     return false;
