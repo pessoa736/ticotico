@@ -39,6 +39,16 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Leitura mais rápida:** o índice de um cart de 64 KB é feito em 1,2 ms, contra 1,7 ms antes, com as mesmas sugestões ([PR 24](https://github.com/pessoa736/ticotico/pull/24))
 - **`install typescript`** no console baixa o compilador que checa os tipos: 4 MB de rede e 10 MB no disco, uma vez só ([PR 25](https://github.com/pessoa736/ticotico/pull/25)). A versão é fixa, a 5.9.3, e o arquivo é conferido antes de ser guardado. Um cart em TypeScript mostra o comando enquanto o compilador não está lá
 
+### Rhai (30/12)
+
+- **`new rhai`:** carts em [Rhai](https://rhai.rs) 1.28, uma linguagem pequena feita em Rust ([PR 28](https://github.com/pessoa736/ticotico/pull/28)). A API do TIC-80 está toda lá, e a suíte de conformidade, com 143 usos, não achou diferença para o Lua
+- As variáveis do cart são vistas e mudadas dentro de qualquer função, o que no Rhai puro não acontece
+- `import "arquivo" as f` abre outro arquivo do cart, em Rhai ou em outra linguagem, e as outras chamam funções do Rhai. `vec` usa a vVPU, com operadores
+- O clock de 3,58 MHz conta as operações do Rhai: no mesmo laço pesado, ele pula 9 quadros e o Lua 10. A demo `particles` move 1000 faíscas a 60 quadros, com 59% do clock
+- Uma função que se chama sem parar vira um erro do cart. Closures dentro de closures param em 16 níveis, porque o Rhai dobra a memória a cada um
+- Os programas de Linux, Windows e Mac dos lançamentos vêm com ele, e crescem uns 2,2 MB, assim como cada jogo exportado. Quem compila liga com `-DBUILD_WITH_RHAI=ON` e precisa do cargo. A web, o Android e os consoles não têm, e `export html` avisa
+- Conferido numa janela no Linux e no Windows (pelo Wine), e num jogo exportado para Linux. No Mac, só pelos testes do GitHub
+
 ### Menu do jogo pelo código (30/12)
 
 - **`menuset`, `menuget`, `menudel`, `menuopen` e `menuclose`**, iguais em todas as linguagens: o cart cria e muda os itens do GAME MENU enquanto roda ([PR 27](https://github.com/pessoa736/ticotico/pull/27)). O nome pode ter várias palavras, e um item pode ter valores (trocados com esquerda e direita), ficar dentro de outro ou aparecer desligado

@@ -112,21 +112,24 @@ O oficial aceita Rust do jeito dele: compilado fora, com o cargo, e colocado no 
 
 ## Rhai
 
-O Rhai entra como um crate Rust compilado em biblioteca estática e ligado ao núcleo em C. Um cart em Rhai já rodou assim, com BOOT, TIC, vetores e erro com número de linha.
+O Rhai é um crate Rust compilado em biblioteca estática e ligado ao núcleo em C. Está pronto desde 30 de dezembro; o que ele faz está no [CHANGELOG](CHANGELOG.md#rhai-3012).
 
 São duas metades: `src/api/rhai.c` fala com o TIC-80, e `src/api/rhai/` (o crate) cuida do motor. O C passa uma tabela de funções (`cls`, `pix`, `spr`...) para o Rust, então o crate não precisa conhecer as structs do TIC-80.
 
-Uma diferença pega quem vem do Lua: só `TIC`, `BOOT` e as outras chamadas do console enxergam as variáveis globais do cart. **Função chamada por outra função não enxerga.** Ela recebe por parâmetro ou usa `this`, um objeto que dura o cart inteiro:
+O que foi escolhido ao fazer:
 
-```
-fn BOOT()  { this.t = 0; this.p = vec([100.0, 50.0]); }
-fn TIC()   { this.passo(); cls(0); circ(this.p, 8, 9); }
-fn passo() { this.t += 1; }
-```
+- **As variáveis do cart valem em todas as funções.** No Rhai puro, uma função não enxerga as variáveis de fora, e quem vem do Lua ou do JS tropeça na primeira linha. Aqui o código de fora das funções roda uma instrução por vez, e cada variável vira um valor compartilhado que as funções acham pelo nome. Constantes continuam constantes.
+- **`import` abre qualquer arquivo do cart**, em Rhai ou em outra linguagem. Não há `require`: em Rhai, uma função guardada num objeto recebe o objeto como primeiro argumento, então `m.f(1)` não chamaria o mesmo que nas outras.
+- **Uma operação vale 3/5 de instrução do Lua no clock.** Em dez códigos iguais nas duas, a razão foi de 0,33 a 1,33.
+- **O fundo da pilha é medido, não suposto.** Cada chamada do Rhai gasta uns 5 KB de pilha do C, então o limite depende do sistema: em 8 MB cabem umas 1500 chamadas, e o programa do Windows passou a pedir 8 MB.
+- **A versão do Rhai é fixa** (1.28.0), porque a ponte usa partes internas dele, que podem mudar em qualquer versão.
+- **Mais rápido, depois:** o Rhai 1.28 traz uma opção de bytecode, ainda nova. Se ela firmar, dá para trocar o interpretador sem mudar os carts.
+
+O que já se sabia antes:
 
 - **Velocidade:** de 8 a 13 vezes mais lento que o Lua, conforme o teste. Encher a tela pixel a pixel leva 11 ms dos 16,7 ms do quadro. Serve para lógica de jogo, não para efeito por pixel.
 - **Tamanho:** 2,2 MB a mais no binário.
-- **Build:** passa a exigir cargo, por isso fica desligado por padrão (`-DBUILD_WITH_RHAI=ON`), fora até do `BUILD_WITH_ALL`.
+- **Build:** passa a exigir cargo, por isso fica desligado por padrão (`-DBUILD_WITH_RHAI=ON`), fora até do `BUILD_WITH_ALL`. Os programas de Linux, Windows e Mac dos lançamentos ligam a opção.
 - **Plataformas:** começa em Linux, Windows e macOS. Web e Android pedem um alvo Rust a mais; 3DS e Switch ficam de fora.
 
 ### Desempenho
@@ -412,7 +415,7 @@ No PC de teste, o Lua 5.3 executa uns 300 milhões de instruções por segundo, 
 ### Como cada linguagem conta
 
 - **Lua 5.3 e 5.5**, e o que roda em cima dele (Fennel, MoonScript e YueScript): o contador de instruções que o próprio Lua oferece.
-- **Rhai:** o contador de operações dele. Nos testes, uma operação do Rhai equivale a 0,4 a 1,3 instrução do Lua, e esse peso entra na conta.
+- **Rhai:** o contador de operações dele, em que cada uma vale 3/5 de uma instrução do Lua. Em dez códigos iguais, a razão medida foi de 0,33 a 1,33.
 - **JS e TypeScript:** o QuickJS chama uma função de tempos em tempos, então a conta é aproximada.
 - **C, Rust e WASM:** o contador entra numa cópia do módulo, na hora de rodar. Assim o cart não cresce, continua igual no TIC-80, e um WASM importado pronto também conta. Medido em sete programas iguais, o C gastou de metade a 2,3 vezes os ciclos do Lua, perto do mesmo na média, então uma instrução vale um ciclo sem nenhum peso.
 - **As outras linguagens** começam sem clock. Nelas, a linha `clock:` é ignorada, com um aviso no console.

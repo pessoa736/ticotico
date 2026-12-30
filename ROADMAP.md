@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 30 de dezembro de 2026, conferindo no código do `master` (`2603554`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 30 de dezembro de 2026, conferindo no código do `master` (`50dabb8`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -12,12 +12,11 @@ Revisado em 30 de dezembro de 2026, conferindo no código do `master` (`2603554`
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular | Um celular, só para medir |
 | 4 | [6. Git](#6-projeto-num-repo-git) | Conferir com o GitHub e um celular de verdade | Você, com o celular |
-| 5 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 6 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
-| 7 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 5 | [13. Help](#13-help) | Revisão de `spec` e `api` | |
+| 6 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e nove para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a pasta do cart (6), a qualidade de vida (17), o README (16) e o menu do jogo pelo código (20).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 12 (Rhai), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9), a pasta do cart (6), a qualidade de vida (17), o README (16) e o menu do jogo pelo código (20).
 
 **Esperando você:**
 
@@ -31,10 +30,10 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 18 páginas: instalar, arquivos no cart, TypeScript, C, Rust, Lua 5.5, vVPU, clock, paleta, menu do jogo, git, cart como pasta, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 19 páginas: instalar, arquivos no cart, TypeScript, C, Rust, Rhai, Lua 5.5, vVPU, clock, paleta, menu do jogo, git, cart como pasta, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Enviar as 18 páginas
+- [ ] Enviar as 19 páginas
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
 
@@ -70,18 +69,6 @@ Se fizer falta:
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
 **Pronto quando** um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
-
-### 12. Rhai
-
-Por último, porque nada depende dele. Custa 2,2 MB, exige cargo na build e é de 5 a 13 vezes mais lento que o Lua nos testes. Só o protótipo rodou.
-
-- [ ] Crate em `src/api/rhai/` e ponte em `src/api/rhai.c`
-- [ ] Desligado por padrão; liga com `-DBUILD_WITH_RHAI=ON`
-- [ ] Linux, Windows e macOS primeiro
-- [ ] Contador de operações ligado ao clock
-- [ ] Help: a linguagem `rhai`, e a licença dele
-
-**Pronto quando** a demo de partículas roda em Rhai dentro do clock de 3,58 MHz.
 
 ### 13. Help
 
