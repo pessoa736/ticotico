@@ -80,6 +80,17 @@ Com estas três, a etapa 17 (qualidade de vida) terminou.
 - **O jogo exportado roda tudo o que roda aqui:** `export` win, linux, linuxarm, mac, macintel e html usam o jogador do último lançamento do Ticotico. No Windows e no Linux, o jogo para o próprio sistema sai sem internet. Só o `alone=1` do PRO segue com os jogadores do TIC-80
 - Conferido: um cart em TypeScript que chama Lua 5.5 rodou exportado no navegador, no Windows (pelo Wine) e no Linux. Falta abrir um jogo exportado num Mac e usar as cópias num celular
 
+### Rust (29/12)
+
+- `// script: rust` num cart, compilado pelo `rustc` do PC para WASM, sem cargo e sem crates. `new rust` faz um cart de exemplo; arquivos `.rs` cabem num cart com vários arquivos, e o editor tem as cores e a lista de funções
+- Precisa do Rust instalado e do alvo dele: `rustup target add wasm32-unknown-unknown`. Sem isso, como na web e no celular, o cart roda o WASM que veio junto
+- Ctrl+R compila só se a fonte mudou, em uns 0,1 s e sem travar a tela. No `export`, o módulo sai otimizado e menor, em uns 0,5 s, e o cart exportado é um `wasm` que o TIC-80 também roda
+- O erro do `rustc` aparece no console com a linha do cart, e um `panic!` diz a mensagem e a linha em vez de só parar
+- `tic80.rs` traz a API, um alocador (então `Vec`, `String` e `format!` funcionam) e a vVPU: `Batch`, com operadores
+- Um cart baixado não lê o computador ao compilar: `include!`, `env!`, `asm!`, `#[path]` e parecidos são recusados. A checagem foi comparada com o próprio `rustc` em 14 mil textos aleatórios
+- O servidor MCP faz, confere e roda carts em Rust
+- Um cart tem C ou Rust, não os dois, porque guarda um módulo só
+
 ### README (26/12)
 
 - O [README](https://github.com/pessoa736/ticotico/blob/master/README.md) é o do Ticotico, em inglês e [em português](https://github.com/pessoa736/ticotico/blob/master/README.pt-BR.md): o que é, o que muda, onde baixar e os créditos ao TIC-80. O de antes era o do oficial, com os downloads e a loja dele
@@ -195,7 +206,7 @@ O que há por baixo:
 - RAM própria de 64 KB, de `0x18000` a `0x27FFF`, com registradores nos primeiros 64 bytes; `peek`, `poke`, `memcpy` e `memset` chegam até `0x27FFF`; RAM cheia dá erro
 - Nos carts WASM, a vVPU fica fora da memória do módulo e é usada pela API
 - Núcleo em C: contas com broadcast, `madd`, `lerp`, `wrap`, `clamp`, produto escalar e vetorial, comprimento, distância, normalizar e matriz; recusa formatos que não combinam
-- Lua 5.3 e 5.5: `vec(1, 2, 3)`, `vec{{...}}`, `vec.batch(n, dim, ...)`, com operadores. JS e TypeScript: `new Vec(...)`, `Vec.batch(...)`, `data` como `Float32Array`, `Vec<N>` no `tic80.d.ts`. C: `Vec` no `tic80.h`
+- Lua 5.3 e 5.5: `vec(1, 2, 3)`, `vec{{...}}`, `vec.batch(n, dim, ...)`, com operadores. JS e TypeScript: `new Vec(...)`, `Vec.batch(...)`, `data` como `Float32Array`, `Vec<N>` no `tic80.d.ts`. C: `Vec` no `tic80.h`. Rust, desde 29/12: `Batch` no `tic80.rs`
 - Comandos pelos registradores (`NEW`, `FREE`, `GET`, `SET`, `RUN`, números em ponto fixo 16.16, registrador `STATUS`) para as linguagens sem a API
 - Funções de desenho e de mapa aceitam um vetor no lugar de `x, y`, e um lote desenha em cada vetor: `pix(estrelas, 12)`
 - Medido: mover 10 mil pontos em Lua caiu de 0,40 ms para 0,003 ms

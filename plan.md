@@ -96,7 +96,7 @@ Dispensar o cargo é o que deixa isso rápido. Com o Rust 1.97, um cart com `Vec
 - **Sem crates**, por causa do `rustc` direto. Quem quiser crate continua com o template de cargo e `import binary`.
 - **256 KB** é o máximo do WASM no cart. O programa tem 160 KB de memória, já descontados os 96 KB do console.
 - **O WASM é interpretado** (wasm3), não nativo. Movendo 10 mil partículas, deu 2,3 vezes a velocidade do Lua; escrevendo pixels direto na RAM, 7 vezes.
-- **Cart baixado nunca compila sozinho.** Ele roda o WASM que veio junto, e só recompila se você mexer na fonte. Sem isso, um `include_str!` malicioso copiaria um arquivo seu para dentro do cart.
+- **Nada do seu computador entra no cart.** Um `include_str!` malicioso copiaria um arquivo seu para dentro do cart. O plano era só compilar quando você pedisse; ficou melhor recusar, antes de compilar, tudo o que lê a máquina. Um cart baixado roda o WASM que veio junto, e compila se a fonte dele não for a do módulo, como no C.
 
 Na web e no celular dá para rodar um cart Rust, mas não para editar.
 

@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`a9da8d3`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`a40bcda`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -10,14 +10,14 @@ Revisado em 26 de dezembro de 2026, conferindo no código do `master` (`a9da8d3`
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
-| 3 | [7. Rust](#7-rust), com [8](#8-vvpu) e [9](#9-clock-de-console-antigo) | Tudo menos o protótipo; a vVPU nele; contador de ciclos em C e Rust | Nada, desde 26/12 |
+| 3 | [9. Clock](#9-clock-de-console-antigo) | Contador de ciclos em C e Rust | Nada |
 | 4 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
 | 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
 | 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
 | 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | Fica por último |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), a vVPU em Lua, JS, TypeScript e C (8), o clock em Lua, JS e TypeScript (9), a qualidade de vida (17) e o README (16).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock em Lua, JS e TypeScript (9), a qualidade de vida (17) e o README (16).
 
 **Esperando você:**
 
@@ -31,10 +31,11 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 15 páginas: instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 15 páginas (a do Rust ainda não): instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Enviar as 15 páginas
+- [ ] Escrever a página do Rust
+- [ ] Enviar as páginas
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
 
@@ -45,27 +46,6 @@ O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), a
 - [ ] Uma conversa de verdade: o Claude faz um jogo pequeno pelo servidor, com o editor aberto ao lado
 
 **Pronto quando** o Claude faz um jogo pequeno do zero, vendo a tela, e o editor aberto ao lado mostra cada save (ele já recarrega o cart quando o arquivo muda).
-
-### 7. Rust
-
-A fonte fica no cart, o `rustc` do PC compila para WASM, e o resultado vai no chunk binário que o TIC-80 já tem. O C (etapa 14, pronta) já fez a parte comum: o hash da fonte no módulo, o compilador chamado sem shell numa pasta temporária, a saída e a linha do erro no console, o `export` como `wasm` (`src/studio/ccompile.c`). O Rust entra pelo mesmo caminho. Só o protótipo rodou. Nada mais segura esta etapa: em 26/12, o alvo `wasm32-unknown-unknown` instalou na máquina de trabalho e o `rustc` 1.100.1 compilou um `TIC()` de teste.
-
-- [ ] Ctrl+R compila só se a fonte mudou, comparando o hash
-- [ ] Chamar o `rustc` sem shell e sem travar a tela, com a saída no console
-- [ ] `tic80.rs` com a API, sem cargo
-- [ ] Sem LTO no Ctrl+R (0,16 s) e com LTO no export (até 1 s)
-- [ ] Cart baixado roda o WASM que veio junto e nunca compila sozinho. Projeto clonado pergunta antes de compilar
-- [ ] Help: `script: rust`
-
-**Pronto quando** o erro do `rustc` aparece no console, com a linha do cart.
-
-### 8. vVPU
-
-Pronta em Lua, JS, TypeScript e C.
-
-- [ ] Rust: a mesma API no `tic80.rs` (com a etapa 7)
-
-**Pronto quando** o mesmo exemplo de partículas roda em Lua, JS, TypeScript e Rust.
 
 ### 9. Clock de console antigo
 
