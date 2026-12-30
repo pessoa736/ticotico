@@ -32,11 +32,10 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 15 páginas (a do Rust ainda não): instalar, arquivos no cart, TypeScript, C, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 16 páginas: instalar, arquivos no cart, TypeScript, C, Rust, Lua 5.5, vVPU, clock, paleta, git, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Escrever a página do Rust
-- [ ] Enviar as páginas
+- [ ] Enviar as 16 páginas
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
 
