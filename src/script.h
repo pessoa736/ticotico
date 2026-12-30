@@ -150,7 +150,7 @@ static inline void tic_script_openers(const tic_script* script, bool openers[256
         openers[(u8)*quote] = true;
 
     if(script && script->name && strcmp(script->name, "rust") == 0)
-        openers['\''] = true;
+        openers[(u8)'\''] = true;
 }
 
 // A file of data, not code: .txt, .json or .csv. It has no language, and
