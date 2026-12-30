@@ -10,7 +10,7 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
-| 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Decidir de onde vem o TypeScript, medir no celular | A sua escolha; um celular, só para medir |
+| 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Juntar o PR 25, medir no celular | Você, no PR; um celular, só para medir |
 | 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
 | 5 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
 | 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
@@ -22,7 +22,7 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 **Esperando você:**
 
-- Escolher de onde vem o TypeScript da checagem (etapa 10b)
+- Juntar o [PR 25](https://github.com/pessoa736/ticotico/pull/25), do comando `install typescript`, quando os testes passarem (etapa 10b)
 - Abrir o SURF e fazer um `login` no `tic80.com`, que daqui não dá para testar, e instalar o app novo no celular
 - Ligar o servidor MCP no Claude Code e pedir um jogo pequeno: `claude mcp add ticotico -- /caminho/do/ticotico --mcp` (etapa 18)
 - Criar a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki) (etapa 16)
@@ -53,7 +53,7 @@ O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), a
 A caixa de sugestões, a cor dos tipos, a checagem do TypeScript e a do Lua pelo LuaLS já estão prontas (veja o CHANGELOG, em [25/12](CHANGELOG.md#sugestões-e-tipos-no-editor) e [30/12](CHANGELOG.md#caixa-de-sugestões-e-checagem-3012)). **Desempenho vem primeiro**: nada disso pode travar a digitação nem o Ctrl+R.
 
 - [ ] Medir no celular: quanto tempo leva a checagem de um cart de 64 KB e quanta memória ela usa. No PC já medido (25/12), com o QuickJS do programa e o TypeScript 5.9 em `strict`: carregar o `typescript.js` (9 MB) leva 0,4 s, a primeira checagem 1,8 s, 79 MB de heap e 116 MB de pico
-- [ ] Decidir de onde vem o `typescript.js`: um comando que o baixa do npm (o recomendado), embutido no programa (uns 1,7 MB a mais nele e em cada jogo exportado) ou, como hoje, um arquivo que você põe em `typescript/`
+- [ ] Baixar o `typescript.js` com um comando, `install typescript`, como você escolheu em 30/12: pronto no [PR 25](https://github.com/pessoa736/ticotico/pull/25), que espera ser juntado
 
 **Pronto quando** a checagem estiver medida num celular.
 
