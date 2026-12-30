@@ -848,6 +848,60 @@
   (t80::sync 32767 0 #f)
   ))
 
+;; ---- menuset
+
+(probe "menuset/all" (lambda ()
+  (t80::menuset 10 "SOUND VOLUME" "LOW|HIGH" 1 5 #t)
+  (t80::menuget 10)
+  ))
+
+(probe "menuset/label-only" (lambda ()
+  (t80::menuset 11 "NEW GAME")
+  (t80::menuget 11)
+  ))
+
+(probe "menuset/keeps-value" (lambda ()
+  (t80::menuset 10 "SOUND" "OFF|LOW|HIGH")
+  (t80::menuget 10)
+  ))
+
+(probe "menuset/disabled" (lambda ()
+  (t80::menuset 12 "LOCKED" "" -1 -1 #f)
+  ))
+
+;; ---- menuget
+
+(probe "menuget/no-item" (lambda ()
+  (t80::menuget 63)
+  ))
+
+;; ---- menudel
+
+(probe "menudel/item" (lambda ()
+  (t80::menudel 10)
+  (t80::menuget 10)
+  ))
+
+(probe "menudel/all" (lambda ()
+  (t80::menudel)
+  ))
+
+;; ---- menuopen
+
+(probe "menuopen/top" (lambda ()
+  (t80::menuopen)
+  ))
+
+(probe "menuopen/item" (lambda ()
+  (t80::menuopen 5)
+  ))
+
+;; ---- menuclose
+
+(probe "menuclose/call" (lambda ()
+  (t80::menuclose)
+  ))
+
 ;; ---- exit
 
 (probe "exit/call" (lambda ()

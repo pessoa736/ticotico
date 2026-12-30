@@ -625,6 +625,7 @@ void tic_core_tick(tic_mem* tic, tic_tick_data* data)
             core->clock.vpuBudget = (u64)((double)core->clock.budget * 10.7 / 3.58 + 0.5);
 
             tic_vpu_reset(core);
+            tic_core_menu_load(tic);
 
             if(core->clock.budget && !tic_core_clock_counted(config))
             {
@@ -1369,6 +1370,7 @@ tic_mem* tic_core_create(s32 samplerate, tic80_pixel_color_format format)
     core->files.read = tic_core_read_file;
     tic_vpu_init_api(core);
     core->files.library = tic_core_starting_library;
+    core->menu.chosen = -1;
 
     tic_api_reset(&core->memory);
 

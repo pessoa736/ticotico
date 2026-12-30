@@ -1405,6 +1405,12 @@ static void mainMenuResume(void* host)
     resumeGame(host);
 }
 
+static void mainMenuSavePaused(void* host)
+{
+    Studio* studio = host;
+    run_save(studio->run, &((tic_core*)studio->tic)->pause.ram.persistent);
+}
+
 static void mainMenuRun(void* host)
 {
     runGame(host, RUN_FROM_STUDIO);
@@ -1458,6 +1464,7 @@ static MainMenuDeps mainMenuDeps(Studio* studio)
         .options = &studio->config->data.options,
         .saveOptions = mainMenuSaveOptions,
 
+        .savePaused = mainMenuSavePaused,
         .runPaused = mainMenuRunPaused,
         .resume = mainMenuResume,
         .run = mainMenuRun,
@@ -3215,6 +3222,10 @@ static bool showGameMenu(Studio* studio)
 {
     tic_mem* tic = studio->tic;
 
+    // a cart that runs may have made its menu, or removed it
+    if(studio->mode == TIC_RUN_MODE && ((tic_core*)tic)->state.initialized)
+        return tic_core_menu_list(tic, -1, NULL) > 0;
+
     char tag[TICNAME_MAX];
     snprintf(tag, sizeof tag, "\n%s menu:", tic_get_script(tic)->singleComment);
 
@@ -3493,6 +3504,19 @@ static void recordFrame(Studio* studio, u32* pixels)
 
 #endif
 
+// menuopen(): the running cart asked for its menu, in its last frame or in the
+// MENU() of a choice.
+static void openAskedMenu(Studio* studio)
+{
+    s32 parent, row;
+
+    if(studio->mode != TIC_RUN_MODE || !tic_core_menu_asked(studio->tic, &parent, &row))
+        return;
+
+    gotoMenu(studio);
+    mainmenu_open(studio->mainmenu, parent, row);
+}
+
 static void renderStudio(Studio* studio)
 {
     tic_mem* tic = studio->tic;
@@ -3536,6 +3560,8 @@ static void renderStudio(Studio* studio)
     // to prevent misbehaving cartridges from having an opportunity to
     // tamper with the keyboard input.
     processShortcuts(studio);
+
+    openAskedMenu(studio);
 
 #if defined(BUILD_EDITORS)
     // The bar owns the frame's keys: keep them from the editor's tick. This
@@ -3635,6 +3661,9 @@ static void renderStudio(Studio* studio)
 
         if(app->tick)
             app->tick(app->instance(studio));
+
+        if(studio->mode == TIC_MENU_MODE)
+            mainmenu_tick(studio->mainmenu);
 
 #if defined(BUILD_EDITORS)
         for(s32 i = 0; i < COUNT_OF(studio->mouse.state); i++)

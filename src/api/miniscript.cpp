@@ -1375,6 +1375,71 @@ static void TIC80Intrinsics(ValueDict& tic80Module)
     });
     tic80Module.SetValue("trace", i.GetFunc());
 
+    // menuset
+    i = Intrinsic::Create("");
+    i.AddParam("id");
+    i.AddParam("label", "");
+    i.AddParam("values", "");
+    i.AddParam("pos", -1);
+    i.AddParam("parent", -1);
+    i.AddParam("enabled", 1);
+    i.set_Code(INTRINSIC_LAMBDA {
+        tic_core* core = getCore(context);
+
+        if(!requireArgs(context, 2, "invalid parameters, menuset(id label values pos parent enabled)"))
+            return IntrinsicResult::Null;
+        String label = context.GetArg(1).ToString();
+        Value valuesValue = context.GetArg(2);
+        String values = valuesValue.IsNull() ? String("") : valuesValue.ToString();
+
+        core->api.menuset((tic_mem*)core, context.GetArg(0).IntValue(), label.c_str(), values.c_str(),
+                          context.GetArg(3).IntValue(), context.GetArg(4).IntValue(), context.GetArg(5).BoolValue());
+        return IntrinsicResult::Null;
+    });
+    tic80Module.SetValue("menuset", i.GetFunc());
+
+    // menuget
+    i = Intrinsic::Create("");
+    i.AddParam("id");
+    i.set_Code(INTRINSIC_LAMBDA {
+        tic_core* core = getCore(context);
+
+        return IntrinsicResult(core->api.menuget((tic_mem*)core, context.GetArg(0).IntValue()));
+    });
+    tic80Module.SetValue("menuget", i.GetFunc());
+
+    // menudel
+    i = Intrinsic::Create("");
+    i.AddParam("id", -1);
+    i.set_Code(INTRINSIC_LAMBDA {
+        tic_core* core = getCore(context);
+
+        core->api.menudel((tic_mem*)core, context.GetArg(0).IntValue());
+        return IntrinsicResult::Null;
+    });
+    tic80Module.SetValue("menudel", i.GetFunc());
+
+    // menuopen
+    i = Intrinsic::Create("");
+    i.AddParam("id", -1);
+    i.set_Code(INTRINSIC_LAMBDA {
+        tic_core* core = getCore(context);
+
+        core->api.menuopen((tic_mem*)core, context.GetArg(0).IntValue());
+        return IntrinsicResult::Null;
+    });
+    tic80Module.SetValue("menuopen", i.GetFunc());
+
+    // menuclose
+    i = Intrinsic::Create("");
+    i.set_Code(INTRINSIC_LAMBDA {
+        tic_core* core = getCore(context);
+
+        core->api.menuclose((tic_mem*)core);
+        return IntrinsicResult::Null;
+    });
+    tic80Module.SetValue("menuclose", i.GetFunc());
+
     // tri
     i = Intrinsic::Create("");
     i.AddParam("x1");

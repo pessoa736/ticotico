@@ -217,6 +217,18 @@ class TIC {\n\
     foreign static fget(index, flag)\n\
     foreign static fset(index, flag, val)\n\
     foreign static mgeti__(index)\n\
+    foreign static menuset__(id, label, values, pos, parent, enabled)\n\
+    foreign static menuget(id)\n\
+    foreign static menudel()\n\
+    foreign static menudel(id)\n\
+    foreign static menuopen()\n\
+    foreign static menuopen(id)\n\
+    foreign static menuclose()\n\
+    static menuset(id,label) { TIC.menuset__(id, label.toString, \"\", -1, -1, true) }\n\
+    static menuset(id,label,values) { TIC.menuset__(id, label.toString, values.toString, -1, -1, true) }\n\
+    static menuset(id,label,values,pos) { TIC.menuset__(id, label.toString, values.toString, pos, -1, true) }\n\
+    static menuset(id,label,values,pos,parent) { TIC.menuset__(id, label.toString, values.toString, pos, parent, true) }\n\
+    static menuset(id,label,values,pos,parent,enabled) { TIC.menuset__(id, label.toString, values.toString, pos, parent, enabled) }\n\
     static print() { }\n\
     static print(v) { TIC.print__(v.toString, 0, 0, 15, false, 1, false) }\n\
     static print(v,x,y) { TIC.print__(v.toString, x, y, 15, false, 1, false) }\n\
@@ -1716,6 +1728,39 @@ static void wren_fset(WrenVM* vm)
     wrenError(vm, "invalid params, fset(sprite,flag,value)\n");
 }
 
+static void wren_menuset(WrenVM* vm)
+{
+    tic_core* core = getWrenCore(vm);
+    const bool enabled = wrenGetSlotType(vm, 6) != WREN_TYPE_BOOL || wrenGetSlotBool(vm, 6);
+
+    core->api.menuset((tic_mem*)core, getWrenNumber(vm, 1), wrenGetSlotString(vm, 2), wrenGetSlotString(vm, 3),
+                      getWrenNumber(vm, 4), getWrenNumber(vm, 5), enabled);
+}
+
+static void wren_menuget(WrenVM* vm)
+{
+    tic_core* core = getWrenCore(vm);
+    wrenSetSlotDouble(vm, 0, core->api.menuget((tic_mem*)core, getWrenNumber(vm, 1)));
+}
+
+static void wren_menudel(WrenVM* vm)
+{
+    tic_core* core = getWrenCore(vm);
+    core->api.menudel((tic_mem*)core, wrenGetSlotCount(vm) > 1 ? getWrenNumber(vm, 1) : -1);
+}
+
+static void wren_menuopen(WrenVM* vm)
+{
+    tic_core* core = getWrenCore(vm);
+    core->api.menuopen((tic_mem*)core, wrenGetSlotCount(vm) > 1 ? getWrenNumber(vm, 1) : -1);
+}
+
+static void wren_menuclose(WrenVM* vm)
+{
+    tic_core* core = getWrenCore(vm);
+    core->api.menuclose((tic_mem*)core);
+}
+
 static void wren_vqt(WrenVM* vm)
 {
     tic_core* core = getWrenCore(vm);
@@ -2076,6 +2121,14 @@ static WrenForeignMethodFn foreignTicMethods(const char* signature)
     if(strcmp(signature, "static TIC.fftrs(_,_)") == 0) return wren_fftrs;
     if(strcmp(signature, "static TIC.ffts(_)") == 0) return wren_ffts;
     if(strcmp(signature, "static TIC.ffts(_,_)") == 0) return wren_ffts;
+
+    if(strcmp(signature, "static TIC.menuset__(_,_,_,_,_,_)") == 0) return wren_menuset;
+    if(strcmp(signature, "static TIC.menuget(_)") == 0) return wren_menuget;
+    if(strcmp(signature, "static TIC.menudel()") == 0) return wren_menudel;
+    if(strcmp(signature, "static TIC.menudel(_)") == 0) return wren_menudel;
+    if(strcmp(signature, "static TIC.menuopen()") == 0) return wren_menuopen;
+    if(strcmp(signature, "static TIC.menuopen(_)") == 0) return wren_menuopen;
+    if(strcmp(signature, "static TIC.menuclose()") == 0) return wren_menuclose;
 
     // internal functions
     if(strcmp(signature, "static TIC.map_width__") == 0) return wren_map_width;

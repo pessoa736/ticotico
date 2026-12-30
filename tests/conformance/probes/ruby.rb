@@ -857,6 +857,60 @@ probe('sync/mask') do
   sync(32767, 0, false)
 end
 
+# ---- menuset
+
+probe('menuset/all') do
+  menuset(10, 'SOUND VOLUME', 'LOW|HIGH', 1, 5, true)
+  menuget(10)
+end
+
+probe('menuset/label-only') do
+  menuset(11, 'NEW GAME')
+  menuget(11)
+end
+
+probe('menuset/keeps-value') do
+  menuset(10, 'SOUND', 'OFF|LOW|HIGH')
+  menuget(10)
+end
+
+probe('menuset/disabled') do
+  menuset(12, 'LOCKED', '', -1, -1, false)
+end
+
+# ---- menuget
+
+probe('menuget/no-item') do
+  menuget(63)
+end
+
+# ---- menudel
+
+probe('menudel/item') do
+  menudel(10)
+  menuget(10)
+end
+
+probe('menudel/all') do
+  menudel()
+end
+
+# ---- menuopen
+
+probe('menuopen/top') do
+  menuopen()
+end
+
+probe('menuopen/item') do
+  menuopen(5)
+end
+
+# ---- menuclose
+
+probe('menuclose/call') do
+  menuclose()
+end
+
 # ---- exit
 
 probe('exit/call') do

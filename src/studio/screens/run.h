@@ -60,4 +60,8 @@ struct Run
 };
 
 void run_init(Run* run, const RunDeps* deps);
+
+// Saves the cart's persistent memory when it changed.
+void run_save(Run* run, const tic_persistent* pmem);
+
 void run_free(Run* run);

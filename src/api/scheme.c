@@ -959,6 +959,57 @@ s7_pointer scheme_fset(s7_scheme* sc, s7_pointer args)
     core->api.fset(tic, sprite_id, flag, val);
     return s7_nil(sc);
 }
+// The number at n of the arguments, or -1 when they end before it.
+static s32 menuNumber(s7_scheme* sc, s7_pointer args, s32 n)
+{
+    const s7_pointer value = n < (s32)s7_list_length(sc, args) ? s7_list_ref(sc, args, n) : NULL;
+
+    return value && s7_is_number(value) ? (s32)s7_number_to_real(sc, value) : -1;
+}
+s7_pointer scheme_menuset(s7_scheme* sc, s7_pointer args)
+{
+    // menuset(id label values="" pos=-1 parent=-1 enabled=true)
+    tic_core* core = getSchemeCore(sc);
+    const int argn = (s32)(s7_list_length(sc, args));
+    const s7_pointer label = s7_cadr(args);
+    const s7_pointer values = argn > 2 ? s7_caddr(args) : s7_nil(sc);
+
+    if(!s7_is_string(label))
+        return s7_wrong_type_arg_error(sc, "t80::menuset", 2, label, "a string");
+
+    core->api.menuset((tic_mem*)core, menuNumber(sc, args, 0), s7_string(label),
+                      s7_is_string(values) ? s7_string(values) : "", menuNumber(sc, args, 3),
+                      menuNumber(sc, args, 4), argn > 5 ? s7_boolean(sc, s7_list_ref(sc, args, 5)) : true);
+    return s7_nil(sc);
+}
+s7_pointer scheme_menuget(s7_scheme* sc, s7_pointer args)
+{
+    // menuget(id) -> pos
+    tic_core* core = getSchemeCore(sc);
+    return s7_make_integer(sc, core->api.menuget((tic_mem*)core, menuNumber(sc, args, 0)));
+}
+s7_pointer scheme_menudel(s7_scheme* sc, s7_pointer args)
+{
+    // menudel(id=-1)
+    tic_core* core = getSchemeCore(sc);
+    core->api.menudel((tic_mem*)core, menuNumber(sc, args, 0));
+    return s7_nil(sc);
+}
+s7_pointer scheme_menuopen(s7_scheme* sc, s7_pointer args)
+{
+    // menuopen(id=-1)
+    tic_core* core = getSchemeCore(sc);
+    core->api.menuopen((tic_mem*)core, menuNumber(sc, args, 0));
+    return s7_nil(sc);
+}
+s7_pointer scheme_menuclose(s7_scheme* sc, s7_pointer args)
+{
+    // menuclose()
+    (void)args;
+    tic_core* core = getSchemeCore(sc);
+    core->api.menuclose((tic_mem*)core);
+    return s7_nil(sc);
+}
 
 s7_pointer scheme_vqt(s7_scheme* sc, s7_pointer args)
 {

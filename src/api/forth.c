@@ -215,6 +215,56 @@ static const char* moduleString(LugforthVM* vm, u32 addr, s32 len, char* buf)
     return buf;
 }
 
+// The words of the GAME MENU: the module is compiled, with the words of the API
+// in it, so these are written in Forth and reach it through PEEK, with a number
+// of bits no PEEK has and the address of their cells.
+enum
+{
+    MENU_WORDS = 1296387584,
+    MENU_SET = MENU_WORDS,
+    MENU_GET,
+    MENU_DEL,
+    MENU_OPEN,
+    MENU_CLOSE,
+
+    MENU_CELLS = 8,
+};
+
+static const char MenuWords[] =
+    "CREATE (MENU) 8 CELLS ALLOT\n"
+    // ( id label n values n pos parent enabled -- )
+    ": MENUSET 7 BEGIN SWAP OVER CELLS (MENU) + ! 1- DUP 0< UNTIL DROP (MENU) 1296387584 PEEK DROP ;\n"
+    ": MENUGET (MENU) ! (MENU) 1296387585 PEEK ;\n"       // ( id -- pos )
+    ": MENUDEL (MENU) ! (MENU) 1296387586 PEEK DROP ;\n"  // ( id -- ), -1 for all
+    ": MENUOPEN (MENU) ! (MENU) 1296387587 PEEK DROP ;\n" // ( id -- ), -1 for the top
+    ": MENUCLOSE (MENU) 1296387588 PEEK DROP ;\n";        // ( -- )
+
+static s32 menuWord(LugforthVM* vm, s32 word, u32 addr)
+{
+    tic_core* core = vm->core;
+    tic_mem* tic = (tic_mem*)core;
+    s32 a[MENU_CELLS];
+
+    memcpy(a, moduleBytes(vm, addr, sizeof a), sizeof a);
+
+    switch(word)
+    {
+        case MENU_SET:
+        {
+            char label[LUGFORTH_STR_SIZE], values[LUGFORTH_STR_SIZE];
+            core->api.menuset(tic, a[0], moduleString(vm, a[1], a[2], label),
+                              moduleString(vm, a[3], a[4], values), a[5], a[6], a[7] != 0);
+            break;
+        }
+        case MENU_GET: return core->api.menuget(tic, a[0]);
+        case MENU_DEL: core->api.menudel(tic, a[0]); break;
+        case MENU_OPEN: core->api.menuopen(tic, a[0]); break;
+        case MENU_CLOSE: core->api.menuclose(tic); break;
+    }
+
+    return 0;
+}
+
 static s32 transparent(s32 colorkey, u8* trans)
 {
     if(colorkey < 0)
@@ -299,7 +349,8 @@ u32 w2c_tic80_api(LugforthVM* vm, u32 id, u32 base, u32 n)
             core->api.mset(tic, a[0], a[1], (u8)a[2]);
             break;
         case Api_PEEK:
-            RESULT(core->api.peek(tic, a[0], a[1]));
+            RESULT(a[1] >= MENU_WORDS && a[1] <= MENU_CLOSE ? menuWord(vm, a[1], (u32)a[0])
+                                                            : core->api.peek(tic, a[0], a[1]));
             break;
         case Api_POKE:
             core->api.poke(tic, a[0], (u8)a[1], a[2]);
@@ -695,7 +746,7 @@ static bool initLugforth(tic_mem* tic, const char* code)
         return false;
     }
 
-    if(!evaluate(vm, code))
+    if(!evaluate(vm, MenuWords) || !evaluate(vm, code))
     {
         closeLugforth(tic);
         return false;

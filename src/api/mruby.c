@@ -1401,6 +1401,66 @@ static mrb_value mrb_trace(mrb_state* mrb, mrb_value self)
     return mrb_nil_value();
 }
 
+static mrb_value mrb_menuset(mrb_state* mrb, mrb_value self)
+{
+    (void)self;
+    mrb_value label, values = mrb_nil_value();
+    mrb_int id, pos = -1, parent = -1;
+    mrb_bool enabled = true;
+    mrb_get_args(mrb, "io|oiib", &id, &label, &values, &pos, &parent, &enabled);
+
+    tic_core* core = getMRubyMachine(mrb);
+
+    core->api.menuset((tic_mem*)core, (s32)id, mrb_value_to_cstr(mrb, label),
+                      mrb_nil_p(values) ? "" : mrb_value_to_cstr(mrb, values), (s32)pos, (s32)parent, enabled);
+
+    return mrb_nil_value();
+}
+
+static mrb_value mrb_menuget(mrb_state* mrb, mrb_value self)
+{
+    (void)self;
+    mrb_int id;
+    mrb_get_args(mrb, "i", &id);
+
+    tic_core* core = getMRubyMachine(mrb);
+
+    return mrb_fixnum_value(core->api.menuget((tic_mem*)core, (s32)id));
+}
+
+static mrb_value mrb_menudel(mrb_state* mrb, mrb_value self)
+{
+    (void)self;
+    mrb_int id = -1;
+    mrb_get_args(mrb, "|i", &id);
+
+    tic_core* core = getMRubyMachine(mrb);
+    core->api.menudel((tic_mem*)core, (s32)id);
+
+    return mrb_nil_value();
+}
+
+static mrb_value mrb_menuopen(mrb_state* mrb, mrb_value self)
+{
+    (void)self;
+    mrb_int id = -1;
+    mrb_get_args(mrb, "|i", &id);
+
+    tic_core* core = getMRubyMachine(mrb);
+    core->api.menuopen((tic_mem*)core, (s32)id);
+
+    return mrb_nil_value();
+}
+
+static mrb_value mrb_menuclose(mrb_state* mrb, mrb_value self)
+{
+    (void)self;
+    tic_core* core = getMRubyMachine(mrb);
+    core->api.menuclose((tic_mem*)core);
+
+    return mrb_nil_value();
+}
+
 static mrb_value mrb_pmem(mrb_state* mrb, mrb_value self)
 {
     (void)self;

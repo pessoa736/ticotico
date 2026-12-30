@@ -290,7 +290,7 @@ enum
 {
     ConsoleRow = TIC80_WIDTH / TIC_FONT_WIDTH,
     ConsoleRows = TIC80_HEIGHT / (TIC_FONT_HEIGHT + 1),
-    ConsoleSpan = ConsoleRow * ConsoleRows * 4, // the test's messages stay in the first screens
+    ConsoleSpan = ConsoleRow * ConsoleRows * 16, // the test's messages stay in the first screens
 };
 
 // Whether the console has put `text` in its buffer. The buffer is a screen of

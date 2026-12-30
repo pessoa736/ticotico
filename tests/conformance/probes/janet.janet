@@ -848,6 +848,60 @@
   (tic80/sync 32767 0 false)
   ))
 
+# ---- menuset
+
+(probe "menuset/all" (fn []
+  (tic80/menuset 10 "SOUND VOLUME" "LOW|HIGH" 1 5 true)
+  (tic80/menuget 10)
+  ))
+
+(probe "menuset/label-only" (fn []
+  (tic80/menuset 11 "NEW GAME")
+  (tic80/menuget 11)
+  ))
+
+(probe "menuset/keeps-value" (fn []
+  (tic80/menuset 10 "SOUND" "OFF|LOW|HIGH")
+  (tic80/menuget 10)
+  ))
+
+(probe "menuset/disabled" (fn []
+  (tic80/menuset 12 "LOCKED" "" -1 -1 false)
+  ))
+
+# ---- menuget
+
+(probe "menuget/no-item" (fn []
+  (tic80/menuget 63)
+  ))
+
+# ---- menudel
+
+(probe "menudel/item" (fn []
+  (tic80/menudel 10)
+  (tic80/menuget 10)
+  ))
+
+(probe "menudel/all" (fn []
+  (tic80/menudel)
+  ))
+
+# ---- menuopen
+
+(probe "menuopen/top" (fn []
+  (tic80/menuopen)
+  ))
+
+(probe "menuopen/item" (fn []
+  (tic80/menuopen 5)
+  ))
+
+# ---- menuclose
+
+(probe "menuclose/call" (fn []
+  (tic80/menuclose)
+  ))
+
 # ---- exit
 
 (probe "exit/call" (fn []

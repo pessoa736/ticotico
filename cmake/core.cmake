@@ -21,6 +21,7 @@ set(TIC80CORE_SRC
     ${TIC80CORE_DIR}/core/vms.c
     ${TIC80CORE_DIR}/core/vpu.c
     ${TIC80CORE_DIR}/core/draw.c
+    ${TIC80CORE_DIR}/core/menu.c
     ${TIC80CORE_DIR}/core/io.c
     ${TIC80CORE_DIR}/core/sound.c
     ${TIC80CORE_DIR}/tic.c

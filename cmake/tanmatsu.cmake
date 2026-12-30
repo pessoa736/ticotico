@@ -22,6 +22,7 @@ set(TIC80_TANMATSU_CORE_SRCS
     ${TIC80_SRC}/vqtdata.c
     ${TIC80_SRC}/core/core.c
     ${TIC80_SRC}/core/draw.c
+    ${TIC80_SRC}/core/menu.c
     ${TIC80_SRC}/core/io.c
     ${TIC80_SRC}/core/sound.c
     ${TIC80_SRC}/tic.c

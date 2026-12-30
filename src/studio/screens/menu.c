@@ -22,6 +22,7 @@
 
 #include "menu.h"
 #include "api.h"
+#include "fontmap.h"
 #include "studio/anim.h"
 #include "studio/icons.h"
 #include "studio/keyboard.h"
@@ -114,15 +115,30 @@ static void emptyDone(void* data)
     (void)data;
 }
 
+// Where the cursor cannot be: a blank line, or an item that is off.
+static bool skipped(const MenuItem* item)
+{
+    return *item->label == '\0' || item->disabled;
+}
+
+// The next item the cursor can be at, from pos on, or pos when there is none.
+static s32 nextItem(const Menu* menu, s32 pos, s32 step)
+{
+    for(s32 i = 0, at = pos; i < menu->count; i++)
+    {
+        at = (at + menu->count + step) % menu->count;
+
+        if(!skipped(&menu->items[at]))
+            return at;
+    }
+
+    return pos;
+}
+
 static void menuUpDone(void* data)
 {
     Menu* menu = data;
-    menu->pos = (menu->pos + (menu->count - 1)) % menu->count;
-    if(strcmp("", menu->items[menu->pos].label) == 0)
-    {
-        menuUpDone(data);
-        return;
-    }
+    menu->pos = nextItem(menu, menu->pos, -1);
     menu->anim.pos = 0;
     menu->anim.movie = resetMovie(&menu->anim.idle);
 }
@@ -130,12 +146,7 @@ static void menuUpDone(void* data)
 static void menuDownDone(void* data)
 {
     Menu* menu = data;
-    menu->pos = (menu->pos + (menu->count + 1)) % menu->count;
-    if(strcmp("", menu->items[menu->pos].label) == 0)
-    {
-        menuDownDone(data);
-        return;
-    }
+    menu->pos = nextItem(menu, menu->pos, +1);
     menu->anim.pos = 0;
     menu->anim.movie = resetMovie(&menu->anim.idle);
 }
@@ -211,6 +222,7 @@ static void drawBottomBar(Menu* menu, s32 x, s32 y)
 
 static void updateOption(MenuOption* option, s32 val, void* data)
 {
+    data = option->data ? option->data : data;
     option->pos = (option->pos + option->count + val) % option->count;
     option->set(data, option->pos);
     option->pos = option->get(data);
@@ -308,7 +320,7 @@ static void drawMenu(Menu* menu, s32 x, s32 y)
                 menuSfx(menu);
                 updateOption(option, +1, menu->data);
             }
-            else if(menu->items[menu->pos].handler)
+            else if(item->handler && !item->disabled)
                 onMenuItem(menu, item);
         }
 
@@ -337,7 +349,7 @@ static void drawMenu(Menu* menu, s32 x, s32 y)
         }
 
         bool down = false;
-        if(animIdle(menu) && !menu->view->pointerOwned && mouse_over(tic, &rect) && it->handler)
+        if(animIdle(menu) && !menu->view->pointerOwned && mouse_over(tic, &rect) && it->handler && !it->disabled)
         {
             MouseState* mouse = &menu->deps.mouse[tic_mouse_left];
 
@@ -356,19 +368,41 @@ static void drawMenu(Menu* menu, s32 x, s32 y)
             }
         }
 
+        // a tap on the option does what the A button does on it
+        const tic_rect value = {rect.x + menu->maxwidth.item + 2 * TIC_FONT_WIDTH, rect.y,
+                                it->option ? it->option->width : 0, TIC_FONT_HEIGHT};
+
+        if(it->option && !it->disabled && animIdle(menu) && !menu->view->pointerOwned &&
+           (mouse_over(tic, &rect) || mouse_over(tic, &value)))
+        {
+            MouseState* mouse = &menu->deps.mouse[tic_mouse_left];
+
+            ui_cursor(tic, tic_cursor_hand);
+
+            if(mouse_click(mouse, &rect) || mouse_click(mouse, &value))
+            {
+                menuSfx(menu);
+                updateOption(it->option, +1, menu->data);
+            }
+        }
+
         if(down)
             tic_api_print(tic, it->label, rect.x, rect.y + 1, tic_color_white, true, 1, false);
         else
-            printShadow(tic, it->label, rect.x, rect.y, tic_color_white);
+            printShadow(tic, it->label, rect.x, rect.y, it->disabled ? tic_color_light_grey : tic_color_white);
 
         if(it->option)
         {
-            drawOptionArrow(menu, it->option, rect.x + menu->maxwidth.item + TIC_FONT_WIDTH, rect.y, tic_icon_left, -1);
-            drawOptionArrow(menu, it->option,
-                            rect.x + menu->maxwidth.item + it->option->width + 2 * TIC_FONT_WIDTH, rect.y, tic_icon_right, +1);
+            const s32 left = rect.x + menu->maxwidth.item + TIC_FONT_WIDTH;
 
-            printShadow(tic, it->option->values[it->option->pos],
-                        rect.x + menu->maxwidth.item + 2 * TIC_FONT_WIDTH, rect.y, tic_color_yellow);
+            if(!it->disabled)
+            {
+                drawOptionArrow(menu, it->option, left, rect.y, tic_icon_left, -1);
+                drawOptionArrow(menu, it->option, left + TIC_FONT_WIDTH + it->option->width, rect.y, tic_icon_right, +1);
+            }
+
+            printShadow(tic, it->option->values[it->option->pos], left + TIC_FONT_WIDTH, rect.y,
+                        it->disabled ? tic_color_light_grey : tic_color_yellow);
         }
     }
 }
@@ -488,8 +522,12 @@ void menu_tick(Menu* menu)
             }
             else
             {
-                s32 pos = menu->pos + (input->mouse.scrolly < 0 ? +1 : -1);
-                menu->pos = CLAMP(pos, 0, menu->count - 1);
+                const s32 step = input->mouse.scrolly < 0 ? +1 : -1;
+                const s32 pos = nextItem(menu, menu->pos, step);
+
+                // the wheel stops at the ends
+                if((pos - menu->pos) * step > 0)
+                    menu->pos = pos;
             }
         }
     }
@@ -513,7 +551,18 @@ void menu_tick(Menu* menu)
     menu->ticks++;
 }
 
-void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos, MenuItemHandler back, void* data)
+// In characters, not in bytes: a cart's menu may have symbols.
+static s32 textWidth(const char* text)
+{
+    s32 count = 0;
+
+    for(; *text; text += tic_font_utf8_length(text))
+        count++;
+
+    return count * TIC_FONT_WIDTH;
+}
+
+static void setItems(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos, MenuItemHandler back, void* data)
 {
     const s32 size = sizeof menu->items[0] * rows;
 
@@ -531,9 +580,13 @@ void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos
     };
 
     memcpy(menu->items, items, size);
+
+    if(rows && skipped(&menu->items[menu->pos]))
+        menu->pos = nextItem(menu, menu->pos, +1);
+
     for(MenuItem *it = menu->items, *end = it + menu->count; it != end; ++it)
     {
-        it->width = (s32)(strlen(it->label) * TIC_FONT_WIDTH);
+        it->width = textWidth(it->label);
 
         if(it->option)
         {
@@ -542,7 +595,7 @@ void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos
 
             for(const char **opt = it->option->values, **optsEnd = opt + it->option->count; opt != optsEnd; ++opt)
             {
-                s32 len = (s32)(strlen(*opt) * TIC_FONT_WIDTH);
+                s32 len = textWidth(*opt);
 
                 if(it->option->width < len)
                     it->option->width = len;
@@ -551,11 +604,30 @@ void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos
                     menu->maxwidth.option = len;
             }
 
-            it->option->pos = it->option->get(menu->data);
+            it->option->pos = it->option->get(it->option->data ? it->option->data : menu->data);
         }
     }
+}
+
+void menu_init(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos, MenuItemHandler back, void* data)
+{
+    setItems(menu, items, rows, pos, backPos, back, data);
 
     menu->anim.movie = resetMovie(&menu->anim.start);
+}
+
+void menu_update(Menu* menu, const MenuItem* items, s32 rows, s32 pos, s32 backPos)
+{
+    const s32 ticks = menu->ticks;
+
+    setItems(menu, items, rows, pos, backPos, menu->back, menu->data);
+
+    menu->ticks = ticks;
+}
+
+s32 menu_pos(const Menu* menu)
+{
+    return menu->pos;
 }
 
 bool menu_back(Menu* menu)

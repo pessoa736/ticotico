@@ -1588,6 +1588,71 @@ static SQInteger squirrel_trace(HSQUIRRELVM vm)
     return 0;
 }
 
+static bool menuGiven(HSQUIRRELVM vm, s32 index)
+{
+    return sq_gettop(vm) >= index && sq_gettype(vm, index) != OT_NULL;
+}
+
+static s32 menuNumber(HSQUIRRELVM vm, s32 index)
+{
+    return menuGiven(vm, index) ? getSquirrelNumber(vm, index) : -1;
+}
+
+static SQInteger squirrel_menuset(HSQUIRRELVM vm)
+{
+    tic_core* core = getSquirrelCore(vm);
+
+    if(!menuGiven(vm, 2) || !menuGiven(vm, 3))
+        return sq_throwerror(vm, "invalid params, menuset(id, label, [values], [pos], [parent], [enabled])\n");
+
+    const s32 pos = menuNumber(vm, 5);
+    const s32 parent = menuNumber(vm, 6);
+    SQBool enabled = SQTrue;
+
+    if(menuGiven(vm, 7))
+        sq_tobool(vm, 7, &enabled);
+
+    // the texts go on the stack, after the arguments
+    const char* values = menuGiven(vm, 4) ? printString(vm, 4) : "";
+    const char* label = printString(vm, 3);
+
+    core->api.menuset((tic_mem*)core, getSquirrelNumber(vm, 2), label, values, pos, parent, enabled != SQFalse);
+
+    return 0;
+}
+
+static SQInteger squirrel_menuget(HSQUIRRELVM vm)
+{
+    tic_core* core = getSquirrelCore(vm);
+    sq_pushinteger(vm, core->api.menuget((tic_mem*)core, menuNumber(vm, 2)));
+
+    return 1;
+}
+
+static SQInteger squirrel_menudel(HSQUIRRELVM vm)
+{
+    tic_core* core = getSquirrelCore(vm);
+    core->api.menudel((tic_mem*)core, menuNumber(vm, 2));
+
+    return 0;
+}
+
+static SQInteger squirrel_menuopen(HSQUIRRELVM vm)
+{
+    tic_core* core = getSquirrelCore(vm);
+    core->api.menuopen((tic_mem*)core, menuNumber(vm, 2));
+
+    return 0;
+}
+
+static SQInteger squirrel_menuclose(HSQUIRRELVM vm)
+{
+    tic_core* core = getSquirrelCore(vm);
+    core->api.menuclose((tic_mem*)core);
+
+    return 0;
+}
+
 static SQInteger squirrel_pmem(HSQUIRRELVM vm)
 {
     SQInteger top = sq_gettop(vm);

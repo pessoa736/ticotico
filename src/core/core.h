@@ -274,6 +274,24 @@ typedef struct
     s32 lines;                         // those line breaks
 } tic_cart_file;
 
+// The GAME MENU a cart makes of its "menu:" line and with menuset() (menu.c).
+enum
+{
+    TIC_MENU_ITEMS = 64,
+    TIC_MENU_LABEL = 64,
+    TIC_MENU_VALUES = 256,
+};
+
+typedef struct
+{
+    bool used;
+    bool disabled;
+    s32 parent; // -1 at the top
+    s32 pos;    // which of the values
+    char label[TIC_MENU_LABEL];
+    char values[TIC_MENU_VALUES]; // "OFF|ON"
+} tic_menu_item;
+
 typedef struct tic_core
 {
     tic_mem memory; // it should be first
@@ -330,6 +348,19 @@ typedef struct tic_core
         // until then, used counts vectors nobody holds any more.
         s32 held;
     } vpu;
+
+    // The GAME MENU: its items by id, and what the cart asked of the host.
+    struct
+    {
+        tic_menu_item items[TIC_MENU_ITEMS];
+        u32 changes; // one more with each change of an item
+
+        bool open;   // menuopen(), until the host takes it
+        s32 openId;  // of this item's submenu, -1 for the top
+        s32 openRow; // the item just chosen, for the cursor, or -1
+        bool close;  // menuclose()
+        s32 chosen;  // while MENU() runs, the item it was called for, or -1
+    } menu;
 
     struct
     {
@@ -441,6 +472,45 @@ const char* tic_core_keep_string(tic_mem* memory, const char* string);
 // True while a VM starts for a file another one requires: a library, with no
 // TIC of its own.
 bool tic_core_starting_library(tic_mem* memory);
+
+// The GAME MENU as the cart's "menu:" line has it: where every run starts, and
+// what a host shows of a cart that is not running.
+void tic_core_menu_load(tic_mem* memory);
+
+// The items one submenu shows, -1 for the top, by id: how many, up to
+// TIC_MENU_ITEMS of them in `ids` unless it is NULL.
+s32 tic_core_menu_list(tic_mem* memory, s32 parent, s32* ids);
+
+// The item, or NULL when there is none with that id.
+const tic_menu_item* tic_core_menu_item(tic_mem* memory, s32 id);
+
+// The player moved an item to another of its values.
+void tic_core_menu_move(tic_mem* memory, s32 id, s32 pos);
+
+// The values of an item: how many, and one of them in `text`.
+s32 tic_core_menu_count(const tic_menu_item* item);
+void tic_core_menu_value(const tic_menu_item* item, s32 pos, char* text, size_t size);
+
+// Whether the cart asked for its menu since the last time, and where to open
+// it: the parent it shows and the item under the cursor, -1 for the first.
+bool tic_core_menu_asked(tic_mem* memory, s32* parent, s32* row);
+
+// Calls the running cart's MENU().
+void tic_core_menu_call(tic_mem* memory, s32 id);
+
+// What the cart did in a MENU() called over its pause.
+typedef enum
+{
+    TIC_MENU_STAY,
+    TIC_MENU_CLOSE,  // menuclose()
+    TIC_MENU_RESET,  // reset(): it starts again when it resumes
+    TIC_MENU_EXIT,   // exit()
+    TIC_MENU_FAILED, // an error, which the host was told
+} tic_menu_result;
+
+// Calls MENU() of a paused cart, in the memory and the state it was paused
+// with, and leaves the host's screen as it was.
+tic_menu_result tic_core_menu_call_paused(tic_mem* memory, s32 id);
 
 void tic_core_tick_io(tic_mem* memory);
 void tic_core_set_keyboard_state(tic_mem* memory, const bool* keys);

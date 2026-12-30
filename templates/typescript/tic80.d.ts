@@ -108,6 +108,21 @@ declare function tstamp(): number;
 declare function exit(): void;
 declare function reset(): void;
 
+// the game menu
+/**
+ * Creates or changes an item of the GAME MENU, by its id, 0 to 63. values is what it can be, as "OFF|ON"; pos which
+ * of them it starts at, -1 to keep; parent the id of the item it is inside. MENU(index) gets the id.
+ */
+declare function menuset(id: number, label: unknown, values?: string, pos?: number, parent?: number, enabled?: boolean): void;
+/** Which of its values an item is at, from 0, or -1. */
+declare function menuget(id: number): number;
+/** Removes an item and what is inside it, or all of them. */
+declare function menudel(id?: number): void;
+/** Pauses the game and opens its menu, or an item's submenu. */
+declare function menuopen(id?: number): void;
+/** In MENU(index), after a value changed: back to the game. */
+declare function menuclose(): void;
+
 /**
  * This fork's vVPU: count vectors of dim floats, in its own 64 KB RAM. A vector is a batch of one,
  * a matrix a batch whose vectors are its rows. N is the dimension, for reading the code.
