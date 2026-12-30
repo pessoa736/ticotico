@@ -212,6 +212,7 @@ include(cmake/janet.cmake)
 include(cmake/gravity.cmake)
 include(cmake/forth.cmake)
 include(cmake/miniscript.cmake)
+include(cmake/rhai.cmake)
 
 include(cmake/runtime_versions.cmake)
 

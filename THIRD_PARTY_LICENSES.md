@@ -197,6 +197,23 @@ Copyright (c) 2019 Jonathan Dearborn
 
 The MIT license text is included in `LICENSES/MIT.txt`.
 
+## Rhai
+Project: https://github.com/rhaiscript/rhai  
+License: MIT or Apache-2.0  
+Copyright (c) 2016-2026 the Rhai contributors  
+
+Only the builds with `-DBUILD_WITH_RHAI=ON` have it. cargo takes it from
+crates.io, unmodified, at the version in `src/api/rhai/Cargo.lock`, with what it
+uses: ahash, bitflags, cfg-if, const-random, getrandom, libc, num-traits,
+once_cell, portable-atomic, smallvec, static_assertions and thin-vec (MIT or
+Apache-2.0), zerocopy (BSD-2-Clause, Apache-2.0 or MIT) and the Rust standard
+library (MIT or Apache-2.0). The MIT and Apache texts are in
+`LICENSES/MIT.txt` and `LICENSES/Apache-2.0.txt`.
+
+One of them, smartstring, is under the Mozilla Public License 2.0: its source is
+at https://github.com/bodil/smartstring, and the text in
+`LICENSES/MPL-2.0.txt`.
+
 ## Squirrel
 Project: https://github.com/albertodemichelis/squirrel  
 License: MIT  

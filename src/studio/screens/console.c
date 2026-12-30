@@ -405,6 +405,15 @@ static const char* LicenseText =
     "its own license. Its source is at https://github.com/libgit2/libgit2, and the "
     "whole text in THIRD_PARTY_LICENSES.md."
 #endif
+#if defined(TIC_BUILD_WITH_RHAI)
+    "\n\n"
+    "## Rhai\n"
+    "\n"
+    "The rhai language is Rhai, by the Rhai contributors, under the MIT license or "
+    "Apache-2.0. It uses smartstring, Copyright Bodil Stokke, under the Mozilla Public "
+    "License 2.0, whose source is at https://github.com/bodil/smartstring. The rest is "
+    "in THIRD_PARTY_LICENSES.md."
+#endif
     ;
 
 static const struct StartupOption
@@ -3441,8 +3450,43 @@ static void onExport_macintel(Console* console, const char* param, const char* f
     exportNativeGame(console, filename, "macintel", params);
 }
 
+#if defined(TIC_BUILD_WITH_RHAI)
+// The web player has every language but Rhai, so a cart with a file in it
+// would only open there to show an error.
+static bool usesRhai(tic_mem* tic)
+{
+    const tic_script* main = tic_get_script(tic);
+
+    if(strcmp(main->name, "rhai") == 0)
+        return true;
+
+    for(const char* line = tic->cart.code.data; line; line = strchr(line, '\n'))
+    {
+        line += *line == '\n';
+
+        s32 size = 0;
+        const char* name = tic_script_file_line(line, &size);
+        const tic_script* script = name ? tic_script_for_file(name, size, main, name + size) : NULL;
+
+        if(script && strcmp(script->name, "rhai") == 0)
+            return true;
+    }
+
+    return false;
+}
+#endif
+
 static void onExport_html(Console* console, const char* param, const char* filename, ExportParams params)
 {
+#if defined(TIC_BUILD_WITH_RHAI)
+    if(usesRhai(console->tic))
+    {
+        printError(console, "\nthe web player doesn't have Rhai yet");
+        commandDone(console);
+        return;
+    }
+#endif
+
     exportGame(console, getFilename(filename, ".zip"), param, onHtmlExportGet, params);
 }
 

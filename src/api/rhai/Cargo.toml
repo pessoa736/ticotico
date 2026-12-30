@@ -1,0 +1,24 @@
+# The Rhai language for Ticotico (cmake/rhai.cmake builds it): a static library
+# that src/api/rhai.c links, with the engine and nothing of the console.
+
+[package]
+name = "tic80rhai"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+# internals: on_parse_token and AST::new, which Rhai may change in any version
+rhai = { version = "=1.28.0", features = ["internals"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+
+[workspace]

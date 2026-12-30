@@ -117,6 +117,7 @@ jobs:
             cat <<'NOTES'
           They run what the official TIC-80 does not: carts with several files in
           different languages, Lua 5.5 (`-- lua: 5.5`) and TypeScript (`// script: ts`).
+          The ones for Windows, Linux and macOS also run Rhai (`// script: rhai`).
           A cart that only uses what the official one has runs on both.
 
           - Windows, Linux and macOS: unzip and run `ticotico`. They are not signed:

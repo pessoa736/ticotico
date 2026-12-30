@@ -62,6 +62,13 @@ if(BUILD_TESTS)
         tic80_add_test(multi-test)
     endif()
 
+    if(BUILD_WITH_RHAI AND BUILD_WITH_LUA)
+        # Rhai's own: the cart's variables, files, vectors, clock and errors.
+        add_executable(rhai-test ${CMAKE_SOURCE_DIR}/tests/rhai.c)
+        target_link_libraries(rhai-test PRIVATE tic80core)
+        tic80_add_test(rhai-test)
+    endif()
+
     if(BUILD_WITH_MOON)
         # The MoonScript binding's outline: the parser alone, no runtime.
         add_executable(moon-outline-test
@@ -412,6 +419,9 @@ if(BUILD_TESTS)
     # compiled under the same condition. Of git it has only the command.
     # `install` puts the TypeScript compiler on the disk and runs none.
     target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1 TIC_TYPECHECK)
+    if(BUILD_WITH_RHAI)
+        target_compile_definitions(console-test PRIVATE TIC_BUILD_WITH_RHAI)
+    endif()
     target_link_libraries(console-test PRIVATE tic80core zip zlib)
     tic80_add_test(console-test)
 
