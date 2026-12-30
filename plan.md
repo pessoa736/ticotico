@@ -485,6 +485,44 @@ O README do `master` ainda é o do TIC-80: manda baixar o TIC-80, comprar a vers
 
 Fica no PC. No Android e na web não há como um assistente abrir o programa assim.
 
+## Celular
+
+O app do Android é hoje o programa do PC com o dedo no lugar do mouse. Fotografei todas as telas em 29/12, numa janela de 720x1520 com a mesma camada de toque do Android. As medidas em dp supõem um celular de 360 dp de largura, o mais comum.
+
+| Hoje | Medida | O que atrapalha |
+| --- | --- | --- |
+| Imagem do programa | Um quarto da tela em pé | O resto é preto ou teclado |
+| Teclado | Mais de um terço da tela; aparece em todo editor | Nos sprites, no mapa e nos sons, quase não serve |
+| Tecla | 33 dp de largura, em 11 colunas | É um teclado de PC inteiro, com F1 a F12. O Android recomenda [48 dp](https://support.google.com/accessibility/android/answer/7101858) para o que se toca |
+| Ícones do editor de sprites | 11 dp | Um quarto do recomendado, em cada lado |
+| Botão direito e roda do mouse | Não existem no toque | Pegar a segunda cor, andar no mapa e rolar listas dependem deles |
+| `"`, `:` e outros símbolos | Dois dedos | SHIFT só vale enquanto está apertado |
+| Botão com o desenho do teclado | Não faz nada | Ele deveria esconder o teclado |
+| Celular deitado | Nenhum teclado | Não dá para escrever |
+
+### Regras de desenho
+
+O que faz o programa parecer o TIC-80 é o pixel, não a tela de 240x136. Por isso:
+
+1. **Um tamanho de pixel só**, sempre inteiro, em tudo: imagem, barra, teclado. Nada de letra ou ícone do Android por cima.
+2. **Mesma fonte, mesma paleta e mesmos ícones**, tirados do cart de configuração (`config.js`), aumentados em 2 vezes onde o dedo precisa.
+3. **Mesmos nomes e lugares**: CODE, SPRITE, MAP, SFX e MUSIC, na mesma ordem. Quem sabe usar no PC sabe usar aqui.
+4. **Sem gesto escondido.** Todo gesto tem também um botão à vista.
+5. **O que se toca tem pelo menos 48 dp num dos lados**, e 36 dp no outro, como nos teclados de celular.
+6. **O jogo não muda.** O cart continua vendo 240x136, e o PC continua igual.
+
+![Hoje e a proposta, no código e nos sprites](img/celular.png)
+
+No esboço, a tecla passa a 36 por 48 dp, a ferramenta do sprite a 51 por 57 dp, e o código à vista vai de 18 para 26 linhas, com a mesma letra. É um desenho com a fonte, as cores e os ícones de verdade, não o programa rodando. Ele sai de `celular/esboco.py`, nos arquivos do projeto.
+
+### Como fazer
+
+- **Partes 1 e 2** ficam na camada que já desenha o teclado e os botões (`src/system/sokol/controls.c`). Ela serve o Android e a web, então os dois ganham juntos.
+- **Parte 3** é a cara: os editores desenham em posições fixas de uma tela de 240x136. A ideia é o estúdio ter uma tela própria, mais alta, só fora do jogo, e cada editor ganhar uma segunda disposição, sem mexer na do PC. Antes de começar, um protótipo só com o código, para saber o custo.
+- **Cada parte** é conferida na janela de toque do PC e depois num celular de verdade, porque o tamanho do dedo não se testa no PC.
+
+A decidir na hora: se o teclado do próprio Android pode ser usado no lugar do nosso (acentos e corretor, mas outra cara), e o que o toque longo faz no código, onde ele também pode selecionar.
+
 ## Ordem de trabalho
 
 A ordem do que falta, com as tarefas, está no [ROADMAP.md](ROADMAP.md#ordem); o que já foi feito, no [CHANGELOG.md](CHANGELOG.md). Esta é de 26 de dezembro:

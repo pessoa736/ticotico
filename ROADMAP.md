@@ -11,11 +11,12 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
-| 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 5 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
-| 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
-| 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 4 | [21. Celular](#21-celular) | Tudo; o plano e o esboço estão prontos | Um celular, para conferir cada parte |
+| 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 6 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
+| 7 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 8 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
+| 9 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a qualidade de vida (17) e o README (16).
@@ -58,6 +59,44 @@ A caixa de sugestões, a cor dos tipos, a checagem do TypeScript e a do Lua pelo
 - [ ] Decidir se o `typescript.js` passa a vir embutido (hoje é um arquivo que você põe em `typescript/`; trocar é mexer só em `typeckLoadCompiler`)
 
 **Pronto quando** a checagem estiver medida num celular.
+
+### 21. Celular
+
+Pedida em 29 de dezembro: usar o app no celular com conforto, sem perder a identidade nem a cara do TIC-80. Os problemas medidos, as regras de desenho e o esboço estão no [plano](plan.md#celular). Cada parte abaixo já serve sozinha, e nenhuma muda o PC nem a tela de 240x136 dos jogos.
+
+![Hoje e a proposta, no código e nos sprites](img/celular.png)
+
+**Parte 1: tirar o que atrapalha.** Mudanças pequenas, sem desenho novo.
+
+- [ ] Teclado da tela só onde se digita: console, código e campos de texto. Hoje ele cobre metade da tela também nos sprites, no mapa e nos sons
+- [ ] O botão com o desenho do teclado, no canto de baixo, passa a mostrar e esconder ele: hoje não faz nada. E o teclado não some mais sozinho depois de 10 segundos no meio do código
+- [ ] SHIFT, CTRL e ALT que ficam presos com um toque, para não precisar de dois dedos
+- [ ] Toque longo no lugar do botão direito, e dois dedos no lugar da roda do mouse: hoje, no toque, essas funções não existem
+- [ ] Teclado com o celular deitado, onde hoje não há nenhum
+- [ ] O ponteiro do mouse não aparece quando você usa o dedo
+
+**Parte 2: escrever código.**
+
+- [ ] Teclado novo, de 10 colunas, com teclas mais altas, camada de números e símbolos, e uma fileira com o que o código mais usa: `( ) [ ] = " ' , . :`
+- [ ] As sugestões do editor viram uma fileira tocável em cima do teclado
+- [ ] Arrastar na barra de espaço move o cursor; tocar duas vezes seleciona a palavra, com COPY, CUT e PASTE à vista
+- [ ] Segurar uma tecla mostra os símbolos ligados a ela, e uma vibração curta, que dá para desligar
+
+**Parte 3: a tela em pé inteira.**
+
+- [ ] O estúdio desenha numa tela mais alta quando o celular está em pé: a mesma largura de 240 pixels, com a altura que sobrar
+- [ ] Barra de cima para o dedo: as abas, o resto do menu e RUN sempre à vista
+- [ ] Código, depois sprites, mapa, sons, música, git e o console, um de cada vez. Os que ainda não mudaram seguem como hoje
+- [ ] Pinça para aproximar no sprite e no mapa
+
+**Parte 4: abrir e jogar.**
+
+- [ ] Uma tela inicial com os carts em figuras, os recentes primeiro, e NEW, sem precisar digitar `load`
+- [ ] Botões do jogo com tamanho, lugar e transparência à escolha, e só os que o cart usa
+- [ ] Jogo deitado ocupando a tela toda, com os botões por cima, se você quiser
+- [ ] Mandar o cart para outro app e abrir um `.tico` recebido
+
+**Pronto quando** você faz um jogo pequeno inteiro só no celular, do NEW ao RUN, com sprite, som e código, sem teclado nem mouse de verdade e sem errar botão.
 
 ### 6. Projeto num repo git
 
