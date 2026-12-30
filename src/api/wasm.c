@@ -26,6 +26,7 @@
 //define dbg(...)
 
 #include "tools.h"
+#include "wasmmeter.h"
 
 #include <ctype.h>
 
@@ -43,6 +44,7 @@ typedef float f32;
 #include "m3_exception.h"
 #include "m3_env.h"
 #include "m3_core.h"
+#include "m3_compile.h"
 
 IM3Function BDR_function;
 IM3Function SCN_function;
@@ -166,8 +168,36 @@ static tic_core* getWasmCore(IM3Runtime ctx)
     return (tic_core*)ctx->userdata;
 }
 
-// A host that wants the cart to end (core.h) is heard at every call of the API:
-// a loop that calls none of it, in a module, has nothing that asks.
+// The module's cycle counter (wasmmeter.h), when it has one.
+static struct
+{
+    bool on;
+    u32 global;
+} Meter;
+
+enum
+{
+    // a module that may be told to end asks each time it used this many
+    // instructions, which takes some milliseconds
+    WASM_ASK_STEP = 1 << 20,
+};
+
+// Gives the clock (core.h) what the module used since the last time.
+static void takeCycles(tic_core* core)
+{
+    IM3Runtime runtime = core->currentVM;
+
+    if(!Meter.on || !runtime || !runtime->modules)
+        return;
+
+    M3Global* counter = &runtime->modules->globals[Meter.global];
+
+    core->clock.used += (u64)counter->i64Value;
+    counter->i64Value = 0;
+}
+
+// A host that wants the cart to end (core.h) is heard at every call of the API,
+// and by a loop that calls none of it when its module is metered.
 static M3Result stopAsked(IM3Runtime runtime)
 {
     const tic_core* core = getWasmCore(runtime);
@@ -186,6 +216,17 @@ static M3Result stopAsked(IM3Runtime runtime)
     {                              \
         return stopAsked(runtime); \
     }
+
+m3ApiRawFunction(wasmtic_meter)
+{
+    (void)_ctx;
+    (void)_sp;
+    (void)_mem;
+
+    takeCycles(getWasmCore(runtime));
+
+    m3ApiSuccess();
+}
 
 m3ApiRawFunction(wasmtic_line)
 {
@@ -1607,8 +1648,13 @@ void deinitWasmRuntime(IM3Runtime runtime)
     IM3Environment env = runtime->environment;
     printf("deiniting env %p\n", env);
 
+    // a metered module is a copy, which the runtime reads until its end
+    void* metered = Meter.on && runtime->modules ? (void*)runtime->modules->wasmStart : NULL;
+    Meter.on = false;
+
     m3_FreeRuntime(runtime);
     m3_FreeEnvironment(env);
+    free(metered);
 }
 
 static void closeWasm(tic_mem* tic)
@@ -1698,11 +1744,25 @@ static bool initWasm(tic_mem* tic, const char* code)
     // int fsize = TIC_BINARY_SIZE;
     int fsize = tic->cart.binary.size;
 
+    // the clock of old consoles, and the host that may stop the cart
+    WasmMeter meter = {0};
+    Meter.on = false;
+
+    if(core->clock.budget || core->stop)
+        meter = wasm_meter(wasmcode, (u32)fsize, core->stop ? WASM_ASK_STEP : 0);
+
+    if(meter.data)
+    {
+        wasmcode = meter.data;
+        fsize = (int)meter.size;
+    }
+
     IM3Module module;
     M3Result result = m3_ParseModule(runtime->environment, &module, wasmcode, fsize);
 
     if(result)
     {
+        free(meter.data);
         core->data->error(core->data->data, result);
         return false;
     }
@@ -1710,8 +1770,29 @@ static bool initWasm(tic_mem* tic, const char* code)
     result = m3_LoadModule(runtime, module);
     if(result)
     {
+        free(meter.data);
         core->data->error(core->data->data, result);
         return false;
+    }
+
+    Meter.on = meter.data != NULL;
+    Meter.global = meter.global;
+
+    if(meter.data && core->stop)
+        result = CompileRawFunction(module, &module->functions[meter.function], (const void*)wasmtic_meter, NULL);
+
+    if(result)
+    {
+        core->data->error(core->data->data, result);
+        return false;
+    }
+
+    if(!meter.data && core->clock.budget)
+    {
+        core->data->trace(core->data->data, "clock: the WASM module cannot be counted, so it runs free\n", tic_color_yellow);
+
+        if(!core->files.library(tic))
+            core->clock.budget = 0;
     }
 
     // A module that uses no memory imports none, and loading it gave the
@@ -1808,6 +1889,7 @@ static bool callWasm(tic_mem* tic, const char* name, const tic_value* args, s32 
     }
 
     M3Result error = m3_Call(func, argc, argv);
+    takeCycles(core);
 
     if(error)
     {
@@ -1848,6 +1930,7 @@ static void callWasmTick(tic_mem* tic)
     }
 
     M3Result res = m3_CallV(TIC_function);
+    takeCycles(core);
     if(res)
     {
         core->data->error(core->data->data, trapText(res));
@@ -1898,6 +1981,7 @@ static void callWasmIntFunc(tic_mem* tic, IM3Function func, s32 value, void* dat
     }
 
     M3Result res = m3_CallV(func, value);
+    takeCycles(core);
     if(res)
     {
         core->data->error(core->data->data, trapText(res));

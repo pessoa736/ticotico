@@ -570,18 +570,106 @@ static void testRust(tic_mem* tic)
     assert(job);
     ccompile_cancel(job);
 
-    // the cart of `new rust` came with the module of its source
-    const tic_script* script = scriptNamed("rust");
-    memset(&tic->cart, 0, sizeof tic->cart);
-    static u8 demo[TIC_BINARY_SIZE * 4];
-    const s32 unpacked = tic_tool_unzip(demo, sizeof demo, script->demo.data, script->demo.size);
-    assert(unpacked > 0);
-    tic_cart_load(&tic->cart, demo, unpacked);
-    assert(!ccompile_needed(&tic->cart, script, true));
-    run(tic, 2);
-    assert(!*Error);
-
     puts("ccompile Rust ok");
+}
+
+// The carts of `new c` and `new rust` came with the module of their source.
+static void testDemos(tic_mem* tic)
+{
+    static const char* const Names[] = {"c", "rust"};
+
+    for(size_t i = 0; i < COUNT_OF(Names); i++)
+    {
+        const tic_script* script = scriptNamed(Names[i]);
+        static u8 demo[TIC_BINARY_SIZE * 4];
+        const s32 unpacked = tic_tool_unzip(demo, sizeof demo, script->demo.data, script->demo.size);
+        assert(unpacked > 0);
+
+        memset(&tic->cart, 0, sizeof tic->cart);
+        tic_cart_load(&tic->cart, demo, unpacked);
+        assert(!ccompile_needed(&tic->cart, script, true));
+
+        run(tic, 2);
+        assert(!*Error && !*Trace);
+        assert(((tic_core*)tic)->clock.used > 0 && ((tic_core*)tic)->clock.budget == 59667);
+    }
+
+    puts("ccompile demos ok");
+}
+
+// The clock: the same frame, too long for it, costs about the same frames in
+// Lua, C and Rust.
+static void testClock(tic_mem* tic)
+{
+    static const struct
+    {
+        CLanguage language;
+        const char* code;
+    } Carts[] = {
+        {CLanguage_None,
+         "-- script: lua\n"
+         "-- clock: 0.358\n"
+         "n = 0\n"
+         "function TIC()\n"
+         "  n = n + 1\n"
+         "  if n == 1 then local s = 1 for i = 1, 20000 do s = (s * 3 ~ i) & 0xffffff end poke(0, s & 255) end\n"
+         "end\n"},
+        {CLanguage_C,
+         "// script: c\n"
+         "// clock: 0.358\n"
+         "#include \"tic80.h\"\n"
+         "int n;\n"
+         "WASM_EXPORT(\"TIC\") void TIC(void)\n"
+         "{\n"
+         "    if(++n > 1) return;\n"
+         "    int s = 1;\n"
+         "    for(int i = 1; i <= 20000; i++) s = (s * 3 ^ i) & 0xffffff;\n"
+         "    poke(0, s & 255, 8);\n"
+         "}\n"},
+        {CLanguage_Rust,
+         "// script: rust\n"
+         "// clock: 0.358\n"
+         "mod tic80;\n"
+         "static mut N: i32 = 0;\n"
+         "#[unsafe(export_name = \"TIC\")]\n"
+         "pub fn tic() {\n"
+         "    unsafe { N += 1; if N > 1 { return; } }\n"
+         "    let mut s = 1;\n"
+         "    for i in 1..=20000 { s = (s * 3 ^ i) & 0xffffff; }\n"
+         "    unsafe { tic80::poke(0, (s & 255) as u8); }\n"
+         "}\n"},
+    };
+
+    const tic_core* core = (tic_core*)tic;
+    u64 lua = 0;
+
+    for(size_t i = 0; i < COUNT_OF(Carts); i++)
+    {
+        if(Carts[i].language != CLanguage_None && !ccompile_available(Carts[i].language))
+            continue;
+
+        memset(&tic->cart, 0, sizeof tic->cart);
+        snprintf(tic->cart.code.data, sizeof tic->cart.code.data, "%s", Carts[i].code);
+
+        static char output[16384];
+
+        if(Carts[i].language != CLanguage_None && !ccompile_run(&tic->cart, tic_get_script(tic), false, output, sizeof output))
+        {
+            fprintf(stderr, "compile failed:\n%s\n", output);
+            assert(false);
+        }
+
+        run(tic, 40);
+        assert(!*Error && !*Trace && core->clock.budget == 5967);
+
+        const u64 skipped = core->clock.skipped;
+
+        if(i == 0)
+            lua = skipped;
+
+        assert(skipped >= 6 && skipped <= lua + 6 && skipped + 6 >= lua);
+        printf("ccompile clock %s ok (%u frames skipped)\n", tic_get_script(tic)->name, (unsigned)skipped);
+    }
 }
 
 int main(void)
@@ -602,6 +690,8 @@ int main(void)
 
     testCompile(tic);
     testRust(tic);
+    testClock(tic);
+    testDemos(tic);
 
     tic_core_close(tic);
     puts("ccompile tests passed");

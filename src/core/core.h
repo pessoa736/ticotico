@@ -310,8 +310,8 @@ typedef struct tic_core
 
     // Set by a host that runs a cart with nobody at the ESC key, and turned
     // true by it to end a TIC that does not return: the Lua family, JS and
-    // TypeScript then fail with an error on the line they are at. NULL, as in
-    // the studio, asks nothing of them.
+    // TypeScript then fail with an error on the line they are at, and WASM
+    // with one that names none. NULL, as in the studio, asks nothing of them.
     const volatile bool* stop;
 
     // The vVPU's own 64 KB (vpu.h), in words for the floats' alignment.
@@ -409,8 +409,8 @@ const tic_cart_file* tic_core_find_file(tic_mem* memory, const char* name);
 // number, or not from 0.01 to 1000).
 u64 tic_core_clock_budget(const char* mhz);
 
-// The language counts cycles for the clock: the Lua family, JS and
-// TypeScript, for now.
+// The language counts cycles for the clock: the Lua family, JS, TypeScript and
+// WASM, with C and Rust in it.
 bool tic_core_clock_counted(const tic_script* script);
 
 // A new cart keeps the pace of an old console: puts a "clock: 3.58" line after

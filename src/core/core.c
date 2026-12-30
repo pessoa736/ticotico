@@ -719,7 +719,7 @@ u64 tic_core_clock_budget(const char* mhz)
 
 bool tic_core_clock_counted(const tic_script* script)
 {
-    static const char* const Counted[] = {"lua", "lua55", "fennel", "moon", "yue", "js", "ts"};
+    static const char* const Counted[] = {"lua", "lua55", "fennel", "moon", "yue", "js", "ts", "wasm", "c", "rust"};
 
     for(size_t i = 0; script && i < COUNT_OF(Counted); i++)
         if(strcmp(script->name, Counted[i]) == 0)

@@ -2,6 +2,7 @@
 // author: game developer, email, etc.
 // desc:   C, compiled to WASM by the clang of your PC
 // script: c
+// clock:  3.58
 
 #include "tic80.h"
 

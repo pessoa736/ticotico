@@ -5,6 +5,7 @@
 // license: MIT License (change this to your license of choice)
 // version: 0.1
 // script: rust
+// clock:  3.58
 
 mod tic80;
 use tic80::*;

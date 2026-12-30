@@ -271,6 +271,14 @@ if(BUILD_TESTS)
         target_include_directories(cartfiles-test PRIVATE ${CMAKE_SOURCE_DIR}/src)
         tic80_add_test(cartfiles-test)
 
+        # WASM's cycles, counted for the old consoles' clock.
+        if(BUILD_WITH_WASM)
+            add_executable(wasm-clock-test ${CMAKE_SOURCE_DIR}/tests/wasm_clock.c)
+            target_link_libraries(wasm-clock-test PRIVATE wasm tic80core)
+            target_include_directories(wasm-clock-test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+            tic80_add_test(wasm-clock-test)
+        endif()
+
         # C and Rust: the compiler driver, and, where clang and rustc can, carts
         # compiled and run.
         if(BUILD_WITH_WASM AND BUILD_WITH_C AND BUILD_WITH_RUST)
