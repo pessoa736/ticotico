@@ -780,40 +780,6 @@ static Files* openFiles(git_repository* repo, const git_tree* tree)
     return files;
 }
 
-// The language of the repository's main file; main without one.
-static const tic_script* mainOf(Files* files, const tic_script* main)
-{
-    const tic_script* found = main;
-
-    for(s32 i = 0; i < files->count; i++)
-    {
-        const char* path = files->files[i].path;
-        const s32 size = (s32)strlen(path);
-
-        if(strncmp(path, "main.", 5) != 0 || tic_script_data_file(path, size))
-            continue;
-
-        if(main && main->fileExtension && strcmp(path + 4, main->fileExtension) == 0)
-            return main;
-
-        // the blob has no terminator, and the language's version is read from
-        // the header as a string
-        const git_blob* blob = files->files[i].blob;
-        const size_t length = (size_t)git_blob_rawsize(blob);
-        char* text = malloc(length + 1);
-
-        if(text)
-        {
-            memcpy(text, git_blob_rawcontent(blob), length);
-            text[length] = '\0';
-            found = tic_script_for_file(path, size, main, text);
-            free(text);
-        }
-    }
-
-    return found;
-}
-
 bool tic_git_has_cart(tic_git* git)
 {
     git_commit* head = headCommit(git->repo);
@@ -845,7 +811,7 @@ static bool loadCommit(tic_git* git, git_commit* commit, tic_cartridge* cart, co
             paths[i] = files->files[i].path;
 
         char error[TIC_TREE_PATH];
-        done = tic_cart_tree_load(cart, mainOf(files, main), paths, files->count, getFile, files, error);
+        done = tic_cart_tree_load(cart, tic_cart_tree_main(main, paths, files->count, getFile, files), paths, files->count, getFile, files, error);
 
         if(!done)
             snprintf(result->error, sizeof result->error, "can't read %s", error);

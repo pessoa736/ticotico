@@ -40,6 +40,7 @@
 #include "studio/helptext.h"
 #include "studio/typecheck.h"
 #include "studio/typeckfiles.h"
+#include "studio/cartdir.h"
 #include "zip.h"
 #include "retro_endianness.h"
 #include "runtime_versions.h"
@@ -1186,6 +1187,8 @@ static inline tic_cartridge* newCart()
     return malloc(sizeof(tic_cartridge));
 }
 
+static void onProjectConfirmed(Console* console, const void* data);
+
 typedef struct
 {
     Console* console;
@@ -1219,6 +1222,15 @@ static void onLoadDone(const char* name, const u8* bytes, s32 size, fs_result re
             snprintf(load->name, sizeof load->name, "%.*s" OLD_CART_EXT,
                      (s32)(sizeof load->name - sizeof OLD_CART_EXT), load->param);
             tic_fs_load(console->fs, load->name, onLoadDone, load);
+            return;
+        }
+
+        // A folder with a cart in it opens whole: a section is one file there.
+        if(result.code == FS_NOT_FOUND && !section && cartdir_is(tic_fs_path(console->fs, load->param)))
+        {
+            snprintf(console->loadedName, sizeof console->loadedName, "%s", load->param);
+            free(load);
+            onProjectConfirmed(console, NULL);
             return;
         }
 
@@ -3893,6 +3905,69 @@ static void onConvertCommand(Console* console)
     askConvert(console, param ? console->loadedName : NULL, onConverted);
 }
 
+static void onProjectOpened(Console* console, const ConsoleAnswer* answer)
+{
+    if(answer->result.code != FS_OK)
+        printFsError(console, answer->result);
+    else if(answer->ok)
+    {
+        printCartLoaded(console, answer->name);
+    }
+    else
+    {
+        printBack(console, "\nthe cart is in the folder ");
+        printFront(console, answer->name);
+        printBack(console, "\nSAVE writes there, and what another editor changes comes back here\n");
+    }
+
+    commandDone(console);
+}
+
+static void onProjectConfirmed(Console* console, const void* data)
+{
+    (void)data;
+    askStart(console, CONSOLE_ASK_CART_FOLDER, onProjectOpened);
+    console->ask.name = console->loadedName;
+}
+
+static void onProjectCommand(Console* console)
+{
+    const char* name = console->desc->count ? console->desc->params->key : NULL;
+    const char* why = NULL;
+    char dir[TICNAME_MAX];
+
+    if(!name)
+    {
+        console->failed = true;
+        printUsage(console, console->desc->command);
+        commandDone(console);
+        return;
+    }
+
+    tic_fs_dir(console->fs, dir);
+
+    if(strncmp(dir, TIC_HOST, sizeof TIC_HOST - 1) == 0)
+        why = "\na project is a folder here, not on the site";
+    else if(tic_tool_is_cart(name) || *name == '.' || strstr(name, ".."))
+        why = "\nname a folder, like `project my-game`";
+
+    if(why)
+    {
+        printError(console, why);
+        printLine(console);
+        commandDone(console);
+        return;
+    }
+
+    snprintf(console->loadedName, sizeof console->loadedName, "%s", name);
+
+    // the open cart only goes away when the folder has another one
+    if(console->view->cartChanged && cartdir_is(tic_fs_path(console->fs, name)))
+        confirmCommand(console, LoadWarningRows, COUNT_OF(LoadWarningRows), onProjectConfirmed, NULL);
+    else
+        onProjectConfirmed(console, NULL);
+}
+
 // "2026-12-26 14:03", or nothing where the system does not say.
 static void printDate(Console* console, u64 date)
 {
@@ -4603,6 +4678,16 @@ static void onWebLoginCommand(Console* console)
         tabCompleteConvert,                                                             \
         NULL)                                                                           \
                                                                                         \
+    macro("project",                                                                \
+        NULL,                                                                       \
+        "Keep the cart in a folder of text files, to edit it in other programs too.\n"\
+        "A folder with a cart opens. If there is none, it is made with the open cart.\n"\
+        "SAVE writes in the folder, and `save <cart>` goes back to one file.",      \
+        "project <folder>",                                                         \
+        onProjectCommand,                                                           \
+        tabCompleteDirs,                                                            \
+        NULL)                                                                       \
+                                                                                    \
     macro("backup",                                                                     \
         NULL,                                                                           \
         "List the open cart as it was before each save, the last 20.\n"                 \

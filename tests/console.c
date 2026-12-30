@@ -598,6 +598,56 @@ static void testBackup(void)
     hostFree(host);
 }
 
+// `project` has the host open the folder or make it, and `load` gets there when
+// no cart has the name. Only a folder with a cart takes the open one away.
+static void testProject(void)
+{
+    Host* host = hostNew("project a.tico & project .. & project game & project game & load game");
+    const char* folder = "project-test";
+
+    tic_fs_makedir(host->fs, folder);
+    tic_fs_changedir(host->fs, folder);
+    tic_fs_makedir(host->fs, "game");
+    fs_remove(tic_fs_path(host->fs, "game/main.lua"));
+
+    hostTick(host);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    host->view.cartChanged = true;
+
+    ConsoleAsk ask = {0};
+    for(s32 i = 0; i < 16 && ask.kind == CONSOLE_ASK_NONE; i++)
+        ask = hostTick(host);
+
+    assert(said(host, "name a folder"));
+    assert(ask.kind == CONSOLE_ASK_CART_FOLDER && strcmp(ask.name, "game") == 0);
+    hostAnswer(host, (ConsoleAnswer){.name = "game"});
+    assert(said(host, "the cart is in the folder game"));
+
+    assert(fs_write(tic_fs_path(host->fs, "game/main.lua"), "-- script: lua\n", 15));
+
+    for(s32 pass = 0; pass < 2; pass++)
+    {
+        ask = (ConsoleAsk){0};
+        for(s32 i = 0; i < 16 && ask.kind == CONSOLE_ASK_NONE; i++)
+            ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CONFIRM);
+        hostAnswer(host, (ConsoleAnswer){.yes = true});
+        ask = hostTake(host);
+
+        for(s32 i = 0; i < 16 && ask.kind == CONSOLE_ASK_NONE; i++)
+            ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_FOLDER && strcmp(ask.name, "game") == 0);
+        hostAnswer(host, pass ? (ConsoleAnswer){.result = {FS_IO, "finish the merge in main.lua"}}
+                              : (ConsoleAnswer){.ok = true, .name = "game"});
+    }
+
+    assert(said(host, "game loaded!") && said(host, "finish the merge in main.lua"));
+    hostFree(host);
+    puts("project ok");
+}
+
 // `convert all` asks for the folder's .tic files one by one.
 static void testConvertAll(void)
 {
@@ -3872,6 +3922,7 @@ int main(void)
     testLoadBareName();
     testConvert();
     testConvertAll();
+    testProject();
     testBackup();
     testCommandFailure();
     testLoadSection();

@@ -58,6 +58,12 @@ typedef const char* (*tic_tree_get)(void* data, const char* path, s32* size);
 bool tic_cart_tree_load(tic_cartridge* cart, const tic_script* main, const char* const* paths, s32 count,
                         tic_tree_get get, void* data, char error[TIC_TREE_PATH]);
 
+// The language of the main file among the paths; main without one.
+const tic_script* tic_cart_tree_main(const tic_script* main, const char* const* paths, s32 count, tic_tree_get get, void* data);
+
+// Whether the text has the lines git leaves where two changes met.
+bool tic_cart_tree_conflicted(const char* text, s32 size);
+
 // Whether a file of a repository is one of a cart's: a script or a data file
 // in the root, or a part in assets/. The others (a README, a LICENSE, any
 // folder) are not read into the cart, and stay in the repository.

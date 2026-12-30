@@ -92,6 +92,8 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/recent.c
     ${TIC80_SRC}/studio/meter.c
     ${TIC80_SRC}/studio/backup.c
+    ${TIC80_SRC}/studio/cartdir.c
+    ${TIC80_SRC}/studio/cartree.c
     ${TIC80_SRC}/studio/unsaved.c
     ${TIC80_SRC}/studio/export.c
     ${TIC80_SRC}/studio/rom.c

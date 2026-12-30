@@ -23,9 +23,11 @@
 #include "helptext.h"
 
 const HelpNewsRow HelpNews[] = {
-    {NULL, true, false, "install typescript", "The console downloads what checks the types of a TypeScript cart."},
+    {NULL, true, false, "A cart as a folder", "`project game` keeps it in text files, for any editor and git."},
+    {NULL, false, true, "NO to a reload", "The answer keeps the changes you had not saved."},
 
-    {"2026.12.30", true, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
+    {"2026.12.30", true, false, "install typescript", "The console downloads what checks the types of a TypeScript cart."},
+    {NULL, false, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
     {NULL, false, false, "Your language's library", "`math.` and the others are in the box too, with parameters."},
     {NULL, false, false, "More kinds of warnings", "`-- check: undefined=error, nil=off` chooses each of them."},
     {NULL, false, false, "SHIFT, CTRL and ALT with one hand", "On a phone, a tap turns each on, and another turns it off."},
@@ -157,6 +159,16 @@ const char HelpFiles[] =
     "on the PATH. Its errors and warnings show as above, the first\n"
     "check takes a few seconds while it reads the cart, and the\n"
     "\"-- check: unused=warn\" line shows its unused-name hints.\n"
+    "\n"
+    "project game puts the cart in a folder, game/, to edit it in\n"
+    "other programs too: main.lua, one file for each other one and\n"
+    "the pictures and sounds as text in assets/. It is the open cart\n"
+    "from then on: CTRL+S writes the files that changed, and what\n"
+    "another program writes shows up here in a second. The same\n"
+    "command, load game or the folder's name after ticotico opens\n"
+    "it again, and save game makes one .tico of it. git works in\n"
+    "the folder as in any other; a merge with conflicts has to be\n"
+    "finished before the cart reads it.\n"
     "\n"
     "The git screen (ALT+7, not on the web or the consoles) keeps\n"
     "the cart's versions in a repository. The line\n"

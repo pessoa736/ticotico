@@ -401,6 +401,8 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/embed.c
         ${CMAKE_SOURCE_DIR}/src/studio/fs.c
         ${CMAKE_SOURCE_DIR}/src/studio/typeckfiles.c
+        ${CMAKE_SOURCE_DIR}/src/studio/cartdir.c
+        ${CMAKE_SOURCE_DIR}/src/studio/cartree.c
         ${CMAKE_SOURCE_DIR}/src/ext/json.c
     )
 
@@ -428,6 +430,8 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/recent.c
         ${CMAKE_SOURCE_DIR}/src/studio/backup.c
+        ${CMAKE_SOURCE_DIR}/src/studio/cartdir.c
+        ${CMAKE_SOURCE_DIR}/src/studio/cartree.c
         ${CMAKE_SOURCE_DIR}/src/ext/md5.c
         ${CMAKE_SOURCE_DIR}/src/studio/config.c
         ${CMAKE_SOURCE_DIR}/src/studio/rom.c
@@ -474,6 +478,22 @@ if(BUILD_TESTS)
     target_compile_definitions(backup-test PRIVATE BUILD_EDITORS)
     target_link_libraries(backup-test PRIVATE tic80core)
     tic80_add_test(backup-test)
+
+    # A cart as a folder of text files, on a real one.
+    if(BUILD_STATIC AND BUILD_WITH_LUA AND BUILD_WITH_JS)
+        add_executable(cartdir-test
+            ${CMAKE_SOURCE_DIR}/tests/cartdir.c
+            ${CMAKE_SOURCE_DIR}/src/studio/cartdir.c
+            ${CMAKE_SOURCE_DIR}/src/studio/cartree.c
+            ${CMAKE_SOURCE_DIR}/src/studio/fs.c
+            ${CMAKE_SOURCE_DIR}/src/ext/json.c
+        )
+
+        target_include_directories(cartdir-test PRIVATE ${CMAKE_BINARY_DIR} ${THIRDPARTY_DIR}/jsmn)
+        target_compile_definitions(cartdir-test PRIVATE BUILD_EDITORS)
+        target_link_libraries(cartdir-test PRIVATE tic80core)
+        tic80_add_test(cartdir-test)
+    endif()
 
     # The folder a desktop keeps the files in, and the copy of TIC-80's into it:
     # real folders, with no studio. On every desktop, since each has a walk of

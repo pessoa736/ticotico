@@ -280,6 +280,7 @@ struct Studio
     {
         CartHash hash;
         u64 mdate;
+        u64 seen; // a folder's, one look ago
     } cart;
 #if defined(BUILD_EDITORS)
     struct
@@ -377,6 +378,9 @@ struct Studio
     // The cart service's inputs, kept here so a queued load-by-hash outlives
     // the call that asked for it.
     RomDeps romDeps;
+#if defined(BUILD_EDITORS)
+    CartDir romDir;
+#endif
 
 #if defined(BUILD_EDITORS)
     Console* console;
@@ -2322,7 +2326,7 @@ static void updateHash(Studio* studio)
 
 static void updateMDate(Studio* studio)
 {
-    studio->cart.mdate = fs_date(studio->rom.path);
+    studio->cart.mdate = rom_stamp(&studio->romDeps);
 }
 
 static void updateTitle(Studio* studio)
@@ -2641,7 +2645,7 @@ static void gitCommand(Studio* studio, const char* text)
         if(gitscreen_can_clone(screen, rest))
         {
             // the new cart is no file yet: a save must not go over the last one
-            memset(studioCart(studio)->name, 0, sizeof studioCart(studio)->name);
+            *studioCart(studio) = (CartName){0};
             gitscreen_clone(screen, rest);
         }
     }
@@ -2749,7 +2753,7 @@ static void serveConsole(Studio* studio)
                 if(ask.name)
                     studioSetCartName(studio, ask.name, tic_fs_path(studio->fs, ask.name));
                 else if(ask.clear)
-                    memset(studioCart(studio)->name, 0, sizeof studioCart(studio)->name);
+                    *studioCart(studio) = (CartName){0};
 
                 studioRomLoaded(studio);
 
@@ -2786,6 +2790,21 @@ static void serveConsole(Studio* studio)
                 save->studio = studio;
                 answered = false;
                 rom_convert_cart(&studio->romDeps, ask.name, onConsoleConverted, save);
+                break;
+            }
+
+            case CONSOLE_ASK_CART_FOLDER:
+            {
+                static char error[CARTDIR_ERROR];
+
+                answer.ok = cartdir_is(tic_fs_path(studio->fs, ask.name));
+                codeFlush(studio->code);
+
+                const bool done = answer.ok ? rom_open_folder(&studio->romDeps, ask.name, error)
+                                            : rom_make_folder(&studio->romDeps, ask.name, error);
+
+                answer.result = done ? (fs_result){FS_OK, NULL} : (fs_result){FS_IO, error};
+                answer.name = studioCart(studio)->name;
                 break;
             }
 
@@ -3373,11 +3392,23 @@ static void checkChanges(Studio* studio)
             break;
         default:
         {
-            u64 date = fs_date(studio->rom.path);
+            const u64 date = rom_stamp(&studio->romDeps);
+            bool changed = date > studio->cart.mdate;
 
-            if(studio->cart.mdate && date > studio->cart.mdate)
+            // The files of a folder change one after the other, as in a `git
+            // pull`: it is read once they stop.
+            if(studio->rom.folder)
             {
-                if(studioCartChanged(studio) && studio->mode != TIC_MENU_MODE)
+                changed = date && date != studio->cart.mdate && date == studio->cart.seen;
+                studio->cart.seen = date;
+            }
+
+            if(studio->cart.mdate && changed)
+            {
+                if(studio->mode == TIC_CODE_MODE)
+                    codeFlush(studio->code);
+
+                if(studioCartChanged(studio))
                 {
                     static const char* Rows[] =
                         {
@@ -3385,7 +3416,10 @@ static void checkChanges(Studio* studio)
                             "The cart has changed!",
                             "Do you want to reload it?"};
 
-                    confirmDialog(studio, Rows, COUNT_OF(Rows), reloadConfirm, NULL);
+                    // The question is itself a menu: while it, or another one,
+                    // is up, the answer is still to come and nothing reloads.
+                    if(studio->mode != TIC_MENU_MODE)
+                        confirmDialog(studio, Rows, COUNT_OF(Rows), reloadConfirm, NULL);
                 }
                 else
                     studioReloadCart(studio);
@@ -3950,11 +3984,29 @@ void studioLoadCartAsync(Studio* studio, const char* path, s32 token, fs_done_cb
 
 void studioReloadCart(Studio* studio)
 {
-    rom_reload_cart(&studio->romDeps);
+    char error[CARTDIR_ERROR];
+
+    if(rom_reload_cart(&studio->romDeps, error))
+        return;
+
+    // said once: the next change is looked at again
+    updateMDate(studio);
+
+#if defined(BUILD_EDITORS)
+    showPopupMessage(studio, error);
+#endif
 }
 
 void studioSaveCart(Studio* studio, const char* name, rom_save_done done, void* data)
 {
+    // Another program wrote in the folder and it was not read yet: that is a
+    // moment away, and a save now would go over it.
+    if((!name || !*name) && studio->rom.folder && rom_stamp(&studio->romDeps) != studio->cart.mdate && fs_isdir(studio->rom.path))
+    {
+        done(studio->rom.name, (fs_result){FS_IO, "the folder changed: look, and save again"}, data);
+        return;
+    }
+
     rom_save_cart(&studio->romDeps, name, done, data);
 }
 
@@ -3990,6 +4042,15 @@ void studio_keyboard_state(Studio* studio, const bool* state)
 }
 
 #if defined(BUILD_EDITORS)
+// A cart that was in a folder goes on in it.
+static void nameFolder(Studio* studio)
+{
+    studio->rom.folder = cartdir_is(studio->rom.path);
+
+    if(studio->rom.folder)
+        cartdir_look(&studio->romDir, studio->rom.path);
+}
+
 // The file it was of, if its folder is still there; if not, a cart with no file.
 static void nameUnsaved(Studio* studio, const UnsavedCart* cart)
 {
@@ -4008,6 +4069,7 @@ static void nameUnsaved(Studio* studio, const UnsavedCart* cart)
     {
         rom_set_cart_name(&studio->romDeps, recent_file_name(cart->cart), cart->cart);
         studio->rom.launched = true;
+        nameFolder(studio);
     }
     else if(!*dir || fs_isdir(tic_fs_pathroot(studio->fs, dir)))
     {
@@ -4017,6 +4079,7 @@ static void nameUnsaved(Studio* studio, const UnsavedCart* cart)
             tic_fs_changedir(studio->fs, dir);
 
         rom_set_cart_name(&studio->romDeps, name, tic_fs_path(studio->fs, name));
+        nameFolder(studio);
     }
 }
 
@@ -4822,6 +4885,9 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
         .fs = studio->fs,
         .cart = &studio->rom,
         .config = studio->config,
+#if defined(BUILD_EDITORS)
+        .dir = &studio->romDir,
+#endif
         .host = studio,
         .loaded = romLoaded,
         .saved = romSaved,

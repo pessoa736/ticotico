@@ -14,7 +14,7 @@ O nome vem do tico-tico, um passarinho que existe em quase todo o Brasil.
 | --- | --- |
 | **Arquivos** | Um cart guarda vários arquivos, cada um na sua linguagem: dê `require` num arquivo Lua a partir do TypeScript e chame as funções dele |
 | **Linguagens** | TypeScript, Lua 5.5, C e Rust, junto com as que o TIC-80 tem |
-| **git** | Uma tela de git (ALT+7) com commit, histórico, branches, pull e push, no computador e no Android. Tiles e mapas aparecem como imagem, e os conflitos são resolvidos parte por parte |
+| **git** | Uma tela de git (ALT+7) com commit, histórico, branches, pull e push, no computador e no Android. Tiles e mapas aparecem como imagem, e os conflitos são resolvidos parte por parte. Ou o `project jogo` guarda o cart numa pasta de arquivos de texto, para o seu editor e o seu git |
 | **Editor de código** | Sugestões enquanto você digita, tipos e erros conferidos pelo TypeScript, que o `install typescript` baixa, ou pelo LuaLS, se você o puser na pasta, buscar e substituir, ir para a definição |
 | **Assistentes de IA** | `ticotico --mcp` é um servidor para o Claude e outros assistentes: eles criam um cart, desenham, rodam e veem a tela, enquanto você o tem aberto no editor |
 | **Cópias de segurança** | O que você não salvou volta depois de uma queda, e `backup` abre qualquer um dos últimos 20 saves de um cart |

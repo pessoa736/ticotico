@@ -150,12 +150,16 @@ void tic_fs_dirback(tic_fs* fs);
 void tic_fs_homedir(tic_fs* fs);
 
 u64 fs_date(const char* name);
+// Another number after the file changed, by its date and size; 0 without it.
+u64 fs_stamp(const char* path);
 bool fs_exists(const char* name);
 bool fs_isdir(const char* path);
 void* fs_read(const char* path, s32* size);
 bool fs_write(const char* path, const void* data, s32 size);
 bool fs_mkdir(const char* path);
 bool fs_remove(const char* path);
+// Only an empty one.
+bool fs_rmdir(const char* path);
 
 // Every folder of a path that is not there yet, from the one at `from` on; what
 // comes after the last slash is a file's name and is not one.

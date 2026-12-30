@@ -26,6 +26,7 @@
 #include "fs.h"
 #include "cart.h"
 #include "config.h"
+#include "cartdir.h"
 
 typedef struct
 {
@@ -35,6 +36,9 @@ typedef struct
     // path is the process file the launch or a drop named, outside the mount;
     // a bare save writes back to it.
     bool launched;
+
+    // path is a folder of text files, cartdir.h, and not one file.
+    bool folder;
 } CartName;
 
 // The cart service's inputs: the machine, the filesystem, the identity kept
@@ -45,6 +49,7 @@ typedef struct
     tic_fs* fs;
     CartName* cart;
     Config* config;
+    CartDir* dir; // the files of an open folder; NULL where none is opened
 
     void* host;
     void (*loaded)(void* host);
@@ -66,7 +71,18 @@ bool rom_backup_name(const RomDeps* deps, char* out, size_t size);
 
 bool rom_load_cart(const RomDeps* deps, const char* path);
 void rom_load_cart_async(const RomDeps* deps, const char* path, s32 token, fs_done_cb done, void* data);
-void rom_reload_cart(const RomDeps* deps);
+
+// False, with why in error, when the file is there and can't be the cart.
+bool rom_reload_cart(const RomDeps* deps, char error[CARTDIR_ERROR]);
+
+// A number that is another one after the cart's file, or a file of its folder,
+// changed; 0 for a cart with no file.
+u64 rom_stamp(const RomDeps* deps);
+
+// The cart in a folder of the file system, or a folder made of the open cart
+// when there is none in it: that one is the open cart from then on.
+bool rom_open_folder(const RomDeps* deps, const char* name, char error[CARTDIR_ERROR]);
+bool rom_make_folder(const RomDeps* deps, const char* name, char error[CARTDIR_ERROR]);
 void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, void* data);
 
 // A .tico beside the .tic `name`, which stays as it is; `done` gets the new

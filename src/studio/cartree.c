@@ -171,8 +171,7 @@ bool tic_cart_tree_save(const tic_cartridge* cart, const tic_script* main, tic_t
     return true;
 }
 
-// A line git leaves where two changes met.
-static bool conflicted(const char* text, s32 size)
+bool tic_cart_tree_conflicted(const char* text, s32 size)
 {
     static const char* const Marks[] = {"<<<<<<< ", ">>>>>>> ", "=======\n", "=======\r\n"};
 
@@ -229,6 +228,39 @@ static bool append(char* code, size_t* used, const char* text, s32 size)
     return true;
 }
 
+const tic_script* tic_cart_tree_main(const tic_script* main, const char* const* paths, s32 count, tic_tree_get get, void* data)
+{
+    const tic_script* found = main;
+
+    for(s32 i = 0; i < count; i++)
+    {
+        const char* path = paths[i];
+        const s32 length = (s32)strlen(path);
+
+        if(strncmp(path, "main.", 5) != 0 || tic_script_data_file(path, length))
+            continue;
+
+        if(main && main->fileExtension && strcmp(path + 4, main->fileExtension) == 0)
+            return main;
+
+        // the text has no terminator, and the language's version is read from
+        // the header as a string
+        s32 size = 0;
+        const char* text = get(data, path, &size);
+        char* copy = text ? malloc((size_t)size + 1) : NULL;
+
+        if(copy)
+        {
+            memcpy(copy, text, size);
+            copy[size] = '\0';
+            found = tic_script_for_file(path, length, main, copy);
+            free(copy);
+        }
+    }
+
+    return found;
+}
+
 bool tic_cart_tree_load(tic_cartridge* cart, const tic_script* main, const char* const* paths, s32 count,
                         tic_tree_get get, void* data, char error[TIC_TREE_PATH])
 {
@@ -239,7 +271,7 @@ bool tic_cart_tree_load(tic_cartridge* cart, const tic_script* main, const char*
         s32 size = 0;
         const char* text = get(data, paths[i], &size);
 
-        if(text && conflicted(text, size))
+        if(text && tic_cart_tree_conflicted(text, size))
         {
             snprintf(error, TIC_TREE_PATH, "%s", paths[i]);
             return false;
