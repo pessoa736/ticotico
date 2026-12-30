@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`a40bcda`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -10,15 +10,14 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`a40bcda`
 | --- | --- | --- | --- |
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
-| 3 | [9. Clock](#9-clock-de-console-antigo) | Contador de ciclos em C e Rust | Nada |
-| 4 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
-| 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
-| 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular, índice em segundo plano, mais alertas | Um celular, só para medir |
+| 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 5 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 6 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
+| 7 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock em Lua, JS e TypeScript (9), a qualidade de vida (17) e o README (16).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a qualidade de vida (17) e o README (16).
 
 **Esperando você:**
 
@@ -46,15 +45,6 @@ O Claude, ou outro assistente que fale [MCP](https://modelcontextprotocol.io), a
 - [ ] Uma conversa de verdade: o Claude faz um jogo pequeno pelo servidor, com o editor aberto ao lado
 
 **Pronto quando** o Claude faz um jogo pequeno do zero, vendo a tela, e o editor aberto ao lado mostra cada save (ele já recarrega o cart quando o arquivo muda).
-
-### 9. Clock de console antigo
-
-Pronto em Lua, JS e TypeScript, e na vVPU.
-
-- [ ] Rhai (contador de operações), quando ele chegar
-- [ ] Rust e C: um contador posto no WASM ao compilar
-
-**Pronto quando** um cart com a linha fica lento no mesmo ponto em Lua e em TypeScript (já é verdade) e nas linguagens de WASM.
 
 ### 10b. Sugestões, tipos e checagem no editor
 

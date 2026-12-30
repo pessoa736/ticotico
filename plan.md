@@ -404,7 +404,7 @@ No PC de teste, o Lua 5.3 executa uns 300 milhões de instruções por segundo, 
 - **Lua 5.3 e 5.5**, e o que roda em cima dele (Fennel, MoonScript e YueScript): o contador de instruções que o próprio Lua oferece.
 - **Rhai:** o contador de operações dele. Nos testes, uma operação do Rhai equivale a 0,4 a 1,3 instrução do Lua, e esse peso entra na conta.
 - **JS e TypeScript:** o QuickJS chama uma função de tempos em tempos, então a conta é aproximada.
-- **Rust:** o fork compila o Rust, então pode pôr o contador no WASM logo depois de compilar. Um WASM importado pronto roda sem clock.
+- **C, Rust e WASM:** o contador entra numa cópia do módulo, na hora de rodar. Assim o cart não cresce, continua igual no TIC-80, e um WASM importado pronto também conta. Medido em sete programas iguais, o C gastou de metade a 2,3 vezes os ciclos do Lua, perto do mesmo na média, então uma instrução vale um ciclo sem nenhum peso.
 - **As outras linguagens** começam sem clock. Nelas, a linha `clock:` é ignorada, com um aviso no console.
 
 ## C: interpretado ou compilado

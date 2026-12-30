@@ -104,7 +104,7 @@ Com estas três, a etapa 17 (qualidade de vida) terminou.
 - `run` aperta botões, teclas e mouse, e devolve imagens da tela, o `trace`, o erro com arquivo e linha e o uso do clock
 - O editor aberto ao lado mostra cada save. Antes de cada um fica uma cópia em `.local/backup`, até 20 por cart
 - Só entram os carts da pasta escolhida, e não há `git push`
-- Um `TIC` que não volta em 20 segundos é parado, em Lua, JS, TypeScript e C. Um laço em C que não chama a API é a exceção: só para reiniciando o servidor
+- Um `TIC` que não volta em 20 segundos é parado, em Lua, JS, TypeScript, C e Rust
 - Só no computador: Windows, Mac e Linux
 
 ### Executável `ticotico` (26/12)
@@ -219,6 +219,8 @@ Só no fork (o oficial [recusou limite de CPU](https://github.com/nesbox/TIC-80/
 - vCPU de 3,58 MHz (Super Nintendo): uma instrução da VM é um ciclo, 59.667 por quadro. vVPU de 10,7 MHz (Super FX): cada conta num componente é um ciclo, 178.333 por quadro
 - Contador do Lua 5.3 e 5.5 (um gancho a cada 128 instruções, cobre Fennel, MoonScript e YueScript) e do JS e TypeScript (pela interrupção do QuickJS). Medido: um laço de 30 mil voltas pula 10 quadros a 0,358 MHz nos três
 - Passou do limite, o quadro seguinte é pulado; nada trava nem dá erro. Carregar e o `BOOT` não contam
+- C, Rust e WASM, desde 29/12: ao rodar, uma cópia do módulo ganha um contador, e o módulo do cart não muda. Uma instrução é um ciclo, e as que só nomeiam um valor são de graça. O mesmo quadro pesado pula 13 quadros em Lua, 12 em C e 10 em Rust. Contas como `sinf`, que em C são feitas passo a passo, gastam mais
+- Com o contador, o servidor MCP para um laço sem fim em C e Rust
 - `new` cria cart com `clock: 3.58`; linguagem sem contador ignora a linha com um aviso
 - `help spec`
 
