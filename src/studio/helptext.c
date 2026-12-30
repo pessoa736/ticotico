@@ -27,6 +27,8 @@ const HelpNewsRow HelpNews[] = {
 #if defined(TIC_BUILD_WITH_RHAI)
     {NULL, false, false, "Rhai", "`new rhai` starts a cart in this small language, made in Rust."},
 #endif
+    {NULL, false, false, "Vectors turn", "`a:rotate(angle)` turns them, and `a:gettheta()` is their angle."},
+    {NULL, false, false, "Vectors in the box", "In C, Rust and Rhai too, the editor offers what a vector has."},
 
     {"2026.12.30", true, false, "A cart as a folder", "`project game` keeps it in text files, for any editor and git."},
     {NULL, false, true, "NO to a reload", "The answer keeps the changes you had not saved."},
@@ -232,7 +234,12 @@ const char HelpVpu[] =
     "  a + b, a - b, a * 2, a / b, -a, a == b, #a, a.x, a[2], b[i]\n"
     "  p:madd(v, dt) p:lerp(to, t) p:wrap(240, 136) p:clamp(0, 9)\n"
     "  a:dot(b) a:len() a:dist(b) a:norm() a:cross(b) a:mat(m)\n"
-    "  a:min(b) a:max(b) a:floor() a:copy() a:unpack()\n"
+    "  a:rotate(angle) a:gettheta() a:min(b) a:max(b) a:floor()\n"
+    "  a:copy() a:unpack()\n"
+    "\n"
+    "len is the magnitude. rotate turns 2D vectors around 0, 0 and\n"
+    "gives new ones; gettheta is their angle. Both are in radians, 0\n"
+    "along x and clockwise on the screen.\n"
     "\n"
     "In JS and TypeScript, new Vec(1, 2), new Vec([[0, 1], [-1, 0]])\n"
     "and Vec.batch(1000, 2, 120, 68), with methods for operators:\n"
@@ -246,12 +253,14 @@ const char HelpVpu[] =
     "In C (tic80.h), a Vec names a batch outside the cart's memory:\n"
     "  Vec p = vec_new(1000, 2); vec_write(p, floats);\n"
     "  vec_madd(p, v, dt); vec_op(VEC_ADD, p, p, v); vec_get(p, i, j)\n"
-    "  vec_length(len, p); vec_read(p, floats); vec_free(p);\n"
+    "  vec_length(len, p); vec_rotate(p, p, angle); vec_gettheta(t, p)\n"
+    "  vec_read(p, floats); vec_free(p);\n"
     "\n"
     "In Rust (tic80.rs) a Batch frees itself:\n"
     "  let p = Batch::new(1000, 2); p.write(&floats);\n"
     "  p.madd(&v, dt).wrap(&size); let q = &(&p + &v) * 2.0;\n"
     "  p.get(i, j) p.set(i, j, x) p.len() p.dot(&v) p.to_vec()\n"
+    "  p.rotate(angle) p.gettheta()\n"
     "\n"
     "In Rhai, vec(1, 2), vec([[0, 1], [-1, 0]]) and vec::batch(1000,\n"
     "2, 120, 68), with Lua's operators and methods; a[0] is the first.\n"
@@ -272,7 +281,8 @@ const char HelpVpu[] =
     "RUN does WHAT: 0 DST = A op B, 1 DST = A op VALUE (OP: 0 add,\n"
     "1 sub, 2 mul, 3 div, 4 min, 5 max), 2 madd and 3 lerp of A\n"
     "by VALUE, 4 wrap, 5 clamp A B, 6 floor, 7 normalize, 8 length,\n"
-    "9 dot, 10 distance, 11 cross, 12 matrix: into DST, from A, B.";
+    "9 dot, 10 distance, 11 cross, 12 matrix, 13 rotate by VALUE,\n"
+    "14 theta: into DST, from A, B.";
 
 const HelpKey HelpKeys[HELP_KEYS] =
     {

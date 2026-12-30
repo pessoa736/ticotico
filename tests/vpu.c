@@ -200,6 +200,38 @@ static void testOps(tic_core* core)
     tic_vpu_matmul(core, &r, &c, &turn);
     assert(near(tic_vpu_data(core, &r)[0], -4) && near(tic_vpu_data(core, &r)[1], 3));
 
+    // rotate: a quarter turn from x to y, each of a batch, and in place
+    const float quarter = 1.57079633f;
+    tic_vpu_batch some = batchOf(core, 3, 2, (float[]){1, 0, 0, 2, 3, 4});
+    tic_vpu_batch turned, solid;
+    assert(tic_vpu_new(core, 3, 2, &turned));
+    core->clock.vpuUsed = 0;
+    tic_vpu_rotate(core, &turned, &some, quarter);
+    const float* t = tic_vpu_data(core, &turned);
+    assert(near(t[0], 0) && near(t[1], 1) && near(t[2], -2) && near(t[3], 0) && near(t[4], -4) && near(t[5], 3));
+    assert(core->clock.vpuUsed == 12);
+    tic_vpu_rotate(core, &some, &some, quarter);
+    assert(memcmp(tic_vpu_data(core, &some), t, sizeof(float) * 6) == 0);
+    tic_vpu_rotate(core, &some, &some, -quarter);
+    assert(near(tic_vpu_data(core, &some)[4], 3) && near(tic_vpu_data(core, &some)[5], 4));
+
+    // the angle comes back, and says how far one was turned
+    tic_vpu_batch angles;
+    assert(tic_vpu_new(core, 3, 1, &angles));
+    tic_vpu_theta(core, &angles, &some);
+    const float* angle = tic_vpu_data(core, &angles);
+    assert(near(angle[0], 0) && near(angle[1], quarter) && near(angle[2], atan2f(4, 3)));
+    tic_vpu_theta(core, &angles, &turned);
+    assert(near(angle[0], quarter) && near(angle[2], atan2f(4, 3) + quarter));
+    assert(tic_vpu_run(core, TIC_VPU_DO_THETA, 0, angles.offset, some.offset, 0, 0) == TIC_VPU_OK && near(angle[0], 0));
+    assert(tic_vpu_run(core, TIC_VPU_DO_THETA, 0, some.offset, some.offset, 0, 0) == TIC_VPU_SHAPES);
+
+    // by the command too, and only 2D
+    assert(tic_vpu_new(core, 1, 3, &solid));
+    assert(tic_vpu_run(core, TIC_VPU_DO_ROTATE, 0, turned.offset, some.offset, 0, 2 * quarter) == TIC_VPU_OK);
+    assert(near(t[4], -3) && near(t[5], -4));
+    assert(tic_vpu_run(core, TIC_VPU_DO_ROTATE, 0, solid.offset, solid.offset, 0, 1) == TIC_VPU_SHAPES);
+
     tic_vpu_batch lo = batchOf(core, 1, 1, (float[]){0}), hi = batchOf(core, 1, 1, (float[]){3.5f});
     tic_vpu_clamp(core, &c, &lo, &hi);
     assert(near(tic_vpu_data(core, &c)[0], 3) && near(tic_vpu_data(core, &c)[1], 3.5f));

@@ -116,6 +116,12 @@ void tic_vpu_normalize(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_b
 void tic_vpu_cross(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, const tic_vpu_batch* b);
 // dst[i] = a[i] * m, m's vectors its rows: a's dim rows of dst's dim
 void tic_vpu_matmul(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, const tic_vpu_batch* m);
+// 2D: a turned around 0, 0 by angle, in radians, from x to y: clockwise on
+// the screen, where y goes down. dst may be a.
+void tic_vpu_rotate(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, float angle);
+// 2D, into dst of dim 1: the angle of a, in radians from -pi to pi, 0 along x
+// and growing as rotate turns; 0 for a vector of zeros.
+void tic_vpu_theta(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a);
 
 // The cycles of the vVPU clock this frame (tic_core.clock).
 void tic_vpu_cycles(tic_core* core, u64 cycles);

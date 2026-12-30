@@ -171,7 +171,10 @@ declare class Vec<N extends number = number> {
     neg(): Vec<N>;
     floor(): Vec<N>;
     copy(): Vec<N>;
+    /** The same directions with a length of 1. */
     norm(): Vec<N>;
+    /** 2D vectors turned around 0, 0 by angle, in radians, as new ones. Clockwise on the screen. */
+    rotate(angle: number): Vec<N>;
 
     /** In place: this += v * k. */
     madd(v: Vec<N>, k?: number): this;
@@ -185,7 +188,10 @@ declare class Vec<N extends number = number> {
     /** A number for one vector, a Vec of dim 1 for a batch. */
     dot(b: Vec<N>): number;
     dist(b: Vec<N>): number;
+    /** The length (magnitude). */
     len(): number;
+    /** The angle of a 2D vector, in radians from -PI to PI: 0 along x, and growing as rotate turns. */
+    gettheta(): number;
     cross(b: Vec<N>): N extends 2 ? number : Vec<3>;
     mat<K extends number>(m: Vec<K>): Vec<K>;
 

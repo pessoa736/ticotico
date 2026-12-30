@@ -216,6 +216,8 @@ typedef enum
     TIC_VPU_DO_DISTANCE,
     TIC_VPU_DO_CROSS,
     TIC_VPU_DO_MATMUL,
+    TIC_VPU_DO_ROTATE,
+    TIC_VPU_DO_THETA,
 } tic_vpu_do;
 
 // How a vVPU command went: its STATUS register.
@@ -254,6 +256,8 @@ typedef struct tic_vpu_api
     void (*normalize)(struct tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a);
     void (*cross)(struct tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, const tic_vpu_batch* b);
     void (*matmul)(struct tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, const tic_vpu_batch* m);
+    void (*rotate)(struct tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, float angle);
+    void (*theta)(struct tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a);
 } tic_vpu_api;
 
 // A cart holds up to TIC_CART_FILES files (script.h, tic_script_file_line),

@@ -2380,6 +2380,56 @@ static JSValue js_vec_geometry(JSContext* ctx, JSValueConst this_val, int argc, 
     }
 }
 
+static JSValue js_vec_rotate(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv)
+{
+    tic_core* core = getCore(ctx);
+    JsVec* a = toJsVec(this_val);
+    double angle;
+
+    if(!a)
+        return JS_ThrowTypeError(ctx, "not a Vec");
+
+    if(argc < 1 || !JS_IsNumber(argv[0]))
+        return JS_ThrowTypeError(ctx, "rotate takes an angle");
+
+    if(JS_ToFloat64(ctx, &angle, argv[0]))
+        return JS_EXCEPTION;
+
+    if(a->batch.dim != 2)
+        return JS_ThrowTypeError(ctx, "rotate takes 2D vectors");
+
+    JsVec* out = NULL;
+    JSValue result = newJsVec(ctx, a->batch.count, 2, &out);
+
+    if(out)
+        core->vpu.api.rotate(core, &out->batch, &a->batch, (float)angle);
+
+    return result;
+}
+
+static JSValue js_vec_gettheta(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv)
+{
+    (void)argc;
+    (void)argv;
+
+    tic_core* core = getCore(ctx);
+    JsVec* a = toJsVec(this_val);
+
+    if(!a)
+        return JS_ThrowTypeError(ctx, "not a Vec");
+
+    if(a->batch.dim != 2)
+        return JS_ThrowTypeError(ctx, "gettheta takes 2D vectors");
+
+    JsVec* out = NULL;
+    JSValue result = newJsVec(ctx, a->batch.count, 1, &out);
+
+    if(out)
+        core->vpu.api.theta(core, &out->batch, &a->batch);
+
+    return jsScalars(ctx, result, out);
+}
+
 // x, y, z, w
 static JSValue js_vec_component(JSContext* ctx, JSValueConst this_val, int magic)
 {
@@ -2669,6 +2719,8 @@ static const JSCFunctionListEntry VecMethods[] =
         JS_CFUNC_MAGIC_DEF("len", 0, js_vec_geometry, VEC_LEN),
         JS_CFUNC_MAGIC_DEF("cross", 1, js_vec_geometry, VEC_CROSS),
         JS_CFUNC_MAGIC_DEF("mat", 1, js_vec_geometry, VEC_MAT),
+        JS_CFUNC_DEF("rotate", 1, js_vec_rotate),
+        JS_CFUNC_DEF("gettheta", 0, js_vec_gettheta),
         JS_CFUNC_DEF("get", 1, js_vec_get),
         JS_CFUNC_DEF("set", 2, js_vec_set),
         JS_CFUNC_DEF("toString", 0, js_vec_tostring),

@@ -1527,10 +1527,11 @@ m3ApiRawFunction(wasmtic_vec_opk)
 // tic80.h's what for vec_madd_ and vec_do_: tic_vpu_do from MADD on
 static tic_vpu_do vecWhat(int32_t what)
 {
-    return what >= 0 && what <= TIC_VPU_DO_MATMUL - TIC_VPU_DO_MADD ? (tic_vpu_do)(what + TIC_VPU_DO_MADD) : (tic_vpu_do)-1;
+    return what >= 0 && what <= TIC_VPU_DO_THETA - TIC_VPU_DO_MADD ? (tic_vpu_do)(what + TIC_VPU_DO_MADD) : (tic_vpu_do)-1;
 }
 
-// vec_madd(what, dst, src, k): dst += src * k, or dst moves t = k to src
+// vec_madd(what, dst, src, k): dst += src * k, dst moves t = k to src, or dst
+// is src turned by k
 m3ApiRawFunction(wasmtic_vec_madd)
 {
     (void)_ctx;
@@ -1540,7 +1541,7 @@ m3ApiRawFunction(wasmtic_vec_madd)
     m3ApiGetArg(int32_t, src);
     m3ApiGetArg(float, k);
 
-    if(vecWhat(what) != TIC_VPU_DO_MADD && vecWhat(what) != TIC_VPU_DO_LERP)
+    if(vecWhat(what) != TIC_VPU_DO_MADD && vecWhat(what) != TIC_VPU_DO_LERP && vecWhat(what) != TIC_VPU_DO_ROTATE)
         m3ApiTrap("no such vVPU operation");
 
     VEC_RUN(vecWhat(what), 0, dst, src, 0, k);
