@@ -99,82 +99,8 @@ static char* typeckLoadCompiler(const char* path, size_t* size)
     return text;
 }
 
-// The TIC-80 API for the compiler. The functions whose types are known are
-// declared by hand; any other name of the API is declared loose, so a function
-// added to the API is never an unknown name.
-static const char ApiTyped[] =
-    "declare function print(text: any, x?: number, y?: number, color?: number, fixed?: boolean, scale?: number, smallfont?: boolean): number;\n"
-    "declare function cls(color?: number): void;\n"
-    "declare function pix(x: number, y: number): number;\n"
-    "declare function pix(x: number, y: number, color: number): void;\n"
-    "declare function line(x0: number, y0: number, x1: number, y1: number, color: number): void;\n"
-    "declare function rect(x: number, y: number, w: number, h: number, color: number): void;\n"
-    "declare function rectb(x: number, y: number, w: number, h: number, color: number): void;\n"
-    "declare function rrect(x: number, y: number, w: number, h: number, color: number, radius?: number, exponent?: number): void;\n"
-    "declare function rrectb(x: number, y: number, w: number, h: number, color: number, radius?: number, exponent?: number): void;\n"
-    "declare function spr(id: number, x: number, y: number, colorkey?: number | number[], scale?: number, flip?: number, rotate?: number, w?: number, h?: number): void;\n"
-    "declare function btn(id: number): boolean;\n"
-    "declare function btnp(id: number, hold?: number, period?: number): boolean;\n"
-    "declare function sfx(id: number, note?: number | string, duration?: number, channel?: number, volume?: number | number[], speed?: number): void;\n"
-    "declare function map(x?: number, y?: number, w?: number, h?: number, sx?: number, sy?: number, colorkey?: number | number[], scale?: number, remap?: (tile: number, x: number, y: number) => any): void;\n"
-    "declare function mget(x: number, y: number): number;\n"
-    "declare function mset(x: number, y: number, tile_id: number): void;\n"
-    "declare function peek(addr: number, bits?: number): number;\n"
-    "declare function poke(addr: number, value: number, bits?: number): void;\n"
-    "declare function peek1(addr: number): number;\n"
-    "declare function poke1(addr: number, value: number): void;\n"
-    "declare function peek2(addr: number): number;\n"
-    "declare function poke2(addr: number, value: number): void;\n"
-    "declare function peek4(addr: number): number;\n"
-    "declare function poke4(addr: number, value: number): void;\n"
-    "declare function memcpy(dest: number, source: number, size: number): void;\n"
-    "declare function memset(dest: number, value: number, size: number): void;\n"
-    "declare function trace(message: any, color?: number): void;\n"
-    "declare function pmem(index: number, value?: number): number;\n"
-    "declare function time(): number;\n"
-    "declare function tstamp(): number;\n"
-    "declare function exit(): void;\n"
-    "declare function reset(): void;\n"
-    "declare function font(text: string, x: number, y: number, chromakey?: number | number[], char_width?: number, char_height?: number, fixed?: boolean, scale?: number, alt?: boolean): number;\n"
-    "declare function mouse(): [number, number, boolean, boolean, boolean, number, number];\n"
-    "declare function circ(x: number, y: number, radius: number, color: number): void;\n"
-    "declare function circb(x: number, y: number, radius: number, color: number): void;\n"
-    "declare function elli(x: number, y: number, a: number, b: number, color: number): void;\n"
-    "declare function ellib(x: number, y: number, a: number, b: number, color: number): void;\n"
-    "declare function paint(x: number, y: number, color: number, bordercolor?: number): void;\n"
-    "declare function tri(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: number): void;\n"
-    "declare function trib(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: number): void;\n"
-    "declare function ttri(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, u1: number, v1: number, u2: number, v2: number, u3: number, v3: number, texsrc?: number, chromakey?: number | number[], z1?: number, z2?: number, z3?: number): void;\n"
-    "declare function clip(x?: number, y?: number, width?: number, height?: number): void;\n"
-    "declare function music(track?: number, frame?: number, row?: number, loop?: boolean, sustain?: boolean, tempo?: number, speed?: number): void;\n"
-    "declare function sync(mask?: number, bank?: number, tocart?: boolean): void;\n"
-    "declare function vbank(bank?: number): number;\n"
-    "declare function key(code?: number): boolean;\n"
-    "declare function keyp(code?: number, hold?: number, period?: number): boolean;\n"
-    "declare function fget(sprite_id: number, flag: number): boolean;\n"
-    "declare function fset(sprite_id: number, flag: number, bool: boolean): void;\n";
-
-// What the compiler is given: the typed functions, then the rest of the API.
-static const char* apiDeclarations(void)
-{
-    static char text[32 * 1024];
-
-    if(text[0])
-        return text;
-
-    const size_t typed = sizeof ApiTyped - 1;
-    size_t used = typed;
-    memcpy(text, ApiTyped, typed);
-
-#define TIC_API_DEF(name, ...)                                    \
-    if(!strstr(ApiTyped, "declare function " #name "("))          \
-        used += (size_t)snprintf(text + used, sizeof text - used, \
-                                 "declare function " #name "(...args: any[]): any;\n");
-    TIC_API_LIST(TIC_API_DEF)
-#undef TIC_API_DEF
-
-    return text;
-}
+// templates/typescript/tic80.d.ts, embedded at configure time
+#include "c/tic80_dts.h"
 
 // The glue: a program over the cart's files, kept from one check to the next,
 // and the problems of the cart's files, one a line, tab separated.
@@ -184,7 +110,7 @@ static const char Glue[] =
     "  var libDir = globalThis.__libdir;\n"
     "  var libs = {};\n"
     "  var held = {};\n"
-    "  var oldProgram;\n"
+    "  var oldProgram, oldOptions;\n"
     "  function base(n) { return n.replace(/^.*[\\\\\\/]/, ''); }\n"
     "  function lib(n) {\n"
     "    n = base(n);\n"
@@ -192,26 +118,79 @@ static const char Glue[] =
     "    var t = __read(libDir + '/' + n);\n"
     "    return libs[n] = t === undefined ? undefined : ts.createSourceFile(n, t, ts.ScriptTarget.ES2020);\n"
     "  }\n"
-    "  var UNUSED = [6133, 6192, 6196, 6198, 6199, 6205];\n"
-    "  var IMPLICIT = [7005, 7006, 7008, 7010, 7011, 7015, 7016, 7017, 7018, 7019, 7020, 7022, 7023, 7024, 7025, 7026, 7031, 7034, 7053];\n"
+    "  var groupOf = {};\n"
+    "  function group(name, codes) { codes.forEach(function (code) { groupOf[code] = name; }); }\n"
+    "  group('unused', [6133, 6138, 6192, 6196, 6198, 6199, 6205, 7028]);\n"
+    "  group('implicit-any', [7005, 7006, 7008, 7010, 7011, 7015, 7016, 7017, 7018, 7019, 7020, 7022, 7023, 7024, 7025, 7026, 7031, 7034, 7053]);\n"
+    "  group('undefined', [2304, 2503, 2552]);\n"
+    "  group('fields', [2339, 2551]);\n"
+    "  group('null', [2531, 2532, 2533, 2721, 2722, 2723, 18047, 18048, 18049]);\n"
+    "  group('unreachable', [7027]);\n"
+    "  group('fallthrough', [7029]);\n"
+    "  group('returns', [2366, 7030]);\n"
+    "  // The API without the names the cart makes itself: a cart can have a\n"
+    "  // `class Vec` or a `function line` of its own, which is then the one it uses.\n"
+    "  var apiText, apiParts;\n"
+    "  function apiFor(api, sources) {\n"
+    "    if (apiText !== api) {\n"
+    "      apiText = api;\n"
+    "      var sf = ts.createSourceFile('api.d.ts', api, ts.ScriptTarget.ES2020);\n"
+    "      apiParts = sf.statements.map(function (s) { return { name: s.name.text, text: api.slice(s.pos, s.end) }; });\n"
+    "    }\n"
+    "    var own = {};\n"
+    "    sources.forEach(function (sf) {\n"
+    "      sf.statements.forEach(function (s) {\n"
+    "        var list = s.declarationList ? s.declarationList.declarations : [s];\n"
+    "        list.forEach(function (d) { if (d.name && d.name.text) own['$' + d.name.text] = true; });\n"
+    "      });\n"
+    "    });\n"
+    "    return apiParts.filter(function (part) {\n"
+    "      return !own['$' + part.name] && !(own.$Vec && /\\bVec\\b/.test(part.text));\n"
+    "    }).map(function (part) { return part.text; }).join('');\n"
+    "  }\n"
+    "  // Of a call that no overload takes, what is wrong for the first of them:\n"
+    "  // the whole message has the types of each and no room to say it.\n"
+    "  function messageOf(d) {\n"
+    "    var m = d.messageText;\n"
+    "    if (d.code === 2769)\n"
+    "      while (m.next && m.next.length) m = m.next[0];\n"
+    "    return ts.flattenDiagnosticMessageText(m, ' ').replace(/[\\t\\r\\n]+/g, ' ');\n"
+    "  }\n"
     "  globalThis.__check = function (names, texts, api, levelText) {\n"
-    "    var level = { strict: 'error', 'implicit-any': '', unused: 'off' };\n"
+    "    var level = { strict: 'error', 'implicit-any': '', unused: 'off', undefined: 'error', fields: 'error', 'null': 'error', unreachable: 'off', fallthrough: 'off', returns: '' };\n"
     "    levelText.split(',').forEach(function (item) {\n"
     "      var kv = item.split('=');\n"
     "      var key = kv[0].trim(), value = (kv[1] || '').trim();\n"
+    "      if (key === 'nil') key = 'null';\n"
     "      if (level.hasOwnProperty(key) && (value === 'error' || value === 'warn' || value === 'off')) level[key] = value;\n"
     "    });\n"
     "    var strict = level.strict !== 'off';\n"
     "    if (!level['implicit-any']) level['implicit-any'] = strict ? 'error' : 'off';\n"
     "    var files = {};\n"
     "    for (var i = 0; i < names.length; i++) files[names[i]] = texts[i];\n"
-    "    files['tic80.d.ts'] = api;\n"
+    "    var options = {\n"
+    "      noEmit: true, strict: strict, target: ts.ScriptTarget.ES2020, skipLibCheck: true, types: [],\n"
+    "      noImplicitAny: level['implicit-any'] !== 'off', noUnusedLocals: level.unused !== 'off', noUnusedParameters: level.unused !== 'off',\n"
+    "      allowUnusedLabels: level.unused === 'off', allowUnreachableCode: level.unreachable === 'off',\n"
+    "      noFallthroughCasesInSwitch: level.fallthrough !== 'off', noImplicitReturns: !!level.returns && level.returns !== 'off'\n"
+    "    };\n"
+    "    // some of these are looked at once for a file, which is then read again\n"
+    "    if (oldOptions !== JSON.stringify(options)) {\n"
+    "      oldOptions = JSON.stringify(options);\n"
+    "      held = {};\n"
+    "      oldProgram = undefined;\n"
+    "    }\n"
+    "    function source(n) {\n"
+    "      var old = held[n];\n"
+    "      if (old && old.text === files[n]) return old;\n"
+    "      return held[n] = ts.createSourceFile(n, files[n], ts.ScriptTarget.ES2020);\n"
+    "    }\n"
+    "    files['tic80.d.ts'] = apiFor(api, names.map(source));\n"
+    "    // a file that another asks for by require is a module\n"
+    "    if (names.length > 1) files['modules.d.ts'] = 'declare var module: { exports: any }; declare var exports: any;';\n"
     "    var host = {\n"
     "      getSourceFile: function (n) {\n"
-    "        if (!files.hasOwnProperty(n)) return lib(n);\n"
-    "        var old = held[n];\n"
-    "        if (old && old.text === files[n]) return old;\n"
-    "        return held[n] = ts.createSourceFile(n, files[n], ts.ScriptTarget.ES2020);\n"
+    "        return files.hasOwnProperty(n) ? source(n) : lib(n);\n"
     "      },\n"
     "      getDefaultLibFileName: function () { return 'lib.es2020.d.ts'; },\n"
     "      writeFile: function () {},\n"
@@ -223,10 +202,7 @@ static const char Glue[] =
     "      useCaseSensitiveFileNames: function () { return true; },\n"
     "      getNewLine: function () { return '\\n'; }\n"
     "    };\n"
-    "    var program = ts.createProgram(Object.keys(files), {\n"
-    "      noEmit: true, strict: strict, target: ts.ScriptTarget.ES2020, skipLibCheck: true, types: [],\n"
-    "      noImplicitAny: level['implicit-any'] !== 'off', noUnusedLocals: level.unused !== 'off', noUnusedParameters: level.unused !== 'off'\n"
-    "    }, host, oldProgram);\n"
+    "    var program = ts.createProgram(Object.keys(files), options, host, oldProgram);\n"
     "    oldProgram = program;\n"
     "    var out = [];\n"
     "    for (var f = 0; f < names.length; f++) {\n"
@@ -236,14 +212,11 @@ static const char Glue[] =
     "        var d = all[k];\n"
     "        if (d.category > 1) continue;\n"
     "        var kind = d.category === 1 ? 'e' : 'w';\n"
-    "        var group = UNUSED.indexOf(d.code) >= 0 ? 'unused' : IMPLICIT.indexOf(d.code) >= 0 ? 'implicit-any' : '';\n"
-    "        if (group) {\n"
-    "          if (level[group] === 'off') continue;\n"
-    "          kind = level[group] === 'warn' ? 'w' : 'e';\n"
-    "        }\n"
+    "        var value = level[groupOf[d.code]];\n"
+    "        if (value === 'off') continue;\n"
+    "        if (value) kind = value === 'warn' ? 'w' : 'e';\n"
     "        var p = sf.getLineAndCharacterOfPosition(d.start || 0);\n"
-    "        out.push(names[f] + '\\t' + (p.line + 1) + '\\t' + (p.character + 1) + '\\t' + kind + '\\t' +\n"
-    "          ts.flattenDiagnosticMessageText(d.messageText, ' ').replace(/[\\t\\r\\n]+/g, ' '));\n"
+    "        out.push(names[f] + '\\t' + (p.line + 1) + '\\t' + (p.character + 1) + '\\t' + kind + '\\t' + messageOf(d));\n"
     "      }\n"
     "    }\n"
     "    return out.join('\\n');\n"
@@ -311,28 +284,27 @@ static void parseProblems(const char* text, TypeckResult* result)
         const size_t length = end ? (size_t)(end - text) : strlen(text);
         char line[TYPECK_FILE + TYPECK_MESSAGE + 64];
 
-        if(length < sizeof line)
+        // a message longer than it is cut
+        const size_t take = MIN(length, sizeof line - 1);
+        memcpy(line, text, take);
+        line[take] = 0;
+
+        char* file = line;
+        char* at = strchr(file, '\t');
+        char* col = at ? strchr(at + 1, '\t') : NULL;
+        char* kind = col ? strchr(col + 1, '\t') : NULL;
+        char* message = kind ? strchr(kind + 1, '\t') : NULL;
+
+        if(message)
         {
-            memcpy(line, text, length);
-            line[length] = 0;
+            *at = *col = *kind = *message = 0;
 
-            char* file = line;
-            char* at = strchr(file, '\t');
-            char* col = at ? strchr(at + 1, '\t') : NULL;
-            char* kind = col ? strchr(col + 1, '\t') : NULL;
-            char* message = kind ? strchr(kind + 1, '\t') : NULL;
-
-            if(message)
-            {
-                *at = *col = *kind = *message = 0;
-
-                TypeckProblem* problem = &result->problems[result->count++];
-                copyText(problem->file, sizeof problem->file, file);
-                problem->line = atoi(at + 1);
-                problem->column = atoi(col + 1);
-                problem->error = kind[1] == 'e';
-                copyText(problem->message, sizeof problem->message, message + 1);
-            }
+            TypeckProblem* problem = &result->problems[result->count++];
+            copyText(problem->file, sizeof problem->file, file);
+            problem->line = atoi(at + 1);
+            problem->column = atoi(col + 1);
+            problem->error = kind[1] == 'e';
+            copyText(problem->message, sizeof problem->message, message + 1);
         }
 
         if(!end)
@@ -358,7 +330,7 @@ static void runCheck(Typeck* tc, JSContext* ctx, const Held* files, s32 count, c
     JSValue args[4];
     args[0] = names;
     args[1] = texts;
-    args[2] = JS_NewString(ctx, apiDeclarations());
+    args[2] = JS_NewString(ctx, Tic80Dts);
     args[3] = JS_NewString(ctx, levels);
 
     JSValue ret = JS_Call(ctx, func, global, 4, args);

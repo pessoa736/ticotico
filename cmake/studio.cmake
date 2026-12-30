@@ -87,6 +87,10 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/editors/code/minimap.c
         ${TIC80LIB_DIR}/studio/editors/code/picker.c
         ${TIC80LIB_DIR}/studio/editors/code/suggest.c
+        ${TIC80LIB_DIR}/studio/editors/code/members.c
+        ${TIC80LIB_DIR}/studio/editors/code/membersread.c
+        ${TIC80LIB_DIR}/studio/editors/code/langlibs.c
+        ${TIC80LIB_DIR}/studio/editors/code/suggestjob.c
         # The TypeScript checker on a thread of its own; a stub without QuickJS
         ${TIC80LIB_DIR}/studio/typecheck.c
         # The language server client (LuaLS), a process on a thread; a stub where there is none
@@ -131,6 +135,13 @@ if(BUILD_EDITORS AND TARGET quickjs AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND 
     target_link_libraries(tic80studio PRIVATE quickjs)
 endif()
 
+# The suggestion box's index of a long text is made on a thread.
+if(BUILD_EDITORS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI)
+    find_package(Threads REQUIRED)
+    target_compile_definitions(tic80studio PRIVATE TIC_SUGGEST_JOB)
+    target_link_libraries(tic80studio PRIVATE Threads::Threads)
+endif()
+
 # The language server client starts a process and talks to it on a thread.
 if(BUILD_EDITORS AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI AND NOT ANDROID)
     find_package(Threads REQUIRED)
@@ -153,6 +164,10 @@ include(${CMAKE_SOURCE_DIR}/cmake/cembed.cmake)
 tic80_embed_text(${TIC80LIB_DIR}/studio/c/tic80.h ${CMAKE_BINARY_DIR}/c/tic80_h.h Tic80H)
 tic80_embed_text(${TIC80LIB_DIR}/studio/c/tic80.c ${CMAKE_BINARY_DIR}/c/tic80_c.h Tic80C)
 tic80_embed_text(${TIC80LIB_DIR}/studio/rust/tic80.rs ${CMAKE_BINARY_DIR}/c/tic80_rs.h Tic80Rs)
+# and the API's types, for the checkers of the code editor (studio/typecheck.c,
+# studio/lsp.c)
+tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/typescript/tic80.d.ts ${CMAKE_BINARY_DIR}/c/tic80_dts.h Tic80Dts)
+tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/lua/tic80.lua ${CMAKE_BINARY_DIR}/c/tic80_lua.h Tic80Lua)
 target_include_directories(tic80studio PRIVATE ${CMAKE_BINARY_DIR})
 
 if(USE_NAETT)
