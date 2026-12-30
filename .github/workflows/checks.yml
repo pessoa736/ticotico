@@ -135,7 +135,7 @@ jobs:
           cmake -B build-tidy -G Ninja \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_TOUCH_INPUT=ON \
-            -DBUILD_WITH_ALL=ON -DBUILD_TESTS=ON \
+            -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON -DBUILD_TESTS=ON \
             -DBUILD_PRO=On -DBUILD_LIBRETRO=ON
 
       # mruby 4 generates its presym headers during the build; the checker
@@ -210,7 +210,7 @@ jobs:
           cmake -B build-tests -G Ninja \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_STATIC=ON -DBUILD_WITH_ALL=ON \
-            -DBUILD_SOKOL=OFF -DBUILD_TESTS=ON
+            -DBUILD_WITH_RHAI=ON -DBUILD_SOKOL=OFF -DBUILD_TESTS=ON
           # The suite's own target, not `all`: the studio library would compile
           # the editors and the browser here, which is the artifact matrix's to
           # build, not the checks'.

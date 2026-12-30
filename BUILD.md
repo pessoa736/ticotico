@@ -7,6 +7,7 @@ A few things to know first:
 - Clone with `--recursive`: a build without the submodules has no git screen, or fails.
 - On Linux, without the libcurl headers the build has no network: no GitHub login, no new version notice and no tic80.com.
 - `-DBUILD_WITH_ALL=On` brings every language. For a quicker build, ask only for the ones you use, such as `-DBUILD_WITH_LUA=On -DBUILD_WITH_JS=On`.
+- `-DBUILD_WITH_RHAI=On` brings [Rhai](https://rhai.rs), which `BUILD_WITH_ALL` leaves out: it is made in Rust, so the build needs [cargo](https://rustup.rs), 1.85 or newer, and takes its packages from the internet. It is for Linux, Windows and macOS.
 - `-DBUILD_PRO=On` adds what TIC-80 calls the PRO version: 8 memory banks, carts saved as text and export without the editors.
 
 ## Windows

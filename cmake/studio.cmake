@@ -132,6 +132,11 @@ target_include_directories(tic80studio
 
 target_link_libraries(tic80studio PUBLIC tic80core PRIVATE zip wave_writer argparse giflib png)
 
+if(BUILD_WITH_RHAI)
+    # its license, in the help
+    target_compile_definitions(tic80studio PRIVATE TIC_BUILD_WITH_RHAI)
+endif()
+
 # The type checker runs the TypeScript compiler in a QuickJS of its own, on a
 # thread: where there is both, and an editor to show the answer.
 if(BUILD_EDITORS AND TARGET quickjs AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI)

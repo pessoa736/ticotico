@@ -106,6 +106,10 @@ extern tic_script EXPORT_SCRIPT(Forth);
 extern tic_script EXPORT_SCRIPT(Gravity);
 #endif
 
+#if defined(TIC_BUILD_WITH_RHAI)
+extern tic_script EXPORT_SCRIPT(Rhai);
+#endif
+
 #endif
 
 static const tic_script* Scripts[MAX_SUPPORTED_LANGS + 1] =
@@ -153,6 +157,10 @@ static const tic_script* Scripts[MAX_SUPPORTED_LANGS + 1] =
 
 #if defined(TIC_BUILD_WITH_PYTHON)
         &EXPORT_SCRIPT(Python),
+#endif
+
+#if defined(TIC_BUILD_WITH_RHAI)
+        &EXPORT_SCRIPT(Rhai),
 #endif
 
 #if defined(TIC_BUILD_WITH_RUBY)
@@ -270,6 +278,10 @@ static struct LangRuntimeVersion LangRuntimeVersions[MAX_SUPPORTED_LANGS + 1] =
 
 #if defined(TIC_BUILD_WITH_GRAVITY)
         {"gravity", TIC_RUNTIME_VERSION_GRAVITY},
+#endif
+
+#if defined(TIC_BUILD_WITH_RHAI)
+        {"rhai", TIC_RUNTIME_VERSION_RHAI},
 #endif
 
 #endif

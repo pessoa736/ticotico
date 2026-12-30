@@ -123,6 +123,20 @@ demos/bunny/wrenmark.wren               wrenmark
 demos/bunny/yuemark.yue                 yuemark
 CARTS
 
+# Rhai is not in the tools, as it needs cargo, but its comments are JavaScript's,
+# and those are all prj2cart reads: under that name it packs the same cart.
+while read -r src name; do
+    [ -z "$src" ] && continue
+    cp "$src" "$OUT/$name.js"
+    "$BIN/prj2cart" "$OUT/$name.js" "$OUT/$name.tic"
+    "$BIN/bin2txt" "$OUT/$name.tic" "$OUT/assets/$name.tic.dat" -z
+    rm "$OUT/$name.js"
+done <<'RHAI_CARTS'
+demos/rhaidemo.rhai                     rhaidemo
+demos/bunny/rhaimark.rhai               rhaimark
+demos/particles.rhai                    particles
+RHAI_CARTS
+
 # The two system font faces as C arrays, from the config cart's 1bpp pages:
 # builds without the studio print what the config cart ships.
 "$BIN/font2inl" "$OUT/config.tic" src/core/font.inl src/core/altfont.inl

@@ -405,6 +405,15 @@ static const char* LicenseText =
     "its own license. Its source is at https://github.com/libgit2/libgit2, and the "
     "whole text in THIRD_PARTY_LICENSES.md."
 #endif
+#if defined(TIC_BUILD_WITH_RHAI)
+    "\n\n"
+    "## Rhai\n"
+    "\n"
+    "The rhai language is Rhai, by the Rhai contributors, under the MIT license or "
+    "Apache-2.0. It uses smartstring, Copyright Bodil Stokke, under the Mozilla Public "
+    "License 2.0, whose source is at https://github.com/bodil/smartstring. The rest is "
+    "in THIRD_PARTY_LICENSES.md."
+#endif
     ;
 
 static const struct StartupOption

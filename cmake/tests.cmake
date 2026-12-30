@@ -62,6 +62,13 @@ if(BUILD_TESTS)
         tic80_add_test(multi-test)
     endif()
 
+    if(BUILD_WITH_RHAI AND BUILD_WITH_LUA)
+        # Rhai's own: the cart's variables, files, vectors, clock and errors.
+        add_executable(rhai-test ${CMAKE_SOURCE_DIR}/tests/rhai.c)
+        target_link_libraries(rhai-test PRIVATE tic80core)
+        tic80_add_test(rhai-test)
+    endif()
+
     if(BUILD_WITH_MOON)
         # The MoonScript binding's outline: the parser alone, no runtime.
         add_executable(moon-outline-test

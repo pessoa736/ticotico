@@ -24,6 +24,9 @@
 
 const HelpNewsRow HelpNews[] = {
     {NULL, true, false, "A game's own menu", "`menuset` makes its items, with values, while it runs."},
+#if defined(TIC_BUILD_WITH_RHAI)
+    {NULL, false, false, "Rhai", "`new rhai` starts a cart in this small language, made in Rust."},
+#endif
 
     {"2026.12.30", true, false, "A cart as a folder", "`project game` keeps it in text files, for any editor and git."},
     {NULL, false, true, "NO to a reload", "The answer keeps the changes you had not saved."},
@@ -85,7 +88,8 @@ const char HelpFiles[] =
     "\n"
     "read takes \"l\" \"L\" \"n\" \"a\" or a count; seek and lines too.\n"
     "They are read-only. os has time, clock, date and difftime only.\n"
-    "In JS and TypeScript, readFile(\"levels.txt\") gives the text.\n"
+    "In JS and TypeScript, readFile(\"levels.txt\") gives the text,\n"
+    "and in Rhai read_file(\"levels.txt\").\n"
     "\n"
     "C (// script: c, and .c and .h files) is compiled to WASM by\n"
     "the clang of the PC when the cart runs and its C changed: it\n"
@@ -104,6 +108,13 @@ const char HelpFiles[] =
     "gives the API. Vec, String and format! have about 140 KB for\n"
     "them. A panic shows its message and its line. A cart\n"
     "can't use include!, env! or asm!. export compiles it smaller.\n"
+    "\n"
+    "Rhai (// script: rhai, and .rhai files) is a small language made\n"
+    "for games to embed, with C's looks: let, fn, loops, closures,\n"
+    "`text ${value}`, lists [1, 2] and objects #{ x: 1 }. A function\n"
+    "sees the cart's variables. import \"enemy\" as enemy; takes\n"
+    "enemy.rhai, or a file in another language, and enemy::hit(2)\n"
+    "calls it. Not every build has it: new rhai tells.\n"
     "\n"
     "The code editor shows one file at a time: CTRL+PGUP/PGDN step\n"
     "through them, and ALL FILES in its menu shows the whole code.\n"
@@ -241,6 +252,9 @@ const char HelpVpu[] =
     "  let p = Batch::new(1000, 2); p.write(&floats);\n"
     "  p.madd(&v, dt).wrap(&size); let q = &(&p + &v) * 2.0;\n"
     "  p.get(i, j) p.set(i, j, x) p.len() p.dot(&v) p.to_vec()\n"
+    "\n"
+    "In Rhai, vec(1, 2), vec([[0, 1], [-1, 0]]) and vec::batch(1000,\n"
+    "2, 120, 68), with Lua's operators and methods; a[0] is the first.\n"
     "\n"
     "Batches live in its own 64KB, 0x18000 to 0x27FFF (help ram),\n"
     "which peek, poke and memcpy reach; its registers give the\n"
