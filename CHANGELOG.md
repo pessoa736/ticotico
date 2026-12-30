@@ -37,6 +37,7 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **LuaLS de verdade:** testado com a versão 3.19.4. Ele não dizia nada do primeiro cart aberto, porque ainda estava carregando; agora diz
 - **Segundo plano:** nos carts com mais de 12 KB, o índice da caixa é lido numa thread, e a digitação não espera por ele
 - **Leitura mais rápida:** o índice de um cart de 64 KB é feito em 1,2 ms, contra 1,7 ms antes, com as mesmas sugestões ([PR 24](https://github.com/pessoa736/ticotico/pull/24))
+- **`install typescript`** no console baixa o compilador que checa os tipos: 4 MB de rede e 10 MB no disco, uma vez só ([PR 25](https://github.com/pessoa736/ticotico/pull/25)). A versão é fixa, a 5.9.3, e o arquivo é conferido antes de ser guardado. Um cart em TypeScript mostra o comando enquanto o compilador não está lá
 
 ### Paleta própria (26/12)
 
