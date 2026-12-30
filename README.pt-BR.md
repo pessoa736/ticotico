@@ -19,7 +19,7 @@ O nome vem do tico-tico, um passarinho que existe em quase todo o Brasil.
 | **Assistentes de IA** | `ticotico --mcp` é um servidor para o Claude e outros assistentes: eles criam um cart, desenham, rodam e veem a tela, enquanto você o tem aberto no editor |
 | **Cópias de segurança** | O que você não salvou volta depois de uma queda, e `backup` abre qualquer um dos últimos 20 saves de um cart |
 | **Prévia de animação** | P no editor de sprites toca o sprite escolhido e os seguintes enquanto você desenha, na velocidade que o cart vai usar |
-| **Clock** | Um clock de 3,58 MHz, como nos consoles da época, para os carts que pedem. F10 mostra quanto dele o jogo gasta |
+| **Clock** | Um clock de 3,58 MHz, como nos consoles da época, para os carts que pedem. F10 mostra quanto dele o jogo gasta, e quanto da memória está em uso |
 | **vVPU** | Milhares de vetores movidos e desenhados numa chamada só, em 64 KB próprios |
 | **Visual** | Passarinho, abertura e paleta TICOTICO próprios. As outras paletas ficam no menu do editor de sprites |
 | **Carts** | Salvos como `.tico`. Os `.tic` do TIC-80 abrem como estão |

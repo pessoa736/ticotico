@@ -325,6 +325,10 @@ typedef struct tic_core
         u32 first;
         s32 used;
         s32 batches;
+
+        // What was still in use after Lua last collected, -1 before it does:
+        // until then, used counts vectors nobody holds any more.
+        s32 held;
     } vpu;
 
     struct

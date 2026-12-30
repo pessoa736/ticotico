@@ -747,7 +747,7 @@ static MenuBarItem MenubarOptions[] =
         MENU_TOGGLE("COMPACT BAR", NULL, menubarOption, OptionCompact),
         MENU_SEPARATOR,
         MENU_TOGGLE("OPEN LAST CART", NULL, menubarOption, OptionOpenLast),
-        MENU_TOGGLE("CLOCK METER", "F10", menubarOption, OptionClockMeter),
+        MENU_TOGGLE("CLOCK AND MEMORY", "F10", menubarOption, OptionClockMeter),
 #if defined(BUILD_SURF)
         MENU_TOGGLE("SAVE SURF CARTS", NULL, menubarOption, OptionAutosave),
 #endif

@@ -2134,6 +2134,7 @@ static bool allocBatch(lua_State* lua, tic_core* core, s32 count, s32 dim, tic_v
         return false;
 
     lua_gc(lua, LUA_GCCOLLECT, 0);
+    core->vpu.held = core->vpu.used;
 
     return core->vpu.api.alloc(core, count, dim, batch);
 }
