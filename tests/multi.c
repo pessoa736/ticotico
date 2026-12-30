@@ -61,6 +61,12 @@ static u64 onFreq(void* data)
     return 1;
 }
 
+// a cart of MiniScript asks to end when its code does
+static void onExit(void* data)
+{
+    (void)data;
+}
+
 // Two frames of a cart: BOOT and the main file's code, then TIC.
 static void run(tic_mem* tic, const char* code)
 {
@@ -69,6 +75,7 @@ static void run(tic_mem* tic, const char* code)
         .trace = onTrace,
         .counter = onCounter,
         .freq = onFreq,
+        .exit = onExit,
     };
 
     Trace[0] = Error[0] = '\0';
