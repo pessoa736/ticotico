@@ -61,6 +61,12 @@ static u64 onFreq(void* data)
     return 1;
 }
 
+// a cart of MiniScript asks to end when its code does
+static void onExit(void* data)
+{
+    (void)data;
+}
+
 // Two frames of a cart: BOOT and the main file's code, then TIC.
 static void run(tic_mem* tic, const char* code)
 {
@@ -69,6 +75,7 @@ static void run(tic_mem* tic, const char* code)
         .trace = onTrace,
         .counter = onCounter,
         .freq = onFreq,
+        .exit = onExit,
     };
 
     Trace[0] = Error[0] = '\0';
@@ -563,10 +570,15 @@ static void testClock(tic_mem* tic)
         printf("clock %s ok (%u frames skipped)\n", Scripts[k], (unsigned)js);
     }
 
-    // a language that counts no cycles runs free, and says so (a build may have no wasm)
-    run(tic, "-- script: wasm\n-- clock: 3.58\n");
-    if(strcmp(tic_get_script(tic)->name, "wasm") == 0)
-        assert(core->clock.budget == 0 && strstr(Trace, "runs free"));
+    // a language that counts no cycles runs free, and says so (a build may have none)
+    for(const tic_script** it = tic_scripts(); *it; it++)
+        if(!tic_core_clock_counted(*it))
+        {
+            char code[128];
+            snprintf(code, sizeof code, "%s script: %s\n%s clock: 3.58\n", (*it)->singleComment, (*it)->name, (*it)->singleComment);
+            run(tic, code);
+            assert(core->clock.budget == 0 && strstr(Trace, "runs free"));
+        }
 
     printf("clock ok (%u frames skipped)\n", (unsigned)skipped);
 }

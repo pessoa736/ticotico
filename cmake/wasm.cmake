@@ -11,6 +11,7 @@ if(BUILD_WITH_WASM AND PREFER_SYSTEM_LIBRARIES)
     if(wasm_INCLUDE_DIR AND wasm_LIBRARY)
         add_library(wasm STATIC
             ${CMAKE_SOURCE_DIR}/src/api/wasm.c
+            ${CMAKE_SOURCE_DIR}/src/api/wasmmeter.c
         )
         target_compile_definitions(wasm INTERFACE TIC_BUILD_WITH_WASM)
         target_link_libraries(wasm PRIVATE runtime ${wasm_LIBRARY})
@@ -44,7 +45,7 @@ if(BUILD_WITH_WASM)
         ${WASM_DIR}/m3_module.c
     )
 
-    list(APPEND WASM_SRC ${CMAKE_SOURCE_DIR}/src/api/wasm.c)
+    list(APPEND WASM_SRC ${CMAKE_SOURCE_DIR}/src/api/wasm.c ${CMAKE_SOURCE_DIR}/src/api/wasmmeter.c)
 
     add_library(wasm ${TIC_RUNTIME} ${WASM_SRC})
 
