@@ -36,6 +36,7 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Sete níveis a mais** na linha `check:`: `undefined`, `fields`, `nil` (ou `null`), `types`, `unreachable`, `returns` e `fallthrough`
 - **LuaLS de verdade:** testado com a versão 3.19.4. Ele não dizia nada do primeiro cart aberto, porque ainda estava carregando; agora diz
 - **Segundo plano:** nos carts com mais de 12 KB, o índice da caixa é lido numa thread, e a digitação não espera por ele
+- **Leitura mais rápida:** o índice de um cart de 64 KB é feito em 1,2 ms, contra 1,7 ms antes, com as mesmas sugestões ([PR 24](https://github.com/pessoa736/ticotico/pull/24))
 
 ### Paleta própria (26/12)
 
