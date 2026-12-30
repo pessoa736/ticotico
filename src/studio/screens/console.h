@@ -122,6 +122,7 @@ typedef enum
     CONSOLE_ASK_CART_LOADED,  // take the loaded cart's identity, or refresh
     CONSOLE_ASK_CART_SAVE,    // save the cart under this name
     CONSOLE_ASK_CART_CONVERT, // make a .tico of this .tic, or of the open one
+    CONSOLE_ASK_CART_FOLDER,  // open the folder `name`, or put the cart in it
     CONSOLE_ASK_CART_COPIES,  // the copies from before each save
     CONSOLE_ASK_CART_BACK,    // open copy `index`, 1 the newest
     CONSOLE_ASK_EXPORT_SFX,   // write sample `index` to `name`
@@ -167,8 +168,8 @@ typedef struct
 struct ConsoleAnswer
 {
     bool yes;         // CONFIRM
-    bool ok;          // EXPORT_SFX / EXPORT_MUSIC: it was written; CART_BACK: it is open
-    fs_result result; // CART_SAVE, CART_CONVERT: the filesystem's answer
+    bool ok;          // EXPORT_SFX / EXPORT_MUSIC: it was written; CART_BACK: it is open; CART_FOLDER: it had a cart
+    fs_result result; // CART_SAVE, CART_CONVERT, CART_FOLDER: the filesystem's answer
     const char* name; // the cart's name after the ask: LOADED, SAVE, CONVERT
 
     const BackupCopy* copies; // CART_COPIES, the newest first

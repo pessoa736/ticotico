@@ -25,6 +25,7 @@
 
 #include "rom.h"
 #include "backup.h"
+#include "recent.h"
 #include "studio/paths.h"
 #include "cart.h"
 #include "tools.h"
@@ -57,6 +58,7 @@ void rom_set_cart_name(const RomDeps* deps, const char* name, const char* path)
     if(rom->path != path) snprintf(rom->path, sizeof rom->path, "%s", path);
 
     rom->launched = false;
+    rom->folder = false;
 }
 
 // A launch or a drop names its own file; the name is the path's last part.
@@ -165,6 +167,118 @@ static void keepBackup(const RomDeps* deps, const char* file, const void* bytes,
 }
 #endif
 
+#if defined(BUILD_EDITORS)
+// A folder's cart as it is on the disk, kept before a save goes over it.
+static void keepFolder(const RomDeps* deps)
+{
+    char folder[TICNAME_MAX], name[TICNAME_MAX], error[CARTDIR_ERROR];
+    CartDir* dir = malloc(sizeof(CartDir));
+    tic_cartridge* cart = malloc(sizeof(tic_cartridge));
+    u8* bytes = malloc(TIC_CART_SAVE_SIZE);
+
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(deps->fs, ""));
+
+    // nothing to keep when the save changes nothing
+    if(dir && cart && bytes && backup_name(folder, deps->cart->path, name, sizeof name) &&
+       cartdir_load(dir, deps->cart->path, tic_get_script(deps->tic), cart, error))
+    {
+        const s32 size = tic_cart_save(cart, bytes);
+        u8* next = malloc(TIC_CART_SAVE_SIZE);
+
+        if(next && (tic_cart_save(&deps->tic->cart, next) != size || memcmp(next, bytes, size) != 0))
+            backup_add(folder, name, CART_EXT, bytes, size);
+
+        free(next);
+    }
+
+    free(dir);
+    free(cart);
+    free(bytes);
+}
+
+static bool saveFolder(const RomDeps* deps, char error[CARTDIR_ERROR])
+{
+    keepFolder(deps);
+
+    if(!cartdir_save(deps->dir, deps->cart->path, tic_get_script(deps->tic), &deps->tic->cart, error))
+        return false;
+
+    deps->saved(deps->host);
+    return true;
+}
+
+static bool openFolder(const RomDeps* deps, const char* name, const char* path, char error[CARTDIR_ERROR])
+{
+    if(strlen(name) >= sizeof deps->cart->name || strlen(path) >= sizeof deps->cart->path)
+    {
+        snprintf(error, CARTDIR_ERROR, "the folder's name is too long");
+        return false;
+    }
+
+    if(!cartdir_load(deps->dir, path, tic_get_script(deps->tic), &deps->tic->cart, error))
+        return false;
+
+    tic_api_reset(deps->tic);
+    rom_set_cart_name(deps, name, path);
+    deps->cart->folder = true;
+    deps->loaded(deps->host);
+
+    return true;
+}
+
+// The name of a folder without what may end it, "game/" or "./game/".
+static void folderName(const char* name, char* out, size_t size)
+{
+    snprintf(out, size, "%s", name);
+
+    for(size_t end = strlen(out); end > 1 && (out[end - 1] == '/' || out[end - 1] == '\\'); end--)
+        out[end - 1] = '\0';
+}
+
+bool rom_open_folder(const RomDeps* deps, const char* name, char error[CARTDIR_ERROR])
+{
+    char plain[TICNAME_MAX], path[TICNAME_MAX * 2];
+
+    folderName(name, plain, sizeof plain);
+    snprintf(path, sizeof path, "%s", tic_fs_path(deps->fs, plain));
+
+    return openFolder(deps, plain, path, error);
+}
+
+bool rom_make_folder(const RomDeps* deps, const char* name, char error[CARTDIR_ERROR])
+{
+    char plain[TICNAME_MAX], path[TICNAME_MAX * 2];
+
+    folderName(name, plain, sizeof plain);
+    snprintf(path, sizeof path, "%s", tic_fs_path(deps->fs, plain));
+
+    if(strlen(path) >= sizeof deps->cart->path)
+    {
+        snprintf(error, CARTDIR_ERROR, "the folder's name is too long");
+        return false;
+    }
+
+    if(!cartdir_create(deps->dir, path, tic_get_script(deps->tic), &deps->tic->cart, error))
+        return false;
+
+    rom_set_cart_name(deps, plain, path);
+    deps->cart->folder = true;
+    deps->saved(deps->host);
+
+    return true;
+}
+#endif
+
+u64 rom_stamp(const RomDeps* deps)
+{
+#if defined(BUILD_EDITORS)
+    if(deps->cart->folder)
+        return cartdir_stamp(deps->cart->path);
+#endif
+
+    return fs_date(deps->cart->path);
+}
+
 typedef struct
 {
     const RomDeps* deps;
@@ -187,6 +301,18 @@ static void asyncLoadDone(const char* name, const u8* bytes, s32 size, fs_result
 
 void rom_load_cart_async(const RomDeps* deps, const char* path, s32 token, fs_done_cb done, void* data)
 {
+#if defined(BUILD_EDITORS)
+    if(deps->dir && !token && cartdir_is(tic_fs_path(deps->fs, path)))
+    {
+        char error[CARTDIR_ERROR];
+        const bool opened = rom_open_folder(deps, path, error);
+
+        if(done)
+            done(opened ? (fs_result){FS_OK, NULL} : (fs_result){FS_IO, error}, data);
+        return;
+    }
+#endif
+
     LoadCartData* load = malloc(sizeof(LoadCartData));
 
     if(!load)
@@ -232,6 +358,36 @@ static void syncLoadDone(const char* name, const u8* bytes, s32 size, fs_result 
 
 bool rom_load_cart(const RomDeps* deps, const char* path)
 {
+#if defined(BUILD_EDITORS)
+    if(deps->dir)
+    {
+        char error[CARTDIR_ERROR], plain[TICNAME_MAX];
+
+        if(cartdir_is(tic_fs_path(deps->fs, path)))
+            return rom_open_folder(deps, path, error);
+
+        folderName(path, plain, sizeof plain);
+
+        if(cartdir_is(plain))
+        {
+            // "." is this folder, whatever it is called
+            char whole[TICNAME_MAX];
+
+            if(recent_whole_path(plain, whole, sizeof whole))
+                snprintf(plain, sizeof plain, "%s", whole);
+
+            const bool opened = openFolder(deps, pathName(plain), plain, error);
+
+            if(opened)
+                deps->cart->launched = true;
+            else
+                fprintf(stderr, "error: %s\n", error);
+
+            return opened;
+        }
+    }
+#endif
+
     SyncLoadData* load = calloc(1, sizeof(SyncLoadData));
 
     if(!load)
@@ -280,10 +436,34 @@ bool rom_load_cart(const RomDeps* deps, const char* path)
 
 // The cart's file changed under the studio — another editor, a build — and the
 // machine takes it again: the reload the console used to do for the host.
-void rom_reload_cart(const RomDeps* deps)
+bool rom_reload_cart(const RomDeps* deps, char error[CARTDIR_ERROR])
 {
     tic_mem* tic = deps->tic;
     const char* path = deps->cart->path;
+
+    *error = '\0';
+
+#if defined(BUILD_EDITORS)
+    if(deps->cart->folder)
+    {
+        tic_cartridge* next = malloc(sizeof(tic_cartridge));
+        const bool loaded = next && cartdir_load(deps->dir, path, tic_get_script(tic), next, error);
+
+        if(loaded)
+        {
+            // a clone has no module: the one of this cart is good while the
+            // source is the same, and the next run looks at that
+            if(!next->binary.size)
+                memcpy(&next->binary, &tic->cart.binary, sizeof next->binary);
+
+            memcpy(&tic->cart, next, sizeof(tic_cartridge));
+            deps->loaded(deps->host);
+        }
+
+        free(next);
+        return loaded;
+    }
+#endif
 
     if(*path)
     {
@@ -302,6 +482,8 @@ void rom_reload_cart(const RomDeps* deps)
                 deps->loaded(deps->host);
             }
     }
+
+    return true;
 }
 
 static void drawShadowText(tic_mem* tic, const char* text, s32 x, s32 y, tic_color color, s32 scale)
@@ -502,6 +684,18 @@ void rom_save_cart(const RomDeps* deps, const char* name, rom_save_done done, vo
             done(name, (fs_result){FS_OK, NULL}, data);
         return;
     }
+
+#if defined(BUILD_EDITORS)
+    if(bare && deps->cart->folder)
+    {
+        char error[CARTDIR_ERROR];
+        const bool written = saveFolder(deps, error);
+
+        if(done)
+            done(deps->cart->name, written ? (fs_result){FS_OK, NULL} : (fs_result){FS_IO, error}, data);
+        return;
+    }
+#endif
 
     char path[TICNAME_MAX];
     s32 size = 0;

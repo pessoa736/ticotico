@@ -74,6 +74,8 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/meter.c
         # The carts from before each save, and what was not saved.
         ${TIC80LIB_DIR}/studio/backup.c
+        # A cart as a folder of text files.
+        ${TIC80LIB_DIR}/studio/cartdir.c
         ${TIC80LIB_DIR}/studio/unsaved.c
         # The export commands the bar sends: the name, the suffix and the
         # arguments, tested without the studio.

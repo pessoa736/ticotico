@@ -3057,6 +3057,18 @@ bool fs_remove(const char* path)
 #endif
 }
 
+bool fs_rmdir(const char* path)
+{
+#if defined(BAREMETALPI)
+    return f_unlink(path) == FR_OK;
+#else
+    const FsString* pathString = utf8ToString(path);
+    const bool removed = tic_rmdir(pathString) == 0;
+    freeString(pathString);
+    return removed;
+#endif
+}
+
 bool fs_replace(const char* path, const void* data, s32 size)
 {
 #if defined(BAREMETALPI)
@@ -3239,6 +3251,21 @@ u64 fs_date(const char* path)
     }
 
     return 0;
+#endif
+}
+
+u64 fs_stamp(const char* path)
+{
+#if defined(BAREMETALPI)
+    return 0;
+#else
+    struct tic_stat_struct s;
+
+    const FsString* pathString = utf8ToString(path);
+    const bool file = tic_stat(pathString, &s) == 0 && S_ISREG(s.st_mode);
+    freeString(pathString);
+
+    return file ? ((u64)s.st_mtime << 24) + (u64)s.st_size + 1 : 0;
 #endif
 }
 

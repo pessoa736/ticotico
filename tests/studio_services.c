@@ -632,10 +632,116 @@ static void testCopies(RomDeps own)
     printf("copies ok\n");
 }
 
+static bool wipeFile(const char* name, const char* title, const char* hash, s32 id, void* data, bool dir)
+{
+    (void)title;
+    (void)hash;
+    (void)id;
+
+    char path[TICNAME_MAX * 2];
+    snprintf(path, sizeof path, "%s%s%s", (const char*)data, name, dir ? "/" : "");
+
+    if(dir)
+    {
+        fs_enum(path, wipeFile, path);
+        path[strlen(path) - 1] = '\0';
+    }
+
+    assert(dir ? fs_rmdir(path) : fs_remove(path));
+    return true;
+}
+
+// The open cart goes into a folder and is that folder from then on: saves,
+// copies, reloads, the ways to open it, and back to one file.
+static void testFolder(RomDeps own)
+{
+    Host heard = {0};
+    own.host = &heard;
+
+    const RomDeps* deps = &own;
+    tic_mem* tic = deps->tic;
+    CartName* cart = deps->cart;
+    char path[TICNAME_MAX], file[TICNAME_MAX * 2], error[CARTDIR_ERROR], folder[TICNAME_MAX], name[TICNAME_MAX];
+    BackupCopy copies[BACKUP_COPIES];
+    SaveAnswer save = {0};
+
+    snprintf(folder, sizeof folder, "%s", tic_fs_pathroot(deps->fs, ""));
+    snprintf(path, sizeof path, "%s", tic_fs_path(deps->fs, "game"));
+
+    if(fs_isdir(path))
+    {
+        snprintf(file, sizeof file, "%s/", path);
+        fs_enum(file, wipeFile, file);
+        fs_remove(tic_fs_path(deps->fs, "game/.gitignore"));
+        fs_remove(tic_fs_path(deps->fs, "game/.gitattributes"));
+        assert(fs_rmdir(path));
+    }
+
+    snprintf(file, sizeof file, "%s/main.lua", path);
+
+    static tic_code before;
+    memcpy(&before, &tic->cart.code, sizeof before);
+    snprintf(tic->cart.code.data, sizeof tic->cart.code.data, "-- script: lua\nx=1\n");
+
+    assert(!rom_open_folder(deps, "game", error) && !cart->folder);
+    assert(rom_make_folder(deps, "game/", error));
+    assert(cart->folder && strcmp(cart->name, "game") == 0 && strcmp(cart->path, path) == 0 && heard.saved == 1);
+
+    // a save that changes nothing keeps no copy; one that does keeps one
+    rom_save_cart(deps, NULL, onSaveAnswer, &save);
+    assert(save.result.code == FS_OK && heard.saved == 2 && strcmp(save.name, "game") == 0);
+    assert(rom_backup_name(deps, name, sizeof name) && strcmp(name, "game") == 0);
+
+    const s32 kept = backup_list(folder, name, copies);
+    snprintf(tic->cart.code.data, sizeof tic->cart.code.data, "-- script: lua\nx=22\n");
+    const u64 stamp = rom_stamp(deps);
+
+    rom_save_cart(deps, NULL, onSaveAnswer, &save);
+    assert(rom_stamp(deps) != stamp && backup_list(folder, name, copies) == MIN(kept + 1, BACKUP_COPIES));
+
+    s32 size = 0;
+    void* data = backup_read(folder, name, &copies[0], &size);
+    assert(data && rom_replace_bytes(deps, copies[0].ext, data, size) && cart->folder);
+    assert(strcmp(tic->cart.code.data, "-- script: lua\nx=1\n") == 0);
+    free(data);
+
+    // another program wrote: it comes in, and a merge to finish does not
+    assert(fs_write(file, "-- script: lua\nx=333\n", 21));
+    tic->cart.binary.size = 8;
+    assert(rom_reload_cart(deps, error) && strcmp(tic->cart.code.data, "-- script: lua\nx=333\n") == 0);
+    assert(tic->cart.binary.size == 8);
+    tic->cart.binary.size = 0;
+
+    assert(fs_write(file, "<<<<<<< HEAD\nx=1\n", 17));
+    assert(!rom_reload_cart(deps, error) && strcmp(error, "finish the merge in main.lua") == 0);
+    rom_save_cart(deps, NULL, onSaveAnswer, &save);
+    assert(save.result.code == FS_IO);
+    assert(fs_write(file, "-- script: lua\nx=4\n", 19));
+
+    // one file again, and the folder stays as it is
+    rom_save_cart(deps, "game", onSaveAnswer, &save);
+    assert(save.result.code == FS_OK && !cart->folder && strcmp(cart->name, "game.tico") == 0);
+    tic_fs_delfile(deps->fs, "game.tico");
+
+    // the launch, a drop or RECENT, by the mount's name and by a path outside
+    assert(rom_load_cart(deps, "game") && cart->folder && !cart->launched);
+    assert(strcmp(tic->cart.code.data, "-- script: lua\nx=4\n") == 0);
+    assert(rom_load_cart(deps, path) && cart->folder && cart->launched && strcmp(cart->name, "game") == 0);
+
+    LoadAnswer answer = {0};
+    rom_load_cart_async(deps, "game", 0, onLoadAnswer, &answer);
+    assert(answer.done && answer.result.code == FS_OK && cart->folder && !cart->launched);
+
+    memcpy(&tic->cart.code, &before, sizeof before);
+    assert(rom_load_cart(deps, "smoke.tico") && !cart->folder);
+    puts("folder ok");
+}
+
 static void testCart(tic_mem* tic, tic_fs* fs)
 {
     Host host = {0};
     CartName cart = {0};
+    static CartDir dir;
 
     tic_fs_delfile(fs, CONFIG_TIC_PATH);
 
@@ -649,6 +755,7 @@ static void testCart(tic_mem* tic, tic_fs* fs)
         .fs = fs,
         .cart = &cart,
         .config = config,
+        .dir = &dir,
         .host = &host,
         .loaded = onLoaded,
         .saved = onSaved,
@@ -679,7 +786,8 @@ static void testCart(tic_mem* tic, tic_fs* fs)
     }
 
     tic_tool_poke4(tic->cart.bank0.tiles.data[3].data, 0, 0);
-    rom_reload_cart(&deps);
+    char error[CARTDIR_ERROR];
+    assert(rom_reload_cart(&deps, error));
     assert(host.loaded == 1);
     assert(tic_tool_peek4(tic->cart.bank0.tiles.data[3].data, 0) == 0xa);
 
@@ -716,6 +824,7 @@ static void testCart(tic_mem* tic, tic_fs* fs)
 
     testConvert(deps);
     testCopies(deps);
+    testFolder(deps);
 
     // The site: list, hash lookup and fetch are the filesystem's; its name is the cart's.
     {
