@@ -1089,6 +1089,36 @@ static void testExportHtml(void)
     puts("export html ok");
 }
 
+#if defined(TIC_BUILD_WITH_RHAI)
+// The web player has no Rhai: the export says so and downloads nothing.
+static void testExportHtmlRhai(void)
+{
+    static const char* const Carts[] =
+        {
+            "// script: rhai\nfn TIC() {}\n",
+            "-- script: lua\nfunction TIC() end\n-- @@@ file: b.rhai\nfn b() {}\n",
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Carts); i++)
+    {
+        Host* host = hostNew("export html smoke");
+        ConsoleAsk ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        snprintf(host->tic->cart.code.data, sizeof host->tic->cart.code.data, "%s", Carts[i]);
+        *netUrl = '\0';
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+        hostTick(host);
+
+        assert(!*netUrl);
+        assert(said(host, "the web player doesn't have Rhai yet"));
+        hostFree(host);
+    }
+
+    puts("export html rhai ok");
+}
+#endif
+
 // An export named a .tic targets a cartridge's own path, whatever the case:
 // the command refuses it before any request (#2508).
 static void testExportOverCart(void)
@@ -3933,6 +3963,9 @@ int main(void)
     testExportNative();
     testExportNotPlayer();
     testExportHtml();
+#if defined(TIC_BUILD_WITH_RHAI)
+    testExportHtmlRhai();
+#endif
     testExportOverCart();
     testExportOverLoadedCart();
     testExportBareNameOverLoadedCart();

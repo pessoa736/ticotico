@@ -68,7 +68,7 @@ jobs:
         shell: cmd
         run: |
           cd build
-          cmake -G "Visual Studio 17 2022" -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
+          cmake -G "Visual Studio 17 2022" -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --config Release --parallel || exit /b 1
           rem The universal export stub is this same binary (console.c appends
           rem the cart to it), so keep it before Build Pro overwrites it below.
@@ -176,7 +176,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/stubs"
-          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity)
+          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity rhai)
           for lang in "${langs[@]}"; do
             # Every language flag on every pass, so nothing can stick in the
             # cache from the previous one — which is what the --fresh here used
@@ -273,7 +273,7 @@ jobs:
           cd build
           # GLES3/EGL, as the arm64 builds: sokol's desktop GL backend asks for
           # an OpenGL 4.3 core context, which older machines cannot give it.
-          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_WITH_ALL=ON ..
+          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON ..
           cmake --build . --parallel
           # The universal export stub is this same binary (console.c appends the
           # cart to it), so keep it before Build Pro overwrites it below. It goes
@@ -354,7 +354,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/stubs"
-          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity)
+          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity rhai)
           for lang in "${langs[@]}"; do
             # Every language flag on every pass, so nothing can stick in the
             # cache from the previous one — which is what the --fresh here used
@@ -461,7 +461,7 @@ jobs:
           cd build
           # GLES3/EGL, not desktop GL: sokol asks for an OpenGL 4.3 core
           # context, while the Pis this artifact serves top out at 3.1 (#3147).
-          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_WITH_ALL=ON ..
+          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DUSE_GLES2=ON -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON ..
           cmake --build . --parallel
           # The universal export stub is this same binary (console.c appends the
           # cart to it), so keep it before Build Pro overwrites it below. It goes
@@ -520,7 +520,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/stubs"
-          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity)
+          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity rhai)
           for lang in "${langs[@]}"; do
             # Every language flag on every pass, so nothing can stick in the
             # cache from the previous one — which is what the --fresh here used
@@ -740,7 +740,7 @@ jobs:
       - name: Build
         run: |
           cd build
-          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
+          cmake -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel 3
           # The universal export stub is this same binary (console.c appends the
           # cart to it), so keep it before Build Pro overwrites it below. It goes
@@ -799,7 +799,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/stubs"
-          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity)
+          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity rhai)
           for lang in "${langs[@]}"; do
             # Every language flag on every pass, so nothing can stick in the
             # cache from the previous one — which is what the --fresh here used
@@ -879,10 +879,12 @@ jobs:
       # CMAKE_OSX_ARCHITECTURES does not feed, so the flag is spelled out.
       - name: Build
         run: |
+          # Rhai's: this runner's Rust has only the Intel library
+          rustup target add aarch64-apple-darwin
           cd build
           cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_C_FLAGS="-arch arm64" -DCMAKE_CXX_FLAGS="-arch arm64" \
-            -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
+            -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel
           file bin/ticotico | tee /dev/stderr | grep -q arm64
           mkdir -p "$GITHUB_WORKSPACE/stub"
@@ -940,7 +942,7 @@ jobs:
           if command -v ccache >/dev/null; then
             launcher="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
           fi
-          cmake -G Ninja $launcher -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
+          cmake -G Ninja $launcher -DCMAKE_BUILD_TYPE=Release -DBUILD_WITH_ALL=ON -DBUILD_WITH_RHAI=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
           cmake --build . --parallel
           # The universal export stub is this same binary (console.c appends the
           # cart to it), so keep it before Build Pro overwrites it below. It goes
@@ -1007,7 +1009,7 @@ jobs:
           if command -v ccache >/dev/null; then
             launcher="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
           fi
-          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity)
+          langs=(lua lua55 ruby js ts moon yue fennel scheme squirrel wren wasm janet python miniscript forth gravity rhai)
           for lang in "${langs[@]}"; do
             # Every language flag on every pass, so nothing can stick in the
             # cache from the previous one — which is what the --fresh here used

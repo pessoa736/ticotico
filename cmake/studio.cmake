@@ -133,7 +133,7 @@ target_include_directories(tic80studio
 target_link_libraries(tic80studio PUBLIC tic80core PRIVATE zip wave_writer argparse giflib png)
 
 if(BUILD_WITH_RHAI)
-    # its license, in the help
+    # its license in the help, and an export that has no Rhai
     target_compile_definitions(tic80studio PRIVATE TIC_BUILD_WITH_RHAI)
 endif()
 

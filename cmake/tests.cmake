@@ -419,6 +419,9 @@ if(BUILD_TESTS)
     # compiled under the same condition. Of git it has only the command.
     # `install` puts the TypeScript compiler on the disk and runs none.
     target_compile_definitions(console-test PRIVATE BUILD_EDITORS TIC_BUILD_WITH_GIT=1 TIC_TYPECHECK)
+    if(BUILD_WITH_RHAI)
+        target_compile_definitions(console-test PRIVATE TIC_BUILD_WITH_RHAI)
+    endif()
     target_link_libraries(console-test PRIVATE tic80core zip zlib)
     tic80_add_test(console-test)
 
