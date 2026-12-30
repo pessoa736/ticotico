@@ -2115,17 +2115,14 @@ static bool help(Call* call)
             found = true;
         }
 
-    if(strcmp(name, "files") == 0)
-    {
-        mtext_add(call->out, HelpFiles);
-        found = true;
-    }
-    else if(strcmp(name, "vpu") == 0)
-    {
-        mtext_add(call->out, HelpVpu);
-        found = true;
-    }
-    else if(strcmp(name, "keys") == 0)
+    for(s32 i = 0; i < HELP_PAGES; i++)
+        if(strcmp(HelpPages[i].name, name) == 0)
+        {
+            mtext_add(call->out, HelpPages[i].text);
+            found = true;
+        }
+
+    if(strcmp(name, "keys") == 0)
     {
         for(s32 i = 0; i < HELP_KEYS; i++)
             mtext_format(call->out, "%s%d %s", i ? ", " : "", HelpKeys[i].code, HelpKeys[i].key);
@@ -2142,7 +2139,12 @@ static bool help(Call* call)
     if(named)
         mtext_add(call->out, "There is no such topic. ");
 
-    mtext_add(call->out, "Topics: \"files\" (carts with several files, other languages, the checks), \"vpu\" (vectors in batches), \"keys\" (their numbers for key()), and each function of the API by its name:\n");
+    mtext_add(call->out, "Topics: ");
+
+    for(s32 i = 0; i < HELP_PAGES; i++)
+        mtext_format(call->out, "\"%s\" (%s), ", HelpPages[i].name, HelpPages[i].about);
+
+    mtext_add(call->out, "\"keys\" (their numbers for key()), and each function of the API by its name:\n");
 
     for(s32 i = 0; i < COUNT_OF(Functions); i++)
         mtext_format(call->out, "%s\n", Functions[i].def);
@@ -2222,7 +2224,7 @@ static const struct Tool
                                                                                                                                                                                                                                                                                                                                                                                                                                                       "'mouse':{'type':'object','properties':{'x':{'type':'integer'},'y':{'type':'integer'},'left':{'type':'boolean'},'middle':{'type':'boolean'},'right':{'type':'boolean'}}}}}}," INT_FIELD("scale", "Size of the pictures, 1 to 4; 2 when left out"),
      "'cart'", false, false, run},
     {"check", "Check the code", "Looks for problems without running: types in TypeScript, LuaLS in Lua, the compiler in C and Rust.", CART_FIELD, "'cart'", false, false, check},
-    {"help", "Read the help", "The functions of the API, one by its name, or the topics files, vpu and keys. All the names when left out.", "'topic':{'type':'string'}", "", true, false, help},
+    {"help", "Read the help", "The functions of the API, one by its name, or a topic, such as files, c, vpu or keys. All the names when left out.", "'topic':{'type':'string'}", "", true, false, help},
 };
 
 s32 tools_count(void)
