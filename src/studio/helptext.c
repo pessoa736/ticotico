@@ -23,13 +23,14 @@
 #include "helptext.h"
 
 const HelpNewsRow HelpNews[] = {
-    {NULL, true, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
+    {NULL, true, false, "install typescript", "The console downloads what checks the types of a TypeScript cart."},
+
+    {"2026.12.30", true, false, "The fields of each object", "After a dot, the code editor offers what that object has."},
     {NULL, false, false, "Your language's library", "`math.` and the others are in the box too, with parameters."},
     {NULL, false, false, "More kinds of warnings", "`-- check: undefined=error, nil=off` chooses each of them."},
     {NULL, false, false, "SHIFT, CTRL and ALT with one hand", "On a phone, a tap turns each on, and another turns it off."},
     {NULL, false, true, "The Lua checker answers", "LuaLS said nothing of the first cart, and now knows the API."},
-
-    {"2026.12.30", true, false, "Memory next to the clock", "F10 in a game: how full RAM, VRAM and the vectors' RAM are."},
+    {NULL, false, false, "Memory next to the clock", "F10 in a game: how full RAM, VRAM and the vectors' RAM are."},
     {NULL, false, false, "A clock for C, Rust and WASM", "`// clock: 3.58` now counts their cycles too."},
     {NULL, false, false, "news", "This list. `news all` has the versions before."},
     {NULL, false, false, "Rust", "`new rust` starts a cart. It needs rustc on the computer."},
@@ -128,21 +129,26 @@ const char HelpFiles[] =
     "thread of its own, after a pause in the typing. A line with a\n"
     "problem has a red bar in the gutter, and the message shows in\n"
     "the status bar while the caret is on it. The checker is the\n"
-    "TypeScript compiler, which is not part of Ticotico: put the lib\n"
-    "folder of the npm package typescript in the Ticotico folder as\n"
-    "typescript/ (typescript/typescript.js and the lib.*.d.ts), or\n"
-    "set TIC80_TYPESCRIPT to its typescript.js. Without it nothing\n"
-    "is checked. EDITOR > CHECK turns it off.\n"
+    "TypeScript compiler, which is not part of Ticotico: type\n"
+    "`install typescript` once, and it is downloaded. Or set\n"
+    "TIC80_TYPESCRIPT to a typescript.js of yours. Without it\n"
+    "nothing is checked. EDITOR > CHECK turns it off.\n"
     "\n"
     "The cart sets the level of each kind of alert in a comment\n"
     "among the first ten lines, as an eslint config would:\n"
     "\n"
-    "  // check: unused=warn, implicit-any=off, strict=off\n"
+    "  // check: unused=warn, implicit-any=off, null=off\n"
     "\n"
-    "strict=off turns the compiler's strict mode off; implicit-any\n"
-    "(a value with no type) and unused (a name never read) take\n"
-    "error, warn or off. Unused alerts start off, the others as\n"
-    "errors. The API's own functions are typed, print, spr, btn...\n"
+    "Each takes error, warn or off:\n"
+    "- undefined: a name that nothing makes;\n"
+    "- fields: a field that the value does not have;\n"
+    "- nil or null: a value that can be nothing;\n"
+    "- types (Lua): a value of another type;\n"
+    "- implicit-any (TypeScript): a value with no type;\n"
+    "- unused, unreachable, and in TypeScript returns and\n"
+    "  fallthrough, which start off.\n"
+    "strict=off turns the compiler's strict mode off. The API's own\n"
+    "functions are typed, print, spr, btn...\n"
     "\n"
     "A Lua cart is checked the same way by LuaLS, the Lua language\n"
     "server, which is not part of Ticotico either: unpack its release\n"

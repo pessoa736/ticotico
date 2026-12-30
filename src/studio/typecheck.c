@@ -26,6 +26,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(TIC_TYPECHECK)
+
+#include "api.h"
+#include "quickjs.h"
+#include "threads.h"
+
 // Text into a fixed array, cut where it ends.
 static void copyText(char* to, size_t size, const char* from)
 {
@@ -37,12 +43,6 @@ static void copyText(char* to, size_t size, const char* from)
     memcpy(to, from, length);
     to[length] = 0;
 }
-
-#if defined(TIC_TYPECHECK)
-
-#include "api.h"
-#include "quickjs.h"
-#include "threads.h"
 
 // --- The checker --------------------------------------------------------------
 
@@ -73,11 +73,24 @@ struct Typeck
     TypeckResult result;
 };
 
+// A file by its name in UTF-8: on Windows, one can have letters that the names
+// of fopen cannot, and the Ticotico folder is under the person's own.
+static FILE* openFile(const char* path)
+{
+#if defined(__TIC_WINDOWS__)
+    wchar_t wide[TYPECK_PATH];
+
+    return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, TYPECK_PATH) ? _wfopen(wide, L"rb") : NULL;
+#else
+    return fopen(path, "rb");
+#endif
+}
+
 // What the check reads, in one place: the file of the compiler. Embedding it
 // instead is a change of this function and of the build, not of the checker.
 static char* typeckLoadCompiler(const char* path, size_t* size)
 {
-    FILE* file = fopen(path, "rb");
+    FILE* file = openFile(path);
 
     if(!file)
         return NULL;
@@ -504,7 +517,7 @@ Typeck* typeck_new(const char* compiler)
     copyText(tc->compiler, sizeof tc->compiler, compiler ? compiler : "");
     lockInit(&tc->lock, &tc->signal);
 
-    FILE* file = compiler && *compiler ? fopen(compiler, "rb") : NULL;
+    FILE* file = compiler && *compiler ? openFile(compiler) : NULL;
 
     if(file)
         fclose(file);
@@ -623,30 +636,6 @@ void typeck_take(Typeck* tc, TypeckResult* out)
 }
 
 #endif
-
-// --- Where the compiler is ----------------------------------------------------
-
-bool typeck_find(const char* folder, char* out, s32 size)
-{
-    const char* named = getenv("TIC80_TYPESCRIPT");
-    char path[TYPECK_PATH];
-
-    if(named && *named)
-        snprintf(path, sizeof path, "%s", named);
-    else
-        snprintf(path, sizeof path, "%s%stypescript/typescript.js", folder ? folder : "",
-                 folder && *folder && folder[strlen(folder) - 1] != '/' && folder[strlen(folder) - 1] != '\\' ? "/" : "");
-
-    copyText(out, (size_t)size, path);
-
-    FILE* file = fopen(path, "rb");
-
-    if(!file)
-        return false;
-
-    fclose(file);
-    return true;
-}
 
 // --- The levels a cart asks for -----------------------------------------------
 

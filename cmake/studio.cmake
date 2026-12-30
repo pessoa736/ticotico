@@ -93,6 +93,8 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/editors/code/suggestjob.c
         # The TypeScript checker on a thread of its own; a stub without QuickJS
         ${TIC80LIB_DIR}/studio/typecheck.c
+        # Where its compiler is, and `install typescript`
+        ${TIC80LIB_DIR}/studio/typeckfiles.c
         # The language server client (LuaLS), a process on a thread; a stub where there is none
         ${TIC80LIB_DIR}/studio/lsp.c
         ${TIC80LIB_DIR}/studio/jdoc.c
@@ -132,7 +134,7 @@ target_link_libraries(tic80studio PUBLIC tic80core PRIVATE zip wave_writer argpa
 # thread: where there is both, and an editor to show the answer.
 if(BUILD_EDITORS AND TARGET quickjs AND NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI)
     target_compile_definitions(tic80studio PRIVATE TIC_TYPECHECK)
-    target_link_libraries(tic80studio PRIVATE quickjs)
+    target_link_libraries(tic80studio PRIVATE quickjs zlib)
 endif()
 
 # The suggestion box's index of a long text is made on a thread.

@@ -1093,12 +1093,6 @@ static void testCheck(void)
 {
     const char* compiler = getenv("TIC80_TYPESCRIPT");
 
-    if(!typeck_supported() || !compiler || !*compiler)
-    {
-        puts("check skipped (no checker or no TIC80_TYPESCRIPT)");
-        return;
-    }
-
     static const tic_script Ts =
         {
             .name = "ts",
@@ -1106,6 +1100,31 @@ static void testCheck(void)
             .stdStringStartEnd = "\"'",
             .lang_isalnum = isAlnum,
         };
+
+    // no compiler: the editor says how to get it, at the bottom, for a few
+    // seconds, and not to who turned the check off
+    for(s32 on = 0; on < 2; on++)
+    {
+        setup("let y = 1;\n");
+        View.options.script = &Ts;
+        View.options.check = on;
+        View.options.compiler = NULL;
+
+        frame();
+        frame();
+        assert((pixelAt(TIC80_WIDTH - 1, TIC80_HEIGHT - 1) == tic_color_orange) == (on && typeck_supported()));
+
+        for(s32 i = 0; i < 6 * TIC80_FRAMERATE; i++)
+            frame();
+
+        assert(pixelAt(TIC80_WIDTH - 1, TIC80_HEIGHT - 1) != tic_color_orange);
+    }
+
+    if(!typeck_supported() || !compiler || !*compiler)
+    {
+        puts("check skipped (no checker or no TIC80_TYPESCRIPT)");
+        return;
+    }
 
     // a type error on the first line, found after the pause
     setup("const x: number = \"a\";\nlet y = 1;\n");

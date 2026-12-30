@@ -317,6 +317,7 @@ struct Code
         u32 generation;         // of the answer held
         u32 minGeneration;      // the answers from this one on are this cart's
         bool shown;             // there is an answer for the open file
+        bool missing;           // it would be checked, and has no compiler here
         char name[TYPECK_FILE]; // the open file's name in the request
         u32 failedTick;         // when the checker failed, 0 if it did not
         TypeckResult result;

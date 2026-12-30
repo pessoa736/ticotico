@@ -35,6 +35,7 @@
 #include "studio/paths.h"
 #include "studio/threads.h"
 #include "studio/typecheck.h"
+#include "studio/typeckfiles.h"
 #include "tools.h"
 
 #include <ctype.h>
@@ -1961,7 +1962,7 @@ static bool checkTypescript(Call* call, const TypeckFile* files, s32 count, cons
     char path[TYPECK_PATH];
 
     if(!typeck_supported() || !typeck_find(tools->app, path, sizeof path))
-        return fail(call, "The TypeScript compiler is not there to check with: the person puts the lib folder of the npm package typescript in the Ticotico folder, as typescript/. Without it, run shows the errors a cart has while it runs.");
+        return fail(call, "The TypeScript compiler is not there to check with: the person types `install typescript` once in the console of Ticotico. Without it, run shows the errors a cart has while it runs.");
 
     if(!tools->typeck)
         tools->typeck = typeck_new(path);

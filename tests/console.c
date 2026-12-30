@@ -15,12 +15,15 @@
 #include "fontmap.h"
 #include "tools.h"
 #include "ext/png.h"
+#include "studio/typecheck.h"
+#include "studio/typeckfiles.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <zip.h>
+#include <zlib.h>
 
 // The platform the console and the modules under it reach for: nothing opens,
 // the keyboard types nothing, and the clipboard is the test's own.
@@ -1429,6 +1432,239 @@ static void testNews(void)
     hostFree(host);
 
     puts("news ok");
+}
+
+// A .tgz as npm packs one, on the heap: each file a header, its bytes, and
+// zeros up to a block; two blocks of zeros end it.
+static u8* packTgz(const char* const files[][2], s32 count, s32* size)
+{
+    enum
+    {
+        Block = 512,
+        Room = 64 * 1024
+    };
+
+    u8* tar = calloc(1, Room);
+    u8* tgz = malloc(Room);
+    s32 length = 0;
+
+    for(s32 i = 0; i < count; i++)
+    {
+        const s32 bytes = (s32)strlen(files[i][1]);
+
+        snprintf((char*)tar + length, 100, "%s", files[i][0]);
+        snprintf((char*)tar + length + 124, 12, "%011o", (unsigned)bytes);
+        tar[length + 156] = '0';
+        memcpy(tar + length + Block, files[i][1], (size_t)bytes);
+        length += Block + (bytes + Block - 1) / Block * Block;
+        assert(length < Room - 2 * Block);
+    }
+
+    z_stream stream = {.next_in = tar, .avail_in = (uInt)(length + 2 * Block), .next_out = tgz, .avail_out = Room};
+
+    assert(deflateInit2(&stream, Z_BEST_SPEED, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) == Z_OK);
+    assert(deflate(&stream, Z_FINISH) == Z_STREAM_END);
+    *size = (s32)stream.total_out;
+    deflateEnd(&stream);
+    free(tar);
+
+    return tgz;
+}
+
+static bool fileIs(const char* path, const char* text)
+{
+    s32 size = 0;
+    char* data = fs_read(path, &size);
+    const bool same = data && size == (s32)strlen(text) && memcmp(data, text, (size_t)size) == 0;
+
+    free(data);
+    return same;
+}
+
+#define INSTALL_ROOT "/tmp/ticotico-install"
+
+static void wipeInstall(void)
+{
+    static const char* const Files[] = {"typescript.js", "lib.es5.d.ts", "LICENSE.txt"};
+    char path[TICNAME_MAX];
+
+    for(s32 i = 0; i < COUNT_OF(Files); i++)
+    {
+        snprintf(path, sizeof path, INSTALL_ROOT "/typescript/%s", Files[i]);
+        fs_remove(path);
+    }
+
+    rmdir(INSTALL_ROOT "/typescript");
+}
+
+// The package npm publishes: whether it is that one, and what of it is kept.
+static void testTypescriptPackage(void)
+{
+    static const struct
+    {
+        const char* text;
+        s32 times;
+        const char* digest; // its first bytes, from sha512sum
+    } Digests[] =
+        {
+            {"", 1, "cf83e1357eefb8bd"},
+            {"abc", 1, "ddaf35a193617aba"},
+            {"a", 111, "fa9121c7b32b9e01"},
+            {"a", 112, "c01d080efd492776"},
+            {"a", 128, "b73d1929aa615934"},
+            {"a", 1000, "67ba5535a46e3f86"},
+        };
+
+    for(s32 i = 0; i < COUNT_OF(Digests); i++)
+    {
+        char text[1024] = "";
+        char hex[17];
+        u8 digest[TYPECK_DIGEST];
+
+        for(s32 n = 0; n < Digests[i].times; n++)
+            strcat(text, Digests[i].text);
+
+        typeck_digest(text, strlen(text), digest);
+
+        for(s32 n = 0; n < 8; n++)
+            snprintf(hex + n * 2, 3, "%02x", digest[n]);
+
+        assert(strcmp(hex, Digests[i].digest) == 0);
+    }
+
+    fs_mkdir(INSTALL_ROOT);
+    wipeInstall();
+
+    static const char* const Files[][2] =
+        {
+            {"package/lib/typescript.js", "the compiler"},
+            {"package/lib/tsc.js", "not needed"},
+            {"package/lib/lib.es5.d.ts", "interface Array {}"},
+            {"package/lib/lib.dom.d.ts", "a browser's"},
+            {"package/lib/lib./../../../escaped.d.ts", "out of the folder"},
+            {"package/lib/cs/lib.es5.d.ts", "of a folder inside"},
+            {"package/LICENSE.txt", "Apache"},
+        };
+
+    s32 size = 0;
+    u8* tgz = packTgz(Files, COUNT_OF(Files), &size);
+
+    // cut anywhere, it is broken, and there is no compiler to find
+    for(s32 cut = 0; cut < size - 8; cut += 7)
+    {
+        typeck_unpack(INSTALL_ROOT, tgz, cut);
+        assert(typeck_unpack(INSTALL_ROOT, tgz, cut) || cut > size - 32);
+    }
+
+    wipeInstall();
+    assert(typeck_unpack(INSTALL_ROOT, tgz, size / 2));
+    assert(!fs_exists(INSTALL_ROOT "/typescript/typescript.js"));
+
+    assert(!typeck_unpack(INSTALL_ROOT, tgz, size));
+    assert(fileIs(INSTALL_ROOT "/typescript/typescript.js", "the compiler"));
+    assert(fileIs(INSTALL_ROOT "/typescript/lib.es5.d.ts", "interface Array {}"));
+    assert(fileIs(INSTALL_ROOT "/typescript/LICENSE.txt", "Apache"));
+    assert(!fs_exists(INSTALL_ROOT "/typescript/tsc.js"));
+    assert(!fs_exists(INSTALL_ROOT "/typescript/lib.dom.d.ts"));
+    assert(!fs_exists("/tmp/escaped.d.ts") && !fs_exists(INSTALL_ROOT "/escaped.d.ts"));
+
+    // a good .tgz that is not the version asked for
+    assert(typeck_install(INSTALL_ROOT, tgz, size));
+    free(tgz);
+
+    // without the compiler in it, it is not the package
+    wipeInstall();
+    tgz = packTgz(Files + 1, 2, &size);
+    assert(typeck_unpack(INSTALL_ROOT, tgz, size));
+    free(tgz);
+    wipeInstall();
+
+    puts("typescript package ok");
+}
+
+static Host* installStart(const char* cmd)
+{
+    Host* host = hostNewAt(INSTALL_ROOT "/", cmd);
+    const ConsoleAsk ask = hostTick(host);
+
+    assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    hostTick(host);
+
+    return host;
+}
+
+static void testInstall(void)
+{
+    unsetenv("TIC80_TYPESCRIPT");
+    fs_mkdir(INSTALL_ROOT);
+    wipeInstall();
+
+    // where it is looked for: under the folder, or where the variable says
+    char path[TYPECK_PATH];
+    assert(!typeck_find("/no/such/folder", path, sizeof path) && strcmp(path, "/no/such/folder/typescript/typescript.js") == 0);
+    assert(!typeck_find("/no/such/folder/", path, sizeof path) && strcmp(path, "/no/such/folder/typescript/typescript.js") == 0);
+    setenv("TIC80_TYPESCRIPT", "/bin/sh", 1);
+    assert(typeck_find("/no/such/folder", path, sizeof path) && strcmp(path, "/bin/sh") == 0);
+    unsetenv("TIC80_TYPESCRIPT");
+
+    Host* host = installStart("install");
+    assert(said(host, "usage: install typescript") && !netCallback);
+    hostFree(host);
+
+    host = installStart("install luals");
+    assert(said(host, "unknown parameter") && !netCallback);
+    hostFree(host);
+
+    // the network fails, again and again
+    host = installStart("install typescript");
+    assert(strcmp(netUrl, TYPECK_PACKAGE) == 0);
+    answerNetProgress(1, 4);
+    assert(said(host, "GET TypeScript " TYPECK_VERSION " [25%]"));
+    answerNetProgress(4, 0); // a server that does not say how much
+    answerNetError();
+    answerNetError();
+    assert(!said(host, "file downloading error"));
+    answerNetError();
+    assert(!netCallback && said(host, "file downloading error"));
+    hostFree(host);
+
+    // what arrives is something else, as a page to sign in to a network
+    host = installStart("install typescript");
+    answerNetDone("<html>", 6);
+    assert(said(host, "what arrived is not TypeScript " TYPECK_VERSION));
+    assert(!fs_exists(INSTALL_ROOT "/typescript/typescript.js"));
+    hostFree(host);
+
+    // here already: nothing is downloaded
+    fs_mkdir(INSTALL_ROOT "/typescript");
+    assert(fs_write(INSTALL_ROOT "/typescript/typescript.js", "x", 1));
+    host = installStart("install typescript");
+    assert(said(host, "TypeScript is already here") && !netCallback);
+    hostFree(host);
+    wipeInstall();
+
+    // the package itself, where the test has it
+    const char* package = getenv("TYPESCRIPT_TGZ");
+
+    if(package)
+    {
+        s32 size = 0;
+        void* data = fs_read(package, &size);
+        assert(data);
+
+        host = installStart("install typescript");
+        answerNetDone(data, size);
+        free(data);
+
+        assert(said(host, "TypeScript " TYPECK_VERSION " is here :)"));
+        assert(fs_exists(INSTALL_ROOT "/typescript/typescript.js"));
+        assert(hostTake(host).kind == CONSOLE_ASK_TYPESCRIPT);
+        hostAnswer(host, (ConsoleAnswer){0});
+        hostFree(host);
+    }
+
+    puts(package ? "install ok" : "install ok (no TYPESCRIPT_TGZ: the package itself was not tried)");
 }
 
 // The fill help is one topic: the API pages point at it, and the document
@@ -3659,6 +3895,8 @@ int main(void)
     testHelpAlias();
     testHelpFill();
     testNews();
+    testTypescriptPackage();
+    testInstall();
     testHelpRam();
     testHelpRamCopy();
     testSelectionRowBreak();
