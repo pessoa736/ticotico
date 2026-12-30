@@ -28,6 +28,22 @@
 // (mcp.h) gives as they are: the files of a cart, the vVPU, and the names of
 // the keys.
 
+// What each version brought, the newest first, for the `news` command. A
+// change that a person will notice comes with a row here. The first one after a
+// release starts a version of its own: it gets the NULL, and the one that had it
+// gets the date of its release.
+typedef struct
+{
+    const char* version; // of the first row of a version; NULL is this build's
+    bool first;
+    bool fix;
+    const char* title; // one line of the console
+    const char* text;
+} HelpNewsRow;
+
+extern const HelpNewsRow HelpNews[];
+extern const s32 HelpNewsCount;
+
 extern const char HelpFiles[];
 extern const char HelpVpu[];
 

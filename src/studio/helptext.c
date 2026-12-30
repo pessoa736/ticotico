@@ -22,6 +22,25 @@
 
 #include "helptext.h"
 
+const HelpNewsRow HelpNews[] = {
+    {NULL, true, false, "Memory next to the clock", "F10 in a game: how full RAM, VRAM and the vectors' RAM are."},
+    {NULL, false, false, "A clock for C, Rust and WASM", "`// clock: 3.58` now counts their cycles too."},
+    {NULL, false, false, "news", "This list. `news all` has the versions before."},
+
+    {"2026.12.30", true, false, "Rust", "`new rust` starts a cart. It needs rustc on the computer."},
+    {NULL, false, true, "Vectors without the error", "A few of them a frame no longer fill the vVPU RAM."},
+    {NULL, false, true, "The background on Android", "It has Ticotico's color around the picture."},
+    {NULL, false, true, "Linux with zlib-ng", "A crash it could cause, as on CachyOS."},
+
+    {"2026.12.26", true, false, "Safety copies", "Work not saved comes back. `backup` lists the last saves."},
+    {NULL, false, false, "Animation preview", "P in the sprite editor plays the next sprites."},
+    {NULL, false, false, "Export with this player", "An exported game runs all that runs here."},
+    {NULL, false, false, "Find and replace", "CTRL+H in the code. ALT+D goes to where a name is made."},
+    {NULL, false, false, "Git in the studio", "ALT+7: commit, push and pull a cart."},
+};
+
+const s32 HelpNewsCount = COUNT_OF(HelpNews);
+
 const char HelpFiles[] =
     "A cart can hold several files. A comment line starts each one:\n"
     "\n"
