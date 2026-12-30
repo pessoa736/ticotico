@@ -22,6 +22,15 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **`news`:** o que a última versão trouxe, no console, com uma etiqueta NEW ou FIX em cada linha; `news all` mostra também as versões de antes. A lista é `HelpNews`, em `src/studio/helptext.c`, e cada mudança que a pessoa percebe ganha uma linha
 - A memória da própria linguagem, como as tabelas do Lua, não entra no medidor
 
+### Caixa de sugestões e checagem (30/12)
+
+- **Os campos de cada objeto:** depois do ponto, a caixa mostra só o que aquele objeto tem, vindo da tabela, da classe ou da função que o fez, também de outro arquivo do cart. Antes ela sugeria qualquer campo em qualquer objeto ([issue 20](https://github.com/pessoa736/ticotico/issues/20)). Se o cart não diz nada do objeto, ela não abre; com CTRL+ESPAÇO, mostra todos os campos do cart. Vai mais fundo em Lua, JS e TypeScript; em Python, Ruby, C e Rust, pega os casos comuns
+- **As bibliotecas da linguagem** entram na caixa com os parâmetros: `math.`, `string.`, `Math.`, os métodos de uma lista e os de um texto. Um teste pergunta a cada linguagem se o nome existe mesmo num cart
+- **Checagem com a API inteira:** nada mais entra como `any`. Os tipos têm uma fonte só para cada linguagem, os arquivos de `templates/typescript` e `templates/lua`
+- **Sete níveis a mais** na linha `check:`: `undefined`, `fields`, `nil` (ou `null`), `types`, `unreachable`, `returns` e `fallthrough`
+- **LuaLS de verdade:** testado com a versão 3.19.4. Ele não dizia nada do primeiro cart aberto, porque ainda estava carregando; agora diz
+- **Segundo plano:** nos carts com mais de 12 KB, o índice da caixa é lido numa thread, e a digitação não espera por ele
+
 ### Paleta própria (26/12)
 
 - **TICOTICO**: 16 cores quentes puxadas pelo vermelho, com preto quase absoluto, branco e um amarelo desbotado. É a do estúdio, a dos carts de `new` em todas as linguagens e a dos modelos de `templates/`
