@@ -11,17 +11,18 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular | Um celular, só para medir |
-| 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 4 | [6. Git](#6-projeto-num-repo-git) | Juntar o PR 26, da pasta opcional; conferir com um celular | Você, no PR |
 | 5 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
 | 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
 | 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
 | 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
-| | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
+| | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e nove para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a qualidade de vida (17) e o README (16).
 
 **Esperando você:**
 
+- Juntar o [PR 26](https://github.com/pessoa736/ticotico/pull/26), do comando `project`, quando os testes passarem (etapa 6)
 - Abrir o SURF e fazer um `login` no `tic80.com`, que daqui não dá para testar, e instalar o app novo no celular
 - Ligar o servidor MCP no Claude Code e pedir um jogo pequeno: `claude mcp add ticotico -- /caminho/do/ticotico --mcp` (etapa 18)
 - Criar a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki) (etapa 16)
@@ -68,20 +69,9 @@ Se fizer falta:
 
 - [ ] Login com código no GitLab (17.3 ou mais novo). Pede outro app, registrado lá, e o token de lá vence em 2 horas, então o programa precisa renová-lo ([documentação](https://docs.gitlab.com/api/oauth2/)). Por enquanto, o GitLab entra com um token colado
 
-A pasta (opcional). **Por padrão, tudo continua dentro do `.tico`.** Quem quiser abrir os arquivos em outro editor pede uma pasta de verdade:
+A pasta (opcional). **Por padrão, tudo continua dentro do `.tico`.**
 
-```text
-meu-jogo/        só com "project meu-jogo"
-  main.lua       cabeçalho, com "-- repo: <url>", e código principal
-  inimigo.lua    um arquivo por script
-  assets/
-    tiles.txt    um tile por linha
-    map.txt      uma fileira do mapa por linha
-```
-
-- [ ] `project <nome>` abre o cart como pasta, portado de `antigo/lua54` sem as pastas do LuaRocks; `save` e `load` de pasta usam as seções de texto de `src/studio/project.c` (pedem `-DBUILD_PRO=On`)
-- [ ] Na pasta: `.gitattributes` com `eol=lf` e `.gitignore` com `*.wasm`
-- [ ] O mesmo teste de git com a pasta, quando ela existir
+- [ ] `project <pasta>`, para editar o cart em outro programa e usar o git de sempre: pronto no [PR 26](https://github.com/pessoa736/ticotico/pull/26), que espera ser juntado
 
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
@@ -147,6 +137,7 @@ Achadas no caminho e ainda sem branch lá. São de poucas linhas:
 
 - [ ] No Linux, ALT com número dentro do editor de código escreve o número em vez de trocar de aba (`src/system/sokol/main.c`)
 - [ ] No celular, o toque que traz de volta o teclado da tela vira um arrasto, que perde o botão tocado ou seleciona um pedaço do código (`src/system/sokol/controls.c`)
+- [ ] Na pergunta "quer recarregar o cart?", o NÃO perde o que não estava salvo: o cart recarrega por trás da pergunta (`checkChanges` em `src/studio/studio.c`). Corrigido aqui no PR 26
 - [ ] A cor do código lê até três letras além do fim do texto, com o cart cheio (`memcmp` em `src/studio/editors/code/text.c`)
 - [ ] `tic_core_close` não devolve a RAM do cart, 96 KB a cada vez que um player fecha um cart (`src/core/core.c`)
 - [ ] O último botão do quarto controle usa uma conta sem resultado definido em C (`1 << 31` em `src/core/io.c`)

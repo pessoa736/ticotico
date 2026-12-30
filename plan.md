@@ -311,7 +311,7 @@ O GitLab tem o mesmo fluxo, ligado desde a versão 17.3 ([documentação do GitL
 
 ### A pasta do projeto
 
-O cart vira uma pasta de texto, que também abre no VS Code. É a que o seu comando `project` criava, com `assets/` a mais:
+O comando `project` põe o cart numa pasta de texto, que também abre no VS Code:
 
 ```text
 meu-jogo/
@@ -321,6 +321,14 @@ meu-jogo/
     tiles.txt    um tile por linha
     map.txt      uma fileira do mapa por linha
 ```
+
+Escolhas que apareceram ao fazer (30 de dezembro):
+
+- **A pasta é o cart aberto, não uma cópia.** CTRL+S escreve nela, e o que outro programa muda recarrega aqui.
+- **Só sai da pasta o que veio do cart.** Um arquivo que outro programa criou, ou que não é de cart, fica.
+- **Um conflito do git para tudo:** a pasta não é lida nem escrita até você terminar o merge.
+- **A tela de git continua com o repo dela, escondido.** Usar os dois no mesmo cart confunde, então a wiki manda escolher um.
+- **O módulo compilado de C e Rust fica na pasta**, para rodar onde não há compilador, mas fora do git.
 
 Testei o formato com o `quest`, uma demo do TIC-80, em dois clones do mesmo repo:
 
