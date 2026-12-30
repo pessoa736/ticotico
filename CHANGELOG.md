@@ -39,6 +39,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - **Leitura mais rápida:** o índice de um cart de 64 KB é feito em 1,2 ms, contra 1,7 ms antes, com as mesmas sugestões ([PR 24](https://github.com/pessoa736/ticotico/pull/24))
 - **`install typescript`** no console baixa o compilador que checa os tipos: 4 MB de rede e 10 MB no disco, uma vez só ([PR 25](https://github.com/pessoa736/ticotico/pull/25)). A versão é fixa, a 5.9.3, e o arquivo é conferido antes de ser guardado. Um cart em TypeScript mostra o comando enquanto o compilador não está lá
 
+### O cart como pasta (30/12)
+
+- **`project <pasta>`** guarda o cart numa pasta de arquivos de texto, no mesmo formato da tela de git: `main.lua`, um arquivo por script e `assets/` ([PR 26](https://github.com/pessoa736/ticotico/pull/26)). Sem o comando, tudo continua num `.tico` só
+- A pasta é o cart aberto: CTRL+S escreve só o que mudou, e o que outro programa muda recarrega em cerca de um segundo. `load`, RECENT, `ticotico pasta` e `ticotico .` também a abrem
+- Só sai da pasta o que veio do cart, e um arquivo com conflito do git não é lido nem sobrescrito. Testado com dois clones do git de verdade: um mudou um tile, o outro o código, e o `git pull` juntou com o cart aberto
+- **Conserto:** na pergunta "quer recarregar?", o NÃO perdia o que não estava salvo, porque o cart recarregava por trás dela. O TIC-80 tem o mesmo erro
+
 ### Paleta própria (26/12)
 
 - **TICOTICO**: 16 cores quentes puxadas pelo vermelho, com preto quase absoluto, branco e um amarelo desbotado. É a do estúdio, a dos carts de `new` em todas as linguagens e a dos modelos de `templates/`
