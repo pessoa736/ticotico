@@ -487,48 +487,7 @@ Fica no PC. No Android e na web não há como um assistente abrir o programa ass
 
 ## Celular
 
-O app do Android é hoje o programa do PC com o dedo no lugar do mouse. Fotografei todas as telas em 29/12, numa janela de 720x1520 com a mesma camada de toque do Android. As medidas em dp supõem um celular de 360 dp de largura, o mais comum.
-
-| Hoje | Medida | O que atrapalha |
-| --- | --- | --- |
-| Imagem do programa | Um quarto da tela em pé | O resto é preto ou teclado |
-| Teclado | Mais de um terço da tela; aparece em todo editor | Nos sprites, no mapa e nos sons, quase não serve |
-| Tecla | 33 dp de largura, em 11 colunas | É um teclado de PC inteiro, com F1 a F12. O Android recomenda [48 dp](https://support.google.com/accessibility/android/answer/7101858) para o que se toca |
-| Ícones do editor de sprites | 11 dp | Um quarto do recomendado, em cada lado |
-| Botão direito e roda do mouse | Não existem no toque | Pegar a segunda cor, andar no mapa e rolar listas dependem deles |
-| `"`, `:` e outros símbolos | Dois dedos | SHIFT só vale enquanto está apertado |
-| Botão com o desenho do teclado | Não faz nada | Ele deveria esconder o teclado |
-| Celular deitado | Nenhum teclado | Não dá para escrever |
-
-### Regras de desenho
-
-O primeiro esboço (29/12) trocava as telas por outras, feitas para celular. O davi não gostou: quer mais TIC-80 e a mesma experiência do desktop. Do primeiro ficou só o estilo do teclado, que precisava de mais teclas. As regras agora:
-
-1. **A tela é a do desktop.** Mesmos editores, menus, ícones e atalhos. No celular, ela só aparece maior e em partes.
-2. **Aumento inteiro**, de 2 ou 3 vezes, do desenho que já existe. Nada redesenhado sem precisar, e nada do Android por cima.
-3. **Nenhuma tecla a menos** que no teclado de hoje.
-4. **Tudo dá para fazer com uma mão só**, da direita ou da esquerda.
-5. **Pensado para 9:16**, a tela mais apertada. Numa tela mais alta, sobra espaço para o que rola: o código, a folha de sprites, o mapa.
-6. **O jogo não muda.** O cart continua vendo 240x136, e o PC continua igual.
-
-![O segundo esboço: código, sprite, som e o modo de uma mão](img/celular.png)
-
-| No esboço | Hoje | Proposta |
-| --- | --- | --- |
-| Tecla | 33 por 33 dp | 36 dp de largura; as letras com 42 de altura |
-| Ferramenta do sprite | 11 dp | 36 dp, com 45 entre uma e outra |
-| Cor da paleta | 11 dp | 36 dp |
-| Botão de onda do SFX | uns 17 dp de largura | uns 54 dp |
-
-São desenhos em 9:16, com recortes das telas de verdade; não é o programa rodando. Eles saem de `celular/esboco2.py`, nos arquivos do projeto. Nem tudo chega aos 48 dp que o Android recomenda, porque o desenho é o do desktop: para o que pede precisão, há o modo de uma mão.
-
-### Como fazer
-
-- **O modo de uma mão vem primeiro.** O painel move o ponteiro que o desktop já tem, então serve a todos os editores sem mexer em nenhum, com botão direito e roda. Fica na camada que já desenha o teclado (`src/system/sokol/controls.c`), a mesma no Android e na web.
-- **As seções são a parte cara.** Mostrar um pedaço da tela em 3 vezes é só escolher o que a janela mostra e converter o toque. O que o esboço muda de lugar, como a fila de ferramentas, pede mexer no editor. O protótipo do SPRITE diz quanto.
-- **Cada parte** é conferida na janela de toque do PC e depois num celular de verdade, porque o tamanho do dedo não se testa no PC.
-
-A decidir na hora: o que o toque longo faz no código, onde ele também pode selecionar.
+Em 29 e 30 de dezembro, dois esboços de telas próprias para o celular foram propostos e recusados. **Decidido: as telas ficam como estão**, iguais às do desktop, e o que entra são funções pequenas que deixam usar com uma mão só. A primeira: SHIFT, CTRL e ALT do teclado da tela ligam e desligam com um toque.
 
 ## Ordem de trabalho
 

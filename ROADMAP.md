@@ -11,12 +11,11 @@ Revisado em 29 de dezembro de 2026, conferindo no código do `master` (`f0a5b05`
 | 1 | [16. README e wiki](#16-readme-e-wiki) | Publicar a wiki, já escrita | A primeira página dela |
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Juntar o PR 21, decidir de onde vem o TypeScript, medir no celular | Você, no PR e na decisão; um celular, só para medir |
-| 4 | [21. Celular](#21-celular) | Tudo; o plano e o esboço estão prontos | Um celular, para conferir cada parte |
-| 5 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
-| 6 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
-| 7 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
-| 8 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
-| 9 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 4 | [6. Git](#6-projeto-num-repo-git) | A pasta opcional | Nada |
+| 5 | [20. Menu do jogo pelo código](#20-menu-do-jogo-pelo-código) | Tudo | Nada |
+| 6 | [12. Rhai](#12-rhai) | Tudo menos o protótipo | Nada depende dele |
+| 7 | [13. Help](#13-help) | Revisão de `spec` e `api` | As linguagens novas |
+| 8 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e oito para sugerir | À parte, quando você quiser |
 
 Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9, menos no Rhai, que vem com a 12), a qualidade de vida (17) e o README (16).
@@ -59,41 +58,6 @@ Prontos no [PR 21](https://github.com/pessoa736/ticotico/pull/21), que espera se
 - [ ] Decidir de onde vem o `typescript.js`: um comando que o baixa do npm (o recomendado), embutido no programa (uns 1,7 MB a mais nele e em cada jogo exportado) ou, como hoje, um arquivo que você põe em `typescript/`
 
 **Pronto quando** a checagem estiver medida num celular.
-
-### 21. Celular
-
-Pedida em 29 de dezembro: usar o app no celular com conforto, com a cara do TIC-80. Em 30 de dezembro, depois do primeiro esboço, ficou decidido: **é a mesma experiência do desktop**, com tudo maior, teclado completo, modo para uma mão e seções pensadas para telas 9:16. Os problemas medidos, as regras de desenho e o segundo esboço estão no [plano](plan.md#celular). Cada parte já serve sozinha, e nenhuma muda o PC nem a tela de 240x136 dos jogos.
-
-![O segundo esboço: código, sprite, som e o modo de uma mão](img/celular.png)
-
-**Parte 1: o mouse e o teclado inteiros, no dedo.**
-
-- [ ] Modo de uma mão: a tela do desktop em cima, sem mudar nada, e embaixo um painel com área de mouse, botões L e R e roda. Serve para todos os editores de uma vez, e troca de lado para canhoto
-- [ ] Sem o painel: toque longo no lugar do botão direito, e dois dedos no lugar da roda. Hoje, no toque, essas funções não existem
-- [ ] SHIFT, CTRL e ALT que ficam presos com um toque, para não precisar de dois dedos
-- [ ] O botão com o desenho do teclado mostra e esconde ele (hoje não faz nada), e o teclado não some mais sozinho no meio do código
-- [ ] Nos editores de desenho e de som, o teclado começa escondido
-
-**Parte 2: o teclado novo.**
-
-- [ ] Todas as teclas do desktop, em 10 colunas no lugar de 11, na mesma altura total de hoje
-- [ ] FN com os números dá F1 a F10, com `-` e `=` dá F11 e F12, e com as setas dá HOME, END, PAGE UP e PAGE DOWN
-- [ ] Teclado com o celular deitado, onde hoje não há nenhum
-- [ ] Uma vibração curta, que dá para desligar
-
-**Parte 3: seções.** Em pé, cada editor mostra uma parte da tela do desktop por vez, com o mesmo desenho, 2 ou 3 vezes maior, e abas embaixo para trocar.
-
-- [ ] Um protótipo com o SPRITE (DRAW e SHEET), para saber o custo
-- [ ] SFX (SOUND e WAVES), MAP e MUSIC, e depois a tela de git
-- [ ] CODE com a altura toda que sobrar do teclado
-- [ ] Uma opção para ficar com a tela do desktop inteira, como hoje
-
-**Parte 4: jogar.**
-
-- [ ] Botões do jogo com tamanho, lugar e transparência à escolha
-- [ ] Mandar o cart para outro app e abrir um `.tico` recebido
-
-**Pronto quando** você faz um jogo pequeno inteiro só no celular, do `new` ao RUN, com sprite, som e código, e consegue fazer o mesmo com uma mão só.
 
 ### 6. Projeto num repo git
 
