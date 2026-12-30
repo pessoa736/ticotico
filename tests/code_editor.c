@@ -757,7 +757,7 @@ static void testSuggest(void)
         }
     assert(spr);
 
-    // after a dot: the names seen after one
+    // after a dot: the fields of that object
     setup("local e = {}\ne.health = 3\ne.");
     View.options.suggest = true;
     frame();
@@ -770,6 +770,34 @@ static void testSuggest(void)
     assert(Code_.suggest.open && Code_.suggest.member);
     assert(strcmp(Code_.suggest.model.list[0].name, "health") == 0);
     assert(Code_.suggest.model.size == 1);
+
+    // of an object nothing is known of, none; by hand, every field
+    setup("local e = {}\ne.health = 3\nfunction hit(who)\n  who");
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeFrame('.');
+    assert(!Code_.suggest.open);
+    modFrame(tic_key_ctrl, tic_key_space);
+    assert(Code_.suggest.open && Code_.suggest.model.size == 1);
+    assert(strcmp(Code_.suggest.model.list[0].name, "health") == 0);
+
+    // the language's library, with the parameters
+    tic_script lua = Script;
+    lua.name = "lua";
+    setup("local x = math");
+    View.options.script = &lua;
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeFrame('.');
+    typeFrame('f');
+    typeFrame('l');
+    assert(Code_.suggest.open && Code_.suggest.model.size == 1);
+    assert(strcmp(Code_.suggest.model.list[0].detail, "floor(x)") == 0);
+    keyFrame(tic_key_tab);
+    assert(strcmp(Tic->cart.code.data, "local x = math.floor") == 0);
+    View.options.script = &Script;
 
     // a concatenation or a number's point is not a member access
     setup("local a = 1\nlocal s = a");

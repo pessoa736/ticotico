@@ -13,8 +13,8 @@
  *
  * Usage: api-conformance [probes dir] [--dump]
  * Exit: 0 — every measured language agrees with the reference; 1 — at least one
- * red mark; 2 — the measurement broke (no reference, or a probe file that did
- * not run).
+ * red mark, or a language without a library name the code editor offers for it;
+ * 2 — the measurement broke (no reference, or a probe file that did not run).
  */
 #include "core/core.h"
 #include "script.h"
@@ -750,6 +750,8 @@ int main(int argc, char** argv)
             printf("\n");
     }
 
+    const s32 missing = libs_check();
+
     // A probe file that did not run is a broken measurement, whatever the
     // rest of the table says.
     for(s32 l = 0; l < LangCount; l++)
@@ -757,7 +759,7 @@ int main(int argc, char** argv)
             return 2;
 
     // A red mark is the suite's finding: the job goes red with the table.
-    if(DivCount)
+    if(DivCount || missing)
         return 1;
 
     return 0;

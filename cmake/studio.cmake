@@ -87,6 +87,9 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/editors/code/minimap.c
         ${TIC80LIB_DIR}/studio/editors/code/picker.c
         ${TIC80LIB_DIR}/studio/editors/code/suggest.c
+        ${TIC80LIB_DIR}/studio/editors/code/members.c
+        ${TIC80LIB_DIR}/studio/editors/code/membersread.c
+        ${TIC80LIB_DIR}/studio/editors/code/langlibs.c
         ${TIC80LIB_DIR}/studio/editors/code/suggestjob.c
         # The TypeScript checker on a thread of its own; a stub without QuickJS
         ${TIC80LIB_DIR}/studio/typecheck.c

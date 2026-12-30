@@ -62,6 +62,9 @@ set(TIC80_TANMATSU_STUDIO_SRCS
     ${TIC80_SRC}/studio/editors/code/minimap.c
     ${TIC80_SRC}/studio/editors/code/picker.c
     ${TIC80_SRC}/studio/editors/code/suggest.c
+    ${TIC80_SRC}/studio/editors/code/members.c
+    ${TIC80_SRC}/studio/editors/code/membersread.c
+    ${TIC80_SRC}/studio/editors/code/langlibs.c
     ${TIC80_SRC}/studio/editors/code/suggestjob.c
     ${TIC80_SRC}/studio/typecheck.c
     ${TIC80_SRC}/studio/lsp.c

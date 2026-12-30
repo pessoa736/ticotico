@@ -1638,6 +1638,7 @@ static bool suggestMember(Code* code, const char* start)
     const char* src = code->text.src;
     const char* name = code->text.options.script ? code->text.options.script->name : NULL;
     const bool lua = name && strncmp(name, "lua", 3) == 0;
+    const bool rust = name && strcmp(name, "rust") == 0;
 
     if(start <= src)
         return false;
@@ -1647,13 +1648,17 @@ static bool suggestMember(Code* code, const char* start)
     const char before = op > src ? op[-1] : '\0';
     const bool operand = isalnum_(&code->text, before) || before == ')' || before == ']' || before == '"' || before == '\'';
 
+    const char further = op - 1 > src ? op[-2] : '\0';
+    const bool deeper = isalnum_(&code->text, further) || further == ')' || further == ']';
+
+    // a.b, and a?.b
     if(*op == '.')
-        return operand;
+        return operand || ((before == '?' || before == '!') && deeper);
 
     if(*op == ':')
-        return lua && operand;
+        return (lua && operand) || (rust && before == ':' && deeper);
 
-    return *op == '>' && before == '-' && op - 1 > src && (isalnum_(&code->text, op[-2]) || op[-2] == ')' || op[-2] == ']');
+    return *op == '>' && before == '-' && deeper;
 }
 
 // The cart's files for the index: the open one in full, the others as they are
@@ -1854,7 +1859,10 @@ static bool suggestLook(Code* code, bool force)
         return coming;
     }
 
-    suggest_query(&code->suggest.model, text->options.script, start, size, member);
+    if(member)
+        suggest_members(&code->suggest.model, text->src, offset, size, force);
+    else
+        suggest_query(&code->suggest.model, text->options.script, start, size);
 
     if(code->suggest.model.size == 0)
     {
@@ -2074,6 +2082,7 @@ static const char* suggestTag(SuggestKind kind)
         case SuggestKeyword: return "kw";
         case SuggestType: return "type";
         case SuggestFunc: return "fn";
+        case SuggestLib: return "lib";
         default: return "var";
     }
 }

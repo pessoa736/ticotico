@@ -570,6 +570,9 @@ if(BUILD_TESTS)
     add_executable(code-suggest-test
         ${CMAKE_SOURCE_DIR}/tests/code_suggest.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggest.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/members.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/membersread.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/langlibs.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggestjob.c
     )
 
@@ -665,6 +668,9 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/minimap.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/picker.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggest.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/members.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/membersread.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/langlibs.c
         ${CMAKE_SOURCE_DIR}/src/studio/editors/code/suggestjob.c
         ${CMAKE_SOURCE_DIR}/src/studio/typecheck.c
         ${CMAKE_SOURCE_DIR}/src/studio/lsp.c
@@ -970,7 +976,9 @@ if(BUILD_TESTS)
     if(BUILD_STATIC)
         add_executable(api-conformance
             ${CMAKE_SOURCE_DIR}/tests/conformance/runner.c
-            ${CMAKE_SOURCE_DIR}/tests/conformance/traps.c)
+            ${CMAKE_SOURCE_DIR}/tests/conformance/traps.c
+            ${CMAKE_SOURCE_DIR}/tests/conformance/libs.c
+            ${CMAKE_SOURCE_DIR}/src/studio/editors/code/langlibs.c)
         target_link_libraries(api-conformance PRIVATE tic80core)
         tic80_add_test(api-conformance ${CMAKE_SOURCE_DIR}/tests/conformance/probes)
     endif()
