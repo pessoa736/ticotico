@@ -1072,7 +1072,7 @@ static bool callForeign(void* data, const char* fileName, const char* name, rhai
         return false;
     }
 
-    tic_value args[TIC_CALL_ARGS], ret = {tic_value_nil};
+    tic_value args[TIC_CALL_ARGS], ret = {.type = tic_value_nil};
 
     for(s32 i = 0; i < call->argc; i++)
         args[i] = toValue(&call->args[i]);
