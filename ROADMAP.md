@@ -62,41 +62,38 @@ Prontos no [PR 21](https://github.com/pessoa736/ticotico/pull/21), que espera se
 
 ### 21. Celular
 
-Pedida em 29 de dezembro: usar o app no celular com conforto, sem perder a identidade nem a cara do TIC-80. Os problemas medidos, as regras de desenho e o esboço estão no [plano](plan.md#celular). Cada parte abaixo já serve sozinha, e nenhuma muda o PC nem a tela de 240x136 dos jogos.
+Pedida em 29 de dezembro: usar o app no celular com conforto, com a cara do TIC-80. Em 30 de dezembro, depois do primeiro esboço, ficou decidido: **é a mesma experiência do desktop**, com tudo maior, teclado completo, modo para uma mão e seções pensadas para telas 9:16. Os problemas medidos, as regras de desenho e o segundo esboço estão no [plano](plan.md#celular). Cada parte já serve sozinha, e nenhuma muda o PC nem a tela de 240x136 dos jogos.
 
-![Hoje e a proposta, no código e nos sprites](img/celular.png)
+![O segundo esboço: código, sprite, som e o modo de uma mão](img/celular.png)
 
-**Parte 1: tirar o que atrapalha.** Mudanças pequenas, sem desenho novo.
+**Parte 1: o mouse e o teclado inteiros, no dedo.**
 
-- [ ] Teclado da tela só onde se digita: console, código e campos de texto. Hoje ele cobre metade da tela também nos sprites, no mapa e nos sons
-- [ ] O botão com o desenho do teclado, no canto de baixo, passa a mostrar e esconder ele: hoje não faz nada. E o teclado não some mais sozinho depois de 10 segundos no meio do código
+- [ ] Modo de uma mão: a tela do desktop em cima, sem mudar nada, e embaixo um painel com área de mouse, botões L e R e roda. Serve para todos os editores de uma vez, e troca de lado para canhoto
+- [ ] Sem o painel: toque longo no lugar do botão direito, e dois dedos no lugar da roda. Hoje, no toque, essas funções não existem
 - [ ] SHIFT, CTRL e ALT que ficam presos com um toque, para não precisar de dois dedos
-- [ ] Toque longo no lugar do botão direito, e dois dedos no lugar da roda do mouse: hoje, no toque, essas funções não existem
+- [ ] O botão com o desenho do teclado mostra e esconde ele (hoje não faz nada), e o teclado não some mais sozinho no meio do código
+- [ ] Nos editores de desenho e de som, o teclado começa escondido
+
+**Parte 2: o teclado novo.**
+
+- [ ] Todas as teclas do desktop, em 10 colunas no lugar de 11, na mesma altura total de hoje
+- [ ] FN com os números dá F1 a F10, com `-` e `=` dá F11 e F12, e com as setas dá HOME, END, PAGE UP e PAGE DOWN
 - [ ] Teclado com o celular deitado, onde hoje não há nenhum
-- [ ] O ponteiro do mouse não aparece quando você usa o dedo
+- [ ] Uma vibração curta, que dá para desligar
 
-**Parte 2: escrever código.**
+**Parte 3: seções.** Em pé, cada editor mostra uma parte da tela do desktop por vez, com o mesmo desenho, 2 ou 3 vezes maior, e abas embaixo para trocar.
 
-- [ ] Teclado novo, de 10 colunas, com teclas mais altas, camada de números e símbolos, e uma fileira com o que o código mais usa: `( ) [ ] = " ' , . :`
-- [ ] As sugestões do editor viram uma fileira tocável em cima do teclado
-- [ ] Arrastar na barra de espaço move o cursor; tocar duas vezes seleciona a palavra, com COPY, CUT e PASTE à vista
-- [ ] Segurar uma tecla mostra os símbolos ligados a ela, e uma vibração curta, que dá para desligar
+- [ ] Um protótipo com o SPRITE (DRAW e SHEET), para saber o custo
+- [ ] SFX (SOUND e WAVES), MAP e MUSIC, e depois a tela de git
+- [ ] CODE com a altura toda que sobrar do teclado
+- [ ] Uma opção para ficar com a tela do desktop inteira, como hoje
 
-**Parte 3: a tela em pé inteira.**
+**Parte 4: jogar.**
 
-- [ ] O estúdio desenha numa tela mais alta quando o celular está em pé: a mesma largura de 240 pixels, com a altura que sobrar
-- [ ] Barra de cima para o dedo: as abas, o resto do menu e RUN sempre à vista
-- [ ] Código, depois sprites, mapa, sons, música, git e o console, um de cada vez. Os que ainda não mudaram seguem como hoje
-- [ ] Pinça para aproximar no sprite e no mapa
-
-**Parte 4: abrir e jogar.**
-
-- [ ] Uma tela inicial com os carts em figuras, os recentes primeiro, e NEW, sem precisar digitar `load`
-- [ ] Botões do jogo com tamanho, lugar e transparência à escolha, e só os que o cart usa
-- [ ] Jogo deitado ocupando a tela toda, com os botões por cima, se você quiser
+- [ ] Botões do jogo com tamanho, lugar e transparência à escolha
 - [ ] Mandar o cart para outro app e abrir um `.tico` recebido
 
-**Pronto quando** você faz um jogo pequeno inteiro só no celular, do NEW ao RUN, com sprite, som e código, sem teclado nem mouse de verdade e sem errar botão.
+**Pronto quando** você faz um jogo pequeno inteiro só no celular, do `new` ao RUN, com sprite, som e código, e consegue fazer o mesmo com uma mão só.
 
 ### 6. Projeto num repo git
 
