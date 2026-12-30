@@ -177,6 +177,113 @@ static void testTheGamepadComesInUnderTheThumb(void)
     puts("the gamepad comes in under the thumb ok");
 }
 
+// A tap: the finger down on a key, and up again.
+static void tap(tic_key key, bool sticky)
+{
+    ControlsInput down = fingerOnKey(key);
+    ControlsInput up = phone(controls_mode_keyboard);
+
+    down.sticky = up.sticky = sticky;
+    frames(&down, 3);
+    frames(&up, 3);
+}
+
+static void showKeyboard(void)
+{
+    ControlsInput up = phone(controls_mode_keyboard);
+
+    hide(controls_mode_keyboard);
+    up.sticky = true;
+    frames(&up, Second);
+    assert(controls_state()->visible && keysHeld() == 0);
+}
+
+// One finger types a shortcut: the modifier stays after its tap, takes any
+// number of keys, and goes with the next tap.
+static void testATapHoldsAModifier(void)
+{
+    static const tic_key Keys[] = {tic_key_shift, tic_key_ctrl, tic_key_alt};
+
+    for(s32 i = 0; i < COUNT_OF(Keys); i++)
+    {
+        showKeyboard();
+        tap(Keys[i], true);
+        assert(keysHeld() == 1 && controls_state()->keys[Keys[i]]);
+
+        for(s32 k = 0; k < 2; k++)
+        {
+            ControlsInput down = fingerOnKey(tic_key_c);
+            down.sticky = true;
+            frames(&down, 3);
+            assert(keysHeld() == 2 && controls_state()->keys[Keys[i]] && controls_state()->keys[tic_key_c]);
+
+            tap(tic_key_c, true);
+            assert(keysHeld() == 1 && controls_state()->keys[Keys[i]]);
+        }
+
+        tap(Keys[i], true);
+        assert(keysHeld() == 0);
+    }
+
+    // Two of them, one after the other.
+    tap(tic_key_ctrl, true);
+    tap(tic_key_shift, true);
+    assert(keysHeld() == 2);
+    tap(tic_key_ctrl, true);
+    assert(keysHeld() == 1 && controls_state()->keys[tic_key_shift]);
+
+    puts("a tap holds a modifier ok");
+}
+
+// With two fingers it is the key it always was: held for the other one, on
+// the keyboard or on the picture, and let go with its own.
+static void testAHeldModifierIsNotATap(void)
+{
+    const ControlsPointer others[] = {fingerOnKey(tic_key_c).pointers[0], {.x = Width / 2, .y = 100, .down = true}};
+
+    for(s32 i = 0; i < COUNT_OF(others); i++)
+    {
+        showKeyboard();
+
+        ControlsInput shift = fingerOnKey(tic_key_shift);
+        shift.sticky = true;
+        frames(&shift, 3);
+
+        ControlsInput both = shift;
+        both.pointers[1] = others[i];
+        both.pointerCount = 2;
+        frames(&both, 3);
+        assert(controls_state()->keys[tic_key_shift]);
+
+        frames(&shift, 3);
+
+        ControlsInput up = phone(controls_mode_keyboard);
+        up.sticky = true;
+        frames(&up, 3);
+        assert(keysHeld() == 0);
+    }
+
+    puts("a held modifier is not a tap ok");
+}
+
+// Nothing stays held where it cannot be seen, nor in a running cart.
+static void testAModifierIsLetGo(void)
+{
+    showKeyboard();
+    tap(tic_key_ctrl, true);
+    assert(keysHeld() == 1);
+    showKeyboard();
+
+    tap(tic_key_ctrl, true);
+    tap(tic_key_a, false);
+    assert(keysHeld() == 0);
+
+    tap(tic_key_shift, false);
+    assert(keysHeld() == 0);
+
+    puts("a modifier is let go ok");
+}
+
 int main(void)
 {
     tic_cartridge* cart = calloc(1, sizeof(tic_cartridge));
@@ -187,6 +294,9 @@ int main(void)
     testTheWakingTouchTypesNothing();
     testThePictureStaysUnderTheFinger();
     testTheGamepadComesInUnderTheThumb();
+    testATapHoldsAModifier();
+    testAHeldModifierIsNotATap();
+    testAModifierIsLetGo();
 
     controls_shutdown();
     sg_shutdown();

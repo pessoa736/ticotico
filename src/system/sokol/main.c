@@ -860,6 +860,8 @@ static void controls_frame(float dt)
         .keys = platform.keyboard.state,
         .portrait = sapp_height() > sapp_width(),
         .visible = platform.touch.timeout > 0.0f,
+        // A cart that plays on the keyboard asks for a SHIFT held, not tapped.
+        .sticky = getStudioMode(platform.studio) != TIC_RUN_MODE,
         .dt = dt,
         .alpha = studio_config(platform.studio)->theme.gamepad.touch.alpha,
     };

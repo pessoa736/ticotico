@@ -24,6 +24,7 @@
 
 const HelpNewsRow HelpNews[] = {
     {NULL, true, false, "Memory next to the clock", "F10 in a game: how full RAM, VRAM and the vectors' RAM are."},
+    {NULL, false, false, "SHIFT, CTRL and ALT with one hand", "On a phone, a tap turns each on, and another turns it off."},
     {NULL, false, false, "A clock for C, Rust and WASM", "`// clock: 3.58` now counts their cycles too."},
     {NULL, false, false, "news", "This list. `news all` has the versions before."},
 

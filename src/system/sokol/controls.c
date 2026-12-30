@@ -39,6 +39,9 @@ static const tic_key KbdLayout[] =
 #include "../kbdlayout.inl"
 };
 
+// The keys a tap leaves held, for a hand that has no finger left for them.
+static const tic_key Modifiers[] = {tic_key_shift, tic_key_ctrl, tic_key_alt};
+
 static struct
 {
     sg_image art[controls_tex_count];
@@ -56,6 +59,19 @@ static struct
         float x, y, w, h;
     } picture;
     bool pictureKnown;
+
+    // What the fingers alone held in the last update, and what each modifier
+    // makes of it.
+    struct
+    {
+        bool keys[tic_keys_count];
+
+        struct
+        {
+            bool used; // held for something else, the way a real one is
+            bool on;
+        } modifiers[COUNT_OF(Modifiers)];
+    } fingers;
 
     ControlsState state;
 } controls;
@@ -482,16 +498,65 @@ static void gamepad_quads(const ControlsInput* input)
     }
 }
 
+static void forget_fingers(void)
+{
+    memset(&controls.fingers, 0, sizeof controls.fingers);
+}
+
+// A modifier tapped alone stays held until it is tapped again. One held while
+// another finger types or points is a modifier the usual way, and is let go
+// with its finger.
+static void hold_modifiers(bool pointing)
+{
+    ControlsState* state = &controls.state;
+    bool now[tic_keys_count];
+    bool used = pointing;
+
+    memcpy(now, state->keys, sizeof now);
+
+    for(tic_key key = 0; key < tic_keys_count; key++)
+        if(now[key] && !controls.fingers.keys[key] &&
+           key != tic_key_shift && key != tic_key_ctrl && key != tic_key_alt)
+            used = true;
+
+    for(s32 i = 0; i < COUNT_OF(Modifiers); i++)
+    {
+        const tic_key key = Modifiers[i];
+        const bool was = controls.fingers.keys[key];
+
+        if(now[key] && !was)
+            controls.fingers.modifiers[i].used = false;
+
+        if(used)
+            controls.fingers.modifiers[i].used = true;
+
+        if(was && !now[key])
+            controls.fingers.modifiers[i].on = !controls.fingers.modifiers[i].on && !controls.fingers.modifiers[i].used;
+
+        if(controls.fingers.modifiers[i].on)
+            state->keys[key] = true;
+    }
+
+    memcpy(controls.fingers.keys, now, sizeof now);
+}
+
 static void keyboard_quads(const ControlsInput* input, float x, float y, float w, float h)
 {
     ControlsState* state = &controls.state;
+    bool pointing = false;
 
     for(s32 p = 0; p < input->pointerCount; p++)
     {
         const ControlsPointer* pointer = &input->pointers[p];
 
-        if(!pointer->down || pointer->x < x || pointer->x >= x + w || pointer->y < y || pointer->y >= y + h)
+        if(!pointer->down)
             continue;
+
+        if(pointer->x < x || pointer->x >= x + w || pointer->y < y || pointer->y >= y + h)
+        {
+            pointing = true;
+            continue;
+        }
 
         controls.state.claimed |= (u8)(1 << p);
 
@@ -502,6 +567,11 @@ static void keyboard_quads(const ControlsInput* input, float x, float y, float w
         if(key != tic_key_unknown && key < tic_keys_count)
             state->keys[key] = true;
     }
+
+    if(input->sticky)
+        hold_modifiers(pointing);
+    else
+        forget_fingers();
 
     add_quad(controls_tex_keyboard, x, y, w, h,
              TIC80_OFFSET_LEFT, TIC80_OFFSET_TOP,
@@ -630,6 +700,10 @@ void controls_update(const ControlsInput* input)
     // With nothing drawn the picture is the whole window; whatever it was, it
     // is carried there below rather than jumping.
     float px = 0.0f, py = 0.0f, pw = input->width, ph = input->height;
+
+    // A modifier nobody can see held is let go.
+    if(!state->visible || !keyboard)
+        forget_fingers();
 
     if(!state->visible)
     {
