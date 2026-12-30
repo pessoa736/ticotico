@@ -591,9 +591,9 @@ static void rhai_mouse(ApiCall* call)
 
     list[0] = ofInteger(pos.x);
     list[1] = ofInteger(pos.y);
-    list[2] = ofBool(mouse->left);
-    list[3] = ofBool(mouse->middle);
-    list[4] = ofBool(mouse->right);
+    list[2] = ofBool(mouse->left != 0);
+    list[3] = ofBool(mouse->middle != 0);
+    list[4] = ofBool(mouse->right != 0);
     list[5] = ofInteger(mouse->scrollx);
     list[6] = ofInteger(mouse->scrolly);
 
