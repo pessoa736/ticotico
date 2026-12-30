@@ -3,46 +3,44 @@
 // and runs the cart (src/api/ts.c). tests/ts.c checks that every function of
 // the API (TIC_API_LIST in src/api.h) is declared here.
 
-/** A palette index, 0 to 15. */
-type Color = number;
-
-/** Colors drawn as transparent: one index, or several. */
-type ColorKey = number | number[];
+// A color is a palette index, 0 to 15; a colorkey is the colors drawn as
+// transparent, one or several. They have no type names of their own here,
+// which a cart's `class Color` would clash with.
 
 // The cart defines TIC, and BOOT, SCN(scanline), BDR(row) and MENU(index) if
 // it wants them; they are not declared here, since a declaration and the
 // cart's own function would clash.
 
 // drawing
-declare function cls(color?: Color): void;
-declare function pix(x: number, y: number, color: Color): void;
-declare function pix(x: number, y: number): Color;
-declare function line(x0: number, y0: number, x1: number, y1: number, color: Color): void;
-declare function rect(x: number, y: number, w: number, h: number, color: Color): void;
-declare function rectb(x: number, y: number, w: number, h: number, color: Color): void;
-declare function rrect(x: number, y: number, w: number, h: number, color: Color, radius?: number, exponent?: number): void;
-declare function rrectb(x: number, y: number, w: number, h: number, color: Color, radius?: number, exponent?: number): void;
-declare function circ(x: number, y: number, radius: number, color: Color): void;
-declare function circb(x: number, y: number, radius: number, color: Color): void;
-declare function elli(x: number, y: number, a: number, b: number, color: Color): void;
-declare function ellib(x: number, y: number, a: number, b: number, color: Color): void;
-declare function tri(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: Color): void;
-declare function trib(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: Color): void;
+declare function cls(color?: number): void;
+declare function pix(x: number, y: number, color: number): void;
+declare function pix(x: number, y: number): number;
+declare function line(x0: number, y0: number, x1: number, y1: number, color: number): void;
+declare function rect(x: number, y: number, w: number, h: number, color: number): void;
+declare function rectb(x: number, y: number, w: number, h: number, color: number): void;
+declare function rrect(x: number, y: number, w: number, h: number, color: number, radius?: number, exponent?: number): void;
+declare function rrectb(x: number, y: number, w: number, h: number, color: number, radius?: number, exponent?: number): void;
+declare function circ(x: number, y: number, radius: number, color: number): void;
+declare function circb(x: number, y: number, radius: number, color: number): void;
+declare function elli(x: number, y: number, a: number, b: number, color: number): void;
+declare function ellib(x: number, y: number, a: number, b: number, color: number): void;
+declare function tri(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: number): void;
+declare function trib(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: number): void;
 declare function ttri(
     x1: number, y1: number, x2: number, y2: number, x3: number, y3: number,
     u1: number, v1: number, u2: number, v2: number, u3: number, v3: number,
-    texsrc?: number, chromakey?: ColorKey, z1?: number, z2?: number, z3?: number): void;
-declare function paint(x: number, y: number, color: Color, bordercolor?: Color): void;
+    texsrc?: number, chromakey?: number | number[], z1?: number, z2?: number, z3?: number): void;
+declare function paint(x: number, y: number, color: number, bordercolor?: number): void;
 declare function clip(x: number, y: number, width: number, height: number): void;
 declare function clip(): void;
-declare function spr(id: number, x: number, y: number, colorkey?: ColorKey, scale?: number, flip?: number, rotate?: number, w?: number, h?: number): void;
+declare function spr(id: number, x: number, y: number, colorkey?: number | number[], scale?: number, flip?: number, rotate?: number, w?: number, h?: number): void;
 declare function map(
-    x?: number, y?: number, w?: number, h?: number, sx?: number, sy?: number, colorkey?: ColorKey, scale?: number,
+    x?: number, y?: number, w?: number, h?: number, sx?: number, sy?: number, colorkey?: number | number[], scale?: number,
     remap?: (tile: number, x: number, y: number) => number | [tile: number, flip?: number, rotate?: number]): void;
 /** Returns the width of the text in pixels. */
-declare function print(text: unknown, x?: number, y?: number, color?: Color, fixed?: boolean, scale?: number, smallfont?: boolean): number;
+declare function print(text: unknown, x?: number, y?: number, color?: number, fixed?: boolean, scale?: number, smallfont?: boolean): number;
 /** Returns the width of the text in pixels. */
-declare function font(text: unknown, x: number, y: number, chromakey: ColorKey, char_width: number, char_height: number, fixed?: boolean, scale?: number, alt?: boolean): number;
+declare function font(text: unknown, x: number, y: number, chromakey: number | number[], char_width: number, char_height: number, fixed?: boolean, scale?: number, alt?: boolean): number;
 declare function vbank(bank: number): number;
 declare function vbank(): number;
 
@@ -97,10 +95,12 @@ declare function pmem(index: number): number;
 declare function sync(mask?: number, bank?: number, tocart?: boolean): void;
 
 // system
-declare function trace(message: unknown, color?: Color): void;
+declare function trace(message: unknown, color?: number): void;
 
 /** This fork: the text of a file of the cart, by its name with the extension ("levels.txt"), or undefined. */
 declare function readFile(name: string): string | undefined;
+/** This fork: what another file of the cart exports, by its name. */
+declare function require(name: string): any;
 /** Milliseconds since the cart started. */
 declare function time(): number;
 /** Seconds since 1 January 1970. */
@@ -114,21 +114,21 @@ declare function reset(): void;
  */
 // The draw and map functions take a Vec where they take x and y; a batch
 // of vectors draws at each, where a function takes one point.
-declare function pix(p: Vec, color: Color): void;
-declare function pix(p: Vec): Color;
-declare function line(p0: Vec, p1: Vec, color: Color): void;
-declare function rect(p: Vec, w: number, h: number, color: Color): void;
-declare function rectb(p: Vec, w: number, h: number, color: Color): void;
-declare function circ(p: Vec, radius: number, color: Color): void;
-declare function circb(p: Vec, radius: number, color: Color): void;
-declare function elli(p: Vec, a: number, b: number, color: Color): void;
-declare function ellib(p: Vec, a: number, b: number, color: Color): void;
-declare function tri(p1: Vec, p2: Vec, p3: Vec, color: Color): void;
-declare function trib(p1: Vec, p2: Vec, p3: Vec, color: Color): void;
+declare function pix(p: Vec, color: number): void;
+declare function pix(p: Vec): number;
+declare function line(p0: Vec, p1: Vec, color: number): void;
+declare function rect(p: Vec, w: number, h: number, color: number): void;
+declare function rectb(p: Vec, w: number, h: number, color: number): void;
+declare function circ(p: Vec, radius: number, color: number): void;
+declare function circb(p: Vec, radius: number, color: number): void;
+declare function elli(p: Vec, a: number, b: number, color: number): void;
+declare function ellib(p: Vec, a: number, b: number, color: number): void;
+declare function tri(p1: Vec, p2: Vec, p3: Vec, color: number): void;
+declare function trib(p1: Vec, p2: Vec, p3: Vec, color: number): void;
 declare function clip(p: Vec, width: number, height: number): void;
-declare function spr(id: number, p: Vec, colorkey?: ColorKey, scale?: number, flip?: number, rotate?: number, w?: number, h?: number): void;
-declare function print(text: unknown, p: Vec, color?: Color, fixed?: boolean, scale?: number, smallfont?: boolean): number;
-declare function font(text: unknown, p: Vec, chromakey: ColorKey, char_width: number, char_height: number, fixed?: boolean, scale?: number, alt?: boolean): number;
+declare function spr(id: number, p: Vec, colorkey?: number | number[], scale?: number, flip?: number, rotate?: number, w?: number, h?: number): void;
+declare function print(text: unknown, p: Vec, color?: number, fixed?: boolean, scale?: number, smallfont?: boolean): number;
+declare function font(text: unknown, p: Vec, chromakey: number | number[], char_width: number, char_height: number, fixed?: boolean, scale?: number, alt?: boolean): number;
 declare function mget(p: Vec): number;
 declare function mset(p: Vec, tile_id: number): void;
 

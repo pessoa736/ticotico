@@ -138,7 +138,8 @@ static void testApiAndLevels(Typeck* tc)
                                "sfx(0, \"C-4\", 10); trace({ a: 1 });\n"}};
     typeck_request(tc, api, 1, NULL);
     assert(answer(tc, before, &r));
-    assert(problemOn(&r, "main.ts", 1));
+    const TypeckProblem* sprite = problemOn(&r, "main.ts", 1);
+    assert(sprite && !strncmp(sprite->message, "Argument of type", 16));
     assert(problemOn(&r, "main.ts", 2));
     assert(!problemOn(&r, "main.ts", 3));
     assert(!problemOn(&r, "main.ts", 4));
@@ -188,6 +189,97 @@ static void testApiAndLevels(Typeck* tc)
     assert(r.count == 1);
 
     printf("typecheck levels ok\n");
+}
+
+// The one problem a text has, and none when its kind is off.
+static void checkKind(Typeck* tc, const char* kind, const char* text, bool byDefault, const char* message)
+{
+    const TypeckFile file[] = {{"main.ts", text}};
+    char level[TYPECK_MESSAGE];
+    TypeckResult r;
+
+    typeck_take(tc, &r);
+    u32 before = r.generation;
+    typeck_request(tc, file, 1, NULL);
+    assert(answer(tc, before, &r));
+    assert(r.count == byDefault);
+
+    static const char* const Values[] = {"off", "warn", "error"};
+
+    for(s32 i = 0; i < 3; i++)
+    {
+        snprintf(level, sizeof level, "%s=%s", kind, Values[i]);
+        before = r.generation;
+        typeck_request(tc, file, 1, level);
+        assert(answer(tc, before, &r));
+        assert(r.count == (i > 0));
+
+        if(i)
+            assert(r.problems[0].error == (i == 2) && strstr(r.problems[0].message, message));
+    }
+}
+
+static void testKinds(Typeck* tc)
+{
+    checkKind(tc, "undefined", "let a = noSuchName;\n", true, "noSuchName");
+    checkKind(tc, "fields", "let p = { x: 1 };\ntrace((p as { x: number }).y);\n", true, "'y'");
+    checkKind(tc, "null", "const t = readFile('a.txt');\ntrace(t.length);\n", true, "undefined");
+    checkKind(tc, "nil", "const t = readFile('a.txt');\ntrace(t.length);\n", true, "undefined");
+    checkKind(tc, "unreachable", "function f() { return 1; trace(2); }\nf();\n", false, "nreachable");
+    checkKind(tc, "fallthrough", "switch (time()) { case 1: trace(1); case 2: trace(2); }\n", false, "allthrough");
+    checkKind(tc, "returns", "function f(a: number) { if (a) return 1; }\nf(1);\n", false, "return");
+
+    printf("typecheck kinds ok\n");
+}
+
+// What a cart has besides the numbers: vectors, its files, and names of its
+// own in the place of the API's.
+static void testCartNames(Typeck* tc)
+{
+    static const char* const Clean[] = {
+        "const p = new Vec(1, 2), v = Vec.batch(3, 2);\n"
+        "pix(v, 12); spr(1, p); line(p, p, 3); p.madd(new Vec(1, 1), 0.5);\n"
+        "const mask: number = btn() | btnp(); const on: boolean = btnr(4) || keyr();\n"
+        "print(12, p); font(12, 0, 0, 0, 8, 8); const old: number = vbank();\n"
+        "const text: string | undefined = readFile('a.txt'); clip(); clip(0, 0, 8, 8);\n"
+        "const loud: number = fft(1) + vqt(2);\n",
+
+        "class Vec { constructor(public a: string) {} }\n"
+        "class Color { r = 0 }\n"
+        "function line(name: string) { trace(name) }\n"
+        "let exit = new Vec('a'), c = new Color(); line(exit.a); pix(1, 2, c.r);\n",
+    };
+
+    for(s32 i = 0; i < (s32)(sizeof Clean / sizeof *Clean); i++)
+    {
+        const TypeckFile file[] = {{"main.ts", Clean[i]}};
+        TypeckResult r;
+
+        typeck_take(tc, &r);
+        const u32 before = r.generation;
+        typeck_request(tc, file, 1, NULL);
+        assert(answer(tc, before, &r));
+
+        for(s32 n = 0; n < r.count; n++)
+            printf("%d:%d %s\n", i, r.problems[n].line, r.problems[n].message);
+
+        assert(r.state == TypeckIdle && r.count == 0);
+    }
+
+    // a file that is asked for by require
+    const TypeckFile two[] = {
+        {"main.ts", "const util = require('util');\ntrace(util.double(2));\n"},
+        {"util.ts", "exports.double = function (n: number) { return n * 2 };\n"},
+    };
+    TypeckResult r;
+
+    typeck_take(tc, &r);
+    const u32 before = r.generation;
+    typeck_request(tc, two, 2, NULL);
+    assert(answer(tc, before, &r));
+    assert(r.state == TypeckIdle && r.count == 0);
+
+    printf("typecheck cart names ok\n");
 }
 
 static void testChecks(const char* compiler)
@@ -272,6 +364,8 @@ static void testChecks(const char* compiler)
     printf("typecheck latest ok\n");
 
     testApiAndLevels(tc);
+    testKinds(tc);
+    testCartNames(tc);
 
     // closing in the middle of a check does not wait for it
     typeck_request(tc, one, 1, NULL);

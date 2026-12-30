@@ -1599,7 +1599,8 @@ static void processPicker(Code* code)
 // and the API with its parameters (suggest.c). It opens while typing a word of
 // two letters or after a dot, or by hand with CTRL+SPACE; UP and DOWN choose,
 // TAB or ENTER takes the choice, ESC closes it. The index is read again at most
-// every few frames, so typing costs nothing.
+// every few frames, and that of a long text on a thread, so typing costs
+// nothing.
 
 enum
 {
@@ -1616,6 +1617,7 @@ static bool suggestAllowed(Code* code)
 static void suggestClose(Code* code)
 {
     code->suggest.open = false;
+    code->suggest.asked = false;
     code->suggest.rect = (tic_rect){0};
 }
 
@@ -1636,6 +1638,7 @@ static bool suggestMember(Code* code, const char* start)
     const char* src = code->text.src;
     const char* name = code->text.options.script ? code->text.options.script->name : NULL;
     const bool lua = name && strncmp(name, "lua", 3) == 0;
+    const bool rust = name && strcmp(name, "rust") == 0;
 
     if(start <= src)
         return false;
@@ -1645,13 +1648,17 @@ static bool suggestMember(Code* code, const char* start)
     const char before = op > src ? op[-1] : '\0';
     const bool operand = isalnum_(&code->text, before) || before == ')' || before == ']' || before == '"' || before == '\'';
 
+    const char further = op - 1 > src ? op[-2] : '\0';
+    const bool deeper = isalnum_(&code->text, further) || further == ')' || further == ']';
+
+    // a.b, and a?.b
     if(*op == '.')
-        return operand;
+        return operand || ((before == '?' || before == '!') && deeper);
 
     if(*op == ':')
-        return lua && operand;
+        return (lua && operand) || (rust && before == ':' && deeper);
 
-    return *op == '>' && before == '-' && op - 1 > src && (isalnum_(&code->text, op[-2]) || op[-2] == ')' || op[-2] == ']');
+    return *op == '>' && before == '-' && deeper;
 }
 
 // The cart's files for the index: the open one in full, the others as they are
@@ -1761,15 +1768,54 @@ void codeDefinition(Code* code)
         caretTo(code, offset);
 }
 
-// Looks at the word before the caret and opens, updates or closes the box.
-static void suggestRefresh(Code* code, bool force)
+// The names for the word: the index that came from the thread, or a new one
+// when the text changed and a moment has passed. True when one is on its way.
+static bool suggestIndex(Code* code, const SuggestSource* sources, s32 count)
+{
+    const tic_script* script = code->text.options.script;
+
+    // the index of another language has nothing for this one
+    if(code->suggest.script != script)
+    {
+        code->suggest.script = script;
+        code->suggest.built = false;
+    }
+
+    if(suggest_job_take(code->suggest.job, script, &code->suggest.model))
+        code->suggest.built = true;
+
+    if(!code->suggest.built || code->tickCounter - code->suggest.builtTick >= SuggestRebuildTicks)
+    {
+        s32 total = 0;
+
+        for(s32 i = 0; i < count; i++)
+            total += sources[i].size;
+
+        if(total > SUGGEST_DIRECT && !code->suggest.job)
+            code->suggest.job = suggest_job_new();
+
+        code->suggest.builtTick = code->tickCounter;
+
+        if(total <= SUGGEST_DIRECT || !suggest_job_start(code->suggest.job, script, sources, count))
+        {
+            suggest_index(&code->suggest.model, script, sources, count);
+            code->suggest.built = true;
+        }
+    }
+
+    return suggest_job_busy(code->suggest.job);
+}
+
+// Looks at the word before the caret and opens, updates or closes the box. True
+// when it is to be looked at again, once the index comes.
+static bool suggestLook(Code* code, bool force)
 {
     Text* text = &code->text;
 
     if(!suggestAllowed(code) || (text->cursor.selection && text->cursor.selection != text->cursor.position))
     {
         suggestClose(code);
-        return;
+        return false;
     }
 
     const char* pos = text->cursor.position;
@@ -1787,7 +1833,7 @@ static void suggestRefresh(Code* code, bool force)
        (size > 0 && !(isalpha((u8)*start) || *start == '_')) || (!force && !member && size < SUGGEST_MIN_WORD))
     {
         suggestClose(code);
-        return;
+        return false;
     }
 
     if(code->suggest.dismissed != offset)
@@ -1795,7 +1841,7 @@ static void suggestRefresh(Code* code, bool force)
     else if(!force)
     {
         suggestClose(code);
-        return;
+        return false;
     }
 
     SuggestSource sources[1 + CARTFILES_MAX];
@@ -1805,20 +1851,23 @@ static void suggestRefresh(Code* code, bool force)
     sources[0].skipStart = offset;
     sources[0].skipEnd = offset + size;
 
-    // the index is read again when the text changed and a moment has passed
-    if(!code->suggest.built || code->tickCounter - code->suggest.builtTick >= SuggestRebuildTicks)
+    const bool coming = suggestIndex(code, sources, count);
+
+    if(!code->suggest.built)
     {
-        suggest_index(&code->suggest.model, text->options.script, sources, count);
-        code->suggest.built = true;
-        code->suggest.builtTick = code->tickCounter;
+        suggestClose(code);
+        return coming;
     }
 
-    suggest_query(&code->suggest.model, text->options.script, start, size, member);
+    if(member)
+        suggest_members(&code->suggest.model, text->src, offset, size, force);
+    else
+        suggest_query(&code->suggest.model, text->options.script, start, size);
 
     if(code->suggest.model.size == 0)
     {
         suggestClose(code);
-        return;
+        return coming;
     }
 
     // the same word keeps the choice; a new list starts at the top
@@ -1829,6 +1878,50 @@ static void suggestRefresh(Code* code, bool force)
     code->suggest.member = member;
     code->suggest.force = force;
     code->suggest.wordStart = offset;
+
+    return coming;
+}
+
+static void suggestRefresh(Code* code, bool force)
+{
+    const bool coming = suggestLook(code, force);
+
+    code->suggest.asked = coming;
+    code->suggest.askedByHand = force;
+    code->suggest.askedAt = (s32)(code->text.cursor.position - code->text.src);
+}
+
+static void suggestMove(Code* code, s32 delta);
+
+// The index came from the thread, and the caret is still where it was asked
+// for: the box has the new names, with the choice on the one it was on.
+static void suggestTick(Code* code)
+{
+    if(!code->suggest.asked || !suggest_job_ready(code->suggest.job))
+        return;
+
+    if(code->suggest.askedAt != (s32)(code->text.cursor.position - code->text.src))
+    {
+        code->suggest.asked = false;
+        return;
+    }
+
+    const Suggest* model = &code->suggest.model;
+    char chosen[SUGGEST_NAME] = "";
+
+    if(code->suggest.open && code->suggest.selected < model->size)
+        snprintf(chosen, sizeof chosen, "%s", model->list[code->suggest.selected].name);
+
+    suggestRefresh(code, code->suggest.askedByHand);
+
+    for(s32 i = 0; i < model->size && *chosen && code->suggest.open; i++)
+        if(!strcmp(model->list[i].name, chosen))
+        {
+            code->suggest.selected = 0;
+            code->suggest.scroll = 0;
+            suggestMove(code, i);
+            break;
+        }
 }
 
 static void suggestMove(Code* code, s32 delta)
@@ -1989,6 +2082,7 @@ static const char* suggestTag(SuggestKind kind)
         case SuggestKeyword: return "kw";
         case SuggestType: return "type";
         case SuggestFunc: return "fn";
+        case SuggestLib: return "lib";
         default: return "var";
     }
 }
@@ -4043,6 +4137,7 @@ void code_tick(Code* code)
 
     fileSync(code);
     checkTick(code);
+    suggestTick(code);
 
     code->tickCounter++;
 }
@@ -4160,6 +4255,7 @@ void initCode(Code* code, const CodeDeps* deps)
     free(code->sidebar.items);
     free(code->file.buf);
     suggest_free(&code->suggest.model);
+    suggest_job_free(code->suggest.job);
 
     // the checker keeps its compiler loaded from one cart to the next
     Typeck* checker = code->check.tc;
@@ -4278,6 +4374,7 @@ void freeCode(Code* code)
     text_free(&code->text);
     free(code->file.buf);
     suggest_free(&code->suggest.model);
+    suggest_job_free(code->suggest.job);
     typeck_free(code->check.tc);
     lsp_free(code->check.ls);
 

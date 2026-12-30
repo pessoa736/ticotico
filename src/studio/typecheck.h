@@ -131,10 +131,20 @@ void typeck_request(Typeck* tc, const TypeckFile* files, s32 count, const char* 
 // whether the line was there.
 //
 //   strict        off turns the compiler's strict mode off; the default is on
-//   implicit-any  a value with no type: error (the default under strict), warn, off
-//   unused        a name never used: warn, error, off (the default)
+//   implicit-any  a value with no type: error (the default under strict)
+//   undefined     a name nobody makes
+//   fields        a field or a method a value does not have
+//   nil, null     a value that can be nothing, used as if it were something
+//   types         Lua's alone: a value of another type, or a call with too many
+//                 or too few of them; in TypeScript it is what the check is for
+//   unused        a name never used: off by default
+//   unreachable   a line that never runs: off by default
+//   returns       TypeScript's alone: a function that gives a value only in some
+//                 of its ways out: off by default
+//   fallthrough   TypeScript's alone: a case that goes into the next: off by default
 //
-// Anything else is ignored.
+// Each is error, warn or off; where no default is named it is what the checker
+// says, an error in TypeScript and a warning in Lua. Anything else is ignored.
 bool typeck_levels(const char* text, char* out, s32 size);
 
 // Copies the last answer and the state; never blocks beyond a copy.

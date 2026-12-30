@@ -33,9 +33,10 @@ struct tic_script;
 // language and nothing else, so it links and is tested alone: no editor, no
 // screen, no host.
 //
-// The names come from the cart's own files (variables, functions, types, and
-// for a member access the names seen after a dot), from the language's
-// keywords and from the TIC-80 API with its parameters.
+// The names come from the cart's own files (variables, functions and types),
+// from the language's keywords and library (langlibs.h) and from the TIC-80 API
+// with its parameters. After a dot they are the fields of the object before it
+// (members.h).
 
 enum
 {
@@ -64,6 +65,7 @@ typedef enum
     SuggestType,
     SuggestApi,
     SuggestKeyword,
+    SuggestLib,
 
 } SuggestKind;
 
@@ -72,7 +74,8 @@ typedef struct
     char name[SUGGEST_NAME];
     SuggestKind kind;
 
-    // An API function's signature, `spr(id x y ...)`; NULL for the rest.
+    // The signature of a function of the API or of the language's library,
+    // `spr(id x y ...)`; NULL for the rest.
     const char* detail;
 
     // The cart file the name comes from: empty for the open file.
@@ -97,15 +100,17 @@ typedef struct
 {
     char name[SUGGEST_NAME];
     u8 kind;
-    u8 member; // seen after a dot
-    u8 file;   // index into Suggest.files
+    u8 file; // index into Suggest.files
 
 } SuggestEntry;
+
+struct Members;
 
 typedef struct Suggest
 {
     // The index.
     SuggestEntry* entries;
+    struct Members* members;
     s32 count;
     char files[SUGGEST_FILES][SUGGEST_FILE_NAME];
     s32 fileCount;
@@ -142,6 +147,11 @@ bool suggest_define(const struct tic_script* script, const SuggestSource* source
 // The signature of an API function, or NULL.
 const char* suggest_api(const struct tic_script* script, const char* name, s32 size);
 
-// The best names for `word` into the list, and how many. `member` is the word
-// of a member access, after a dot: only the names seen after one.
-s32 suggest_query(Suggest* suggest, const struct tic_script* script, const char* word, s32 size, bool member);
+// The best names for `word` into the list, and how many.
+s32 suggest_query(Suggest* suggest, const struct tic_script* script, const char* word, s32 size);
+
+// The same after a dot: the fields of the object before the word, which is
+// `size` letters at the offset `start` of `text`, the open file as it is now.
+// An object the cart says nothing about has none, and with `all` the fields of
+// every object are listed for it.
+s32 suggest_members(Suggest* suggest, const char* text, s32 start, s32 size, bool all);

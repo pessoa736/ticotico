@@ -23,6 +23,8 @@
 #include "suggest.h"
 #include "api.h"
 #include "defines.h"
+#include "langlibs.h"
+#include "members.h"
 #include "script.h"
 
 #include <ctype.h>
@@ -186,7 +188,7 @@ static s32 kindRank(s32 kind)
     }
 }
 
-static void addName(Scan* scan, const char* name, s32 size, SuggestKind kind, bool member)
+static void addName(Scan* scan, const char* name, s32 size, SuggestKind kind)
 {
     // short names are not worth a box, and a long one does not fit it
     if(size < SUGGEST_MIN_WORD + 1 || size >= SUGGEST_NAME)
@@ -210,9 +212,6 @@ static void addName(Scan* scan, const char* name, s32 size, SuggestKind kind, bo
             if(kindRank(kind) > kindRank(entry->kind))
                 entry->kind = (u8)kind;
 
-            if(member)
-                entry->member = 1;
-
             return;
         }
     }
@@ -225,7 +224,6 @@ static void addName(Scan* scan, const char* name, s32 size, SuggestKind kind, bo
     memcpy(entry->name, name, (size_t)size);
     entry->name[size] = '\0';
     entry->kind = (u8)kind;
-    entry->member = member ? 1 : 0;
     entry->file = (u8)scan->file;
 
     scan->table[slot] = (s16)suggest->count++;
@@ -332,7 +330,7 @@ static void scanComment(Scan* scan, const char* text, const char* pos, const cha
             if(scan->seek)
                 seekName(scan, text, name, (s32)(stop - name), DefineNamed, false);
             else
-                addName(scan, name, (s32)(stop - name), SuggestType, false);
+                addName(scan, name, (s32)(stop - name), SuggestType);
         }
     }
 }
@@ -575,7 +573,10 @@ static void scanSource(Scan* scan, const SuggestSource* source)
 
         if(!scan->seek)
         {
-            addName(scan, word, size, kind, member);
+            // a field is the object's, not a name of its own
+            if(!member)
+                addName(scan, word, size, kind);
+
             continue;
         }
 
@@ -606,6 +607,7 @@ void suggest_init(Suggest* suggest)
 void suggest_free(Suggest* suggest)
 {
     free(suggest->entries);
+    members_free(suggest->members);
     memset(suggest, 0, sizeof *suggest);
 }
 
@@ -685,6 +687,11 @@ void suggest_index(Suggest* suggest, const tic_script* script, const SuggestSour
     }
 
     free(table);
+
+    if(!suggest->members)
+        suggest->members = members_new();
+
+    members_index(suggest->members, script, sources, MIN(count, SUGGEST_FILES));
 }
 
 bool suggest_define(const tic_script* script, const SuggestSource* sources, s32 count, const char* word, s32 size, bool member,
@@ -810,7 +817,26 @@ static void offer(Ranking* ranking, const char* name, SuggestKind kind, const ch
         suggest->size++;
 }
 
-s32 suggest_query(Suggest* suggest, const tic_script* script, const char* word, s32 size, bool member)
+// The names of the language's library used alone, or NULL: `pairs`, `math`.
+static const char* const* libraryNames(const tic_script* script)
+{
+    for(const LangLib* lib = lang_libs(script); lib->names || lib->same; lib++)
+        if(!lib->owner)
+            return lib->names;
+
+    return NULL;
+}
+
+static bool isLibraryName(const tic_script* script, const char* word, s32 size)
+{
+    for(const char* const* name = libraryNames(script); name && *name; name++)
+        if(lang_lib_size(*name) == size && memcmp(*name, word, (size_t)size) == 0)
+            return true;
+
+    return false;
+}
+
+s32 suggest_query(Suggest* suggest, const tic_script* script, const char* word, s32 size)
 {
     Ranking ranking = {.suggest = suggest};
 
@@ -818,38 +844,47 @@ s32 suggest_query(Suggest* suggest, const tic_script* script, const char* word, 
     suggest->exact = false;
 
     // the word is a name of its own: the cart's, the language's or the API's
-    for(s32 i = 0; size > 0 && !member && !suggest->exact && i < suggest->count; i++)
+    for(s32 i = 0; size > 0 && !suggest->exact && i < suggest->count; i++)
         suggest->exact = (s32)strlen(suggest->entries[i].name) == size && memcmp(suggest->entries[i].name, word, size) == 0;
 
-    if(size > 0 && !member && !suggest->exact)
-        suggest->exact = isKeyword(script, word, size) || isApiName(script, word, size);
+    if(size > 0 && !suggest->exact)
+        suggest->exact = isKeyword(script, word, size) || isApiName(script, word, size) || isLibraryName(script, word, size);
 
     // what the cart uses comes first: its names, then the language's
     for(s32 i = 0; i < suggest->count; i++)
     {
         const SuggestEntry* entry = &suggest->entries[i];
 
-        if(member && !entry->member)
-            continue;
-
+        const s32 length = (s32)strlen(entry->name);
         const s32 score = matchScore(word, size, entry->name);
 
         if(!score)
             continue;
 
         // a name that is also the language's own is offered once, below
-        if(!member && (isKeyword(script, entry->name, (s32)strlen(entry->name)) || isApiName(script, entry->name, (s32)strlen(entry->name))))
+        if(isKeyword(script, entry->name, length) || isApiName(script, entry->name, length) || isLibraryName(script, entry->name, length))
             continue;
 
         const s32 bonus = entry->kind == SuggestVar ? 50 : 60;
         const s32 far = entry->file ? 5 : 0;
 
         offer(&ranking, entry->name, (SuggestKind)entry->kind, NULL, suggest->files[entry->file],
-              score + bonus - far - (s32)strlen(entry->name) / 4);
+              score + bonus - far - length / 4);
     }
 
-    if(member)
-        return suggest->size;
+    for(const char* const* name = libraryNames(script); name && *name; name++)
+    {
+        const s32 length = lang_lib_size(*name);
+        char alone[SUGGEST_NAME];
+
+        snprintf(alone, sizeof alone, "%.*s", length, *name);
+
+        const s32 score = matchScore(word, size, alone);
+
+        // the API has a vec too, and says more of it
+        if(score && !isKeyword(script, alone, length) && !isApiName(script, alone, length))
+            offer(&ranking, alone, SuggestLib, (*name)[length] ? *name : NULL, "", score + 30 - length / 4);
+    }
 
     if(script)
     {
@@ -882,6 +917,55 @@ s32 suggest_query(Suggest* suggest, const tic_script* script, const char* word, 
                 offer(&ranking, ApiNames[i].name, SuggestApi, ApiNames[i].detail, "", score + 40 - (s32)strlen(ApiNames[i].name) / 4);
         }
     }
+
+    return suggest->size;
+}
+
+typedef struct
+{
+    Ranking* ranking;
+    const char* word;
+    s32 size;
+
+} MemberQuery;
+
+static void offerMember(void* data, const Member* member)
+{
+    const MemberQuery* query = data;
+    Suggest* suggest = query->ranking->suggest;
+    char name[SUGGEST_NAME];
+
+    snprintf(name, sizeof name, "%.*s", member->size, member->name);
+
+    s32 score = matchScore(query->word, query->size, name);
+
+    if(!score)
+        return;
+
+    // the object's own come first, then what it got from others, then the
+    // language's; __index and the like are last
+    score += 60 - MIN(member->distance, 10) - member->size / 4;
+
+    if(member->file < 0)
+        score -= 30;
+
+    if(strncmp(name, "__", 2) == 0 && query->size == 0)
+        score -= 200;
+
+    offer(query->ranking, name, member->kind, member->detail, member->file < 0 ? "" : suggest->files[member->file], score);
+}
+
+s32 suggest_members(Suggest* suggest, const char* text, s32 start, s32 size, bool all)
+{
+    Ranking ranking = {.suggest = suggest};
+    MemberQuery query = {.ranking = &ranking, .word = text + start, .size = size};
+
+    suggest->size = 0;
+    suggest->exact = false;
+
+    if(!members_at(suggest->members, text, (s32)strlen(text) - size, start, offerMember, &query) || !suggest->size)
+        if(all)
+            members_all(suggest->members, offerMember, &query);
 
     return suggest->size;
 }

@@ -48,6 +48,9 @@
 extern char** environ;
 #endif
 
+// templates/lua/tic80.lua, embedded at configure time
+#include "c/tic80_lua.h"
+
 // --- Where the server is ------------------------------------------------------
 
 static bool fileExists(const char* path)
@@ -143,6 +146,48 @@ enum
     LspUri = 32 + 3 * TYPECK_FILE,
 };
 
+// The kinds of problem a cart sets a level for, with the codes LuaLS gives them.
+// A hint is not shown unless the cart asks; the rest as the server says.
+typedef enum
+{
+    LevelAsSaid,
+    LevelOff,
+    LevelWarn,
+    LevelError,
+
+} Level;
+
+enum
+{
+    KindsCount = 6,
+    KindCodes = 12,
+};
+
+static const struct
+{
+    const char* name;
+    bool hint;
+    const char* codes[KindCodes];
+
+} Kinds[KindsCount] = {
+    {"unused", true, {"unused-local", "unused-function", "unused-label", "unused-vararg"}},
+    {"unreachable", true, {"unreachable-code"}},
+    {"undefined", false, {"undefined-global", "undefined-env-child"}},
+    {"fields", false, {"undefined-field", "inject-field"}},
+    {"nil", false, {"need-check-nil"}},
+    {"types", false, {"assign-type-mismatch", "param-type-mismatch", "return-type-mismatch", "cast-local-type", "cast-type-mismatch", "missing-parameter", "redundant-parameter", "missing-return", "missing-return-value", "redundant-return-value", "missing-fields"}},
+};
+
+static s32 kindOf(const char* code)
+{
+    for(s32 kind = 0; kind < KindsCount; kind++)
+        for(s32 i = 0; i < KindCodes && Kinds[kind].codes[i]; i++)
+            if(!strcmp(Kinds[kind].codes[i], code))
+                return kind;
+
+    return -1;
+}
+
 typedef struct
 {
     bool used;
@@ -154,9 +199,9 @@ typedef struct
     s32 count;
     TypeckProblem problems[LspProblemsPerFile];
 
-    // the ones that say a name is not used: shown when the cart asks for them.
-    // The server does not say again what it has said, so they are kept.
-    bool unused[LspProblemsPerFile];
+    // the kind of each: its level in the cart's `check:` line can change, and
+    // the server does not say again what it has said
+    s8 kinds[LspProblemsPerFile];
 
 } Doc;
 
@@ -218,8 +263,8 @@ struct Lsp
     char version[16];
     bool versionChanged;
 
-    // what an unused name is shown as: 0 not at all, 1 a warning, 2 an error
-    s32 unused;
+    // what the problems of each kind are shown as
+    Level levels[KindsCount];
 
     Doc docs[TYPECK_FILES];
 
@@ -540,6 +585,16 @@ static void textOf(const JDoc* json, s32 value, char* out, size_t size)
             *c = ' ';
 }
 
+// A message's first line: LuaLS says it again in the ones after, for each of
+// the types in it.
+static void messageOf(const JDoc* json, s32 value, char* out, size_t size)
+{
+    char* text = jdoc_string(json, value);
+
+    snprintf(out, size, "%.*s", text ? (int)strcspn(text, "\r\n") : 0, text ? text : "");
+    free(text);
+}
+
 // The document of an address, which a server can write in a way of its own,
 // with other folders before the cart's and other characters escaped: the
 // cart's number and the file's name tell which it is.
@@ -567,6 +622,10 @@ static Doc* docOfUri(Lsp* lsp, const char* uri)
     while(number > uri && isdigit((u8)number[-1]))
         number--;
 
+    // the API's, which is no cart's
+    if(number == slash)
+        return NULL;
+
     const u32 cart = (u32)strtoul(number, NULL, 10);
 
     for(s32 i = 0; i < TYPECK_FILES; i++)
@@ -590,8 +649,8 @@ static void publish(Lsp* lsp, const JDoc* p, s32 params)
     {
         doc->count = 0;
 
-        // the errors and the warnings, and then, of the hints, the unused
-        // names: most carts do not ask for them, and they take no one's place
+        // the errors and the warnings, and then the hints a cart can ask for:
+        // most do not, and they take no one's place
         for(s32 pass = 0; pass < 2; pass++)
             for(s32 n = 0, item = list + 1; n < jdoc_size(p, list); n++, item = jdoc_skip(p, item))
             {
@@ -599,20 +658,21 @@ static void publish(Lsp* lsp, const JDoc* p, s32 params)
                 textOf(p, jdoc_member(p, item, "code"), code, sizeof code);
 
                 const s32 severity = jdoc_int(p, jdoc_member(p, item, "severity"), 0);
-                const bool unused = !strncmp(code, "unused", 6);
+                const s32 kind = kindOf(code);
+                const bool hint = kind >= 0 && Kinds[kind].hint;
 
-                if(unused != (pass == 1) || (!unused && severity != 1 && severity != 2) || doc->count >= LspProblemsPerFile)
+                if(hint != (pass == 1) || (!hint && severity != 1 && severity != 2) || doc->count >= LspProblemsPerFile)
                     continue;
 
                 const s32 start = jdoc_member(p, jdoc_member(p, item, "range"), "start");
 
-                doc->unused[doc->count] = unused;
+                doc->kinds[doc->count] = (s8)kind;
                 TypeckProblem* problem = &doc->problems[doc->count++];
                 copyText(problem->file, sizeof problem->file, doc->name);
                 problem->line = jdoc_int(p, jdoc_member(p, start, "line"), 0) + 1;
                 problem->column = jdoc_int(p, jdoc_member(p, start, "character"), 0) + 1;
                 problem->error = severity == 1;
-                textOf(p, jdoc_member(p, item, "message"), problem->message, sizeof problem->message);
+                messageOf(p, jdoc_member(p, item, "message"), problem->message, sizeof problem->message);
             }
 
         lsp->state = TypeckIdle;
@@ -623,9 +683,9 @@ static void publish(Lsp* lsp, const JDoc* p, s32 params)
 }
 
 // What the server is told about the cart: the Lua it runs on, the library a
-// cart does not have (luaapi_open), and the names the API puts in the global
-// scope, which it would call undefined. These are the settings of LuaLS, under
-// "Lua".
+// cart does not have (luaapi_open) or that the API's document says anew, and
+// the names the API puts in the global scope, which it would call undefined
+// until it reads that document. These are the settings of LuaLS, under "Lua".
 static char* settingsText(Lsp* lsp)
 {
     static const char Globals[] = "\"vec\""
@@ -644,7 +704,7 @@ static char* settingsText(Lsp* lsp)
     {
         lockTake(&lsp->lock);
         snprintf(text, size,
-                 "{\"runtime\":{\"version\":\"%s\",\"builtin\":{\"utf8\":\"disable\"}},\"telemetry\":{\"enable\":false},"
+                 "{\"runtime\":{\"version\":\"%s\",\"builtin\":{\"utf8\":\"disable\",\"io\":\"disable\",\"os\":\"disable\"}},\"telemetry\":{\"enable\":false},"
                  "\"workspace\":{\"checkThirdParty\":false},\"diagnostics\":{\"globals\":[%s]}}",
                  lsp->version, Globals);
         lockGive(&lsp->lock);
@@ -924,6 +984,15 @@ static void syncDocs(Lsp* lsp, u32 cart, const Held* files, s32 count)
     }
 }
 
+// The API's names and types, a document that is in no cart's folder.
+static void sendApi(Lsp* lsp)
+{
+    sendWithText(lsp,
+                 "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":"
+                 "{\"uri\":\"file:///tic80/api/tic80.lua\",\"languageId\":\"lua\",\"version\":1,\"text\":",
+                 Tic80Lua, "}}}");
+}
+
 static void talk(Lsp* lsp)
 {
     if(!spawnServer(lsp))
@@ -937,9 +1006,14 @@ static void talk(Lsp* lsp)
     // The server asks for its settings only from a client that says it answers
     // (`configuration`). The columns are asked for in bytes, as the editor
     // counts them, the standard way and the one of before it.
-    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"clientInfo\":{\"name\":\"TIC-80\"},\"rootUri\":null,"
+    //
+    // The carts are in a workspace folder, which need not be on the disk: LuaLS
+    // passes over a file that is opened while it loads, or while it loads again
+    // for another version of Lua, and only looks at it afterwards in a folder.
+    sendText(lsp, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"clientInfo\":{\"name\":\"Ticotico\"},\"rootUri\":\"file:///tic80\","
+                  "\"workspaceFolders\":[{\"uri\":\"file:///tic80\",\"name\":\"tic80\"}],"
                   "\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-8\",\"utf-16\"]},\"offsetEncoding\":[\"utf-8\",\"utf-16\"],"
-                  "\"workspace\":{\"configuration\":true},\"textDocument\":{\"publishDiagnostics\":{}}}}}");
+                  "\"workspace\":{\"configuration\":true,\"workspaceFolders\":true},\"textDocument\":{\"publishDiagnostics\":{}}}}}");
 
     lockTake(&lsp->lock);
 
@@ -950,7 +1024,12 @@ static void talk(Lsp* lsp)
     lockGive(&lsp->lock);
 
     if(ready)
+    {
         sendText(lsp, "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}");
+
+        if(!strcmp(lsp->language, "lua"))
+            sendApi(lsp);
+    }
 
     for(;;)
     {
@@ -1139,20 +1218,33 @@ void lsp_forget(Lsp* lsp)
     lockGive(&lsp->lock);
 }
 
-// The level of an unused name in the cart's `check:` line.
-static s32 unusedLevel(const char* levels)
+// The levels of a cart's `check:` line: `unused=warn, types=off`.
+static void readLevels(const char* text, Level levels[KindsCount])
 {
-    const char* at = levels ? strstr(levels, "unused") : NULL;
-    const char* value = at ? strchr(at, '=') : NULL;
+    for(s32 kind = 0; kind < KindsCount; kind++)
+        levels[kind] = Kinds[kind].hint ? LevelOff : LevelAsSaid;
 
-    if(!value)
-        return 0;
+    while(text && *text)
+    {
+        char name[16] = "";
+        char value[8] = "";
 
-    while(*++value == ' ')
-        ;
+        // `null` is what TypeScript calls it
+        if(sscanf(text, " %15[a-z-] = %7[a-z]", name, value) == 2)
+        {
+            const char* wanted = strcmp(name, "null") ? name : "nil";
+            const Level level = !strcmp(value, "off") ? LevelOff : !strcmp(value, "warn") ? LevelWarn
+                                                               : !strcmp(value, "error")  ? LevelError
+                                                                                          : LevelAsSaid;
 
-    return !strncmp(value, "warn", 4) ? 1 : !strncmp(value, "error", 5) ? 2
-                                                                        : 0;
+            for(s32 kind = 0; kind < KindsCount && level != LevelAsSaid; kind++)
+                if(!strcmp(Kinds[kind].name, wanted))
+                    levels[kind] = level;
+        }
+
+        text = strchr(text, ',');
+        text += text != NULL;
+    }
 }
 
 void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* levels, const char* version)
@@ -1178,7 +1270,7 @@ void lsp_request(Lsp* lsp, const TypeckFile* files, s32 count, const char* level
         lsp->versionChanged = lsp->started;
     }
 
-    lsp->unused = unusedLevel(levels);
+    readLevels(levels, lsp->levels);
     lsp->requestCount = count;
     lsp->pending = true;
 
@@ -1213,13 +1305,15 @@ void lsp_take(Lsp* lsp, const char* file, TypeckResult* out)
 
         for(s32 i = 0; i < doc->count && out->count < TYPECK_PROBLEMS; i++)
         {
-            if(doc->unused[i] && !lsp->unused)
+            const Level level = doc->kinds[i] < 0 ? LevelAsSaid : lsp->levels[doc->kinds[i]];
+
+            if(level == LevelOff)
                 continue;
 
             out->problems[out->count] = doc->problems[i];
 
-            if(doc->unused[i])
-                out->problems[out->count].error = lsp->unused == 2;
+            if(level != LevelAsSaid)
+                out->problems[out->count].error = level == LevelError;
 
             out->count++;
         }

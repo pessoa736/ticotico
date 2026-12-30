@@ -757,7 +757,7 @@ static void testSuggest(void)
         }
     assert(spr);
 
-    // after a dot: the names seen after one
+    // after a dot: the fields of that object
     setup("local e = {}\ne.health = 3\ne.");
     View.options.suggest = true;
     frame();
@@ -770,6 +770,34 @@ static void testSuggest(void)
     assert(Code_.suggest.open && Code_.suggest.member);
     assert(strcmp(Code_.suggest.model.list[0].name, "health") == 0);
     assert(Code_.suggest.model.size == 1);
+
+    // of an object nothing is known of, none; by hand, every field
+    setup("local e = {}\ne.health = 3\nfunction hit(who)\n  who");
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeFrame('.');
+    assert(!Code_.suggest.open);
+    modFrame(tic_key_ctrl, tic_key_space);
+    assert(Code_.suggest.open && Code_.suggest.model.size == 1);
+    assert(strcmp(Code_.suggest.model.list[0].name, "health") == 0);
+
+    // the language's library, with the parameters
+    tic_script lua = Script;
+    lua.name = "lua";
+    setup("local x = math");
+    View.options.script = &lua;
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeFrame('.');
+    typeFrame('f');
+    typeFrame('l');
+    assert(Code_.suggest.open && Code_.suggest.model.size == 1);
+    assert(strcmp(Code_.suggest.model.list[0].detail, "floor(x)") == 0);
+    keyFrame(tic_key_tab);
+    assert(strcmp(Tic->cart.code.data, "local x = math.floor") == 0);
+    View.options.script = &Script;
 
     // a concatenation or a number's point is not a member access
     setup("local a = 1\nlocal s = a");
@@ -810,6 +838,82 @@ static void testSuggest(void)
 
     puts("suggest ok");
 }
+
+#if defined(TIC_SUGGEST_JOB)
+// Frames until the index made on the thread is in the box, or nothing waits.
+static void suggestSettle(void)
+{
+    for(s32 i = 0; i < 1500 && Code_.suggest.asked; i++)
+    {
+        nap(2);
+        frame();
+    }
+
+    assert(!Code_.suggest.asked);
+}
+
+// The index of a long text is made on a thread: the box opens when it comes,
+// and has new names with the choice where it was.
+static void testSuggestLong(void)
+{
+    static char text[40 * 1024];
+    size_t used = (size_t)sprintf(text, "local speed = 1\nlocal spawn_rate = 2\nlocal spectrum = 3\n");
+
+    for(s32 i = 0; used < sizeof text - 100; i++)
+        used += (size_t)sprintf(text + used, "local v_%d = %d -- a line\n", i, i);
+
+    setup(text);
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeWord("spe");
+    suggestSettle();
+    assert(Code_.suggest.open && strcmp(Code_.suggest.model.list[0].name, "speed") == 0);
+    assert(strcmp(Code_.suggest.model.list[1].name, "spectrum") == 0);
+
+    // down to the second; a new index with a name before it keeps the choice
+    keyFrame(tic_key_down);
+    assert(Code_.suggest.selected == 1);
+    idleFrames(12);
+
+    char* at = strstr(Code_.text.src, "local v_0 =");
+    memcpy(at, "local speck", 11);
+    Code_.suggest.asked = true;
+    Code_.suggest.askedAt = (s32)(Code_.text.cursor.position - Code_.text.src);
+    SuggestSource source = {.text = Code_.text.src, .size = (s32)strlen(Code_.text.src)};
+    source.skipStart = source.size - 3;
+    source.skipEnd = source.size;
+    assert(suggest_job_start(Code_.suggest.job, View.options.script, &source, 1));
+    suggestSettle();
+    assert(Code_.suggest.open && strcmp(Code_.suggest.model.list[0].name, "speck") == 0);
+    assert(strcmp(Code_.suggest.model.list[Code_.suggest.selected].name, "spectrum") == 0);
+
+    // a caret that went elsewhere does not get a box
+    setup(text);
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeWord("sp");
+    Code_.text.cursor.position = Code_.text.src;
+    suggestSettle();
+    assert(!Code_.suggest.open);
+
+    // another cart while one is being read
+    setup(text);
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeWord("sp");
+    setup("local spoon = 1\n");
+    View.options.suggest = true;
+    frame();
+    caretToEnd();
+    typeWord("sp");
+    assert(Code_.suggest.open && strcmp(Code_.suggest.model.list[0].name, "spoon") == 0);
+
+    puts("suggest long ok");
+}
+#endif
 
 // A click on a row takes it; a click anywhere else only closes the box.
 static void testSuggestMouse(void)
@@ -2757,6 +2861,9 @@ int main(void)
     testCheckLua();
     testSuggest();
     testSuggestMouse();
+#if defined(TIC_SUGGEST_JOB)
+    testSuggestLong();
+#endif
     testSuggestFiles();
     testDefinition();
     testJustSwitched();
