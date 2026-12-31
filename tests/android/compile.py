@@ -6,20 +6,23 @@
 Installs the APK (which has to carry the compilers: apk.sh with COMPILERS),
 puts in the app's folder a cart in each language that was never compiled, loads
 and runs it from the console as a person would, and looks at the screen: each
-cart fills it with a color of its own. Needs adb; .github/workflows/
+cart fills it with a color of its own. Needs adb and Pillow; .github/workflows/
 android-compilers.yml runs it on several versions of Android.
 """
 
 import base64
+import io
 import os
 import struct
 import subprocess
 import sys
 import time
-import zlib
+
+from PIL import Image
 
 APP = "io.github.pessoa736.ticotico"
 ACTIVITY = APP + "/com.nesbox.tic.TICActivity"
+FOLDER = "/sdcard/Android/data/%s/files/Ticotico/" % APP
 CHUNK_CODE = 5
 
 C = """// script: c
@@ -48,7 +51,7 @@ pub fn tic() {
 }
 """
 
-CARTS = [("cart_c", C, (18, 180, 86)), ("cart_rust", RUST, (200, 40, 150))]
+CARTS = [("cee", C, (18, 180, 86)), ("rust", RUST, (200, 40, 150))]
 
 
 def adb(*args, **options):
@@ -64,82 +67,49 @@ def cart(code):
     return struct.pack("<BHB", CHUNK_CODE, len(data), 0) + data
 
 
-def pixels(png):
-    """The PNG's width, height, bytes per pixel and rows, with no library."""
-    assert png[:8] == b"\x89PNG\r\n\x1a\n", "no screenshot"
-    at, data, head = 8, b"", None
+def screen(shots, name):
+    """The machine's screen, as the GIF the app writes for F8.
 
-    while at < len(png):
-        size, kind = struct.unpack(">I4s", png[at:at + 8])
-        body = png[at + 8:at + 8 + size]
-        if kind == b"IHDR":
-            head = struct.unpack(">IIBBBBB", body)
-        elif kind == b"IDAT":
-            data += body
-        at += size + 12
+    An emulator's OpenGL may not draw the app's window, and this does not
+    depend on it."""
+    shell("rm", "-f", FOLDER + "*.gif")
+    shell("input", "keyevent", "KEYCODE_F8")
+    time.sleep(2)
+    found = shell("ls", FOLDER).split()
+    gifs = [file for file in found if file.endswith(".gif")]
 
-    width, height, depth, color = head[:4]
-    assert depth == 8 and color in (2, 6), "a kind of PNG this does not read"
-    step = 3 if color == 2 else 4
-    data, stride = zlib.decompress(data), width * step
-    before, rows = bytearray(stride), []
+    if not gifs:
+        return None
 
-    for y in range(height):
-        kind = data[y * (stride + 1)]
-        row = bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-
-        for i in range(stride):
-            left = row[i - step] if i >= step else 0
-            up, corner = before[i], before[i - step] if i >= step else 0
-
-            if kind == 1:
-                row[i] = (row[i] + left) & 255
-            elif kind == 2:
-                row[i] = (row[i] + up) & 255
-            elif kind == 3:
-                row[i] = (row[i] + (left + up) // 2) & 255
-            elif kind == 4:
-                guess = left + up - corner
-                a, b, c = abs(guess - left), abs(guess - up), abs(guess - corner)
-                row[i] = (row[i] + (left if a <= b and a <= c else up if b <= c else corner)) & 255
-
-        rows.append(row)
-        before = row
-
-    return width, height, step, rows
+    path = os.path.join(shots, name + ".gif")
+    adb("pull", FOLDER + gifs[0], path)
+    return path
 
 
-def share(png, color):
-    """How much of the screen has the color, give or take the scaling."""
-    width, height, step, rows = pixels(png)
-    seen = found = 0
+def share(path, color):
+    """How much of the screen has the color, give or take the GIF's palette."""
+    if not path:
+        return 0
 
-    for row in rows[::8]:
-        for x in range(0, width, 8):
-            seen += 1
-            found += all(abs(row[x * step + i] - color[i]) <= 6 for i in range(3))
-
-    return found / seen
+    image = Image.open(path).convert("RGB")
+    dots = [image.getpixel((x, y)) for x in range(0, image.width, 8) for y in range(0, image.height, 8)]
+    return sum(all(abs(a - b) <= 12 for a, b in zip(dot, color)) for dot in dots) / len(dots)
 
 
-def show(name, png):
-    """The screen in the log, small and in base64: what went wrong is there."""
-    width, height, step, rows = pixels(png)
-    by = max(1, max(width, height) // 480)
-    small = b"".join(b"\0" + b"".join(bytes(row[x * step:x * step + 3]) for x in range(0, width - by + 1, by))
-                     for row in rows[:height - by + 1:by])
-    size = struct.pack(">IIBBBBB", len(range(0, width - by + 1, by)), len(range(0, height - by + 1, by)), 8, 2, 0, 0, 0)
+def show(name, path):
+    """The screen in the log, in base64: what went wrong is written there."""
+    if not path:
+        print("screen of %s: none, F8 wrote no file" % name)
+        return
 
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", size) + chunk(b"IDAT", zlib.compress(small, 9)) + chunk(b"IEND", b"")
-    print("screen of %s: %s" % (name, base64.b64encode(out).decode()))
+    out = io.BytesIO()
+    Image.open(path).convert("RGB").resize((256, 144), Image.NEAREST).save(out, "PNG")
+    print("screen of %s: %s" % (name, base64.b64encode(out.getvalue()).decode()))
 
 
-def explain(name, png):
+def explain(name, path):
     """Everything the log can tell of an app that did not do it."""
-    show(name, png)
+    show(name, path)
     pid = shell("pidof", APP).strip()
     print(shell("ps", "-A", "-o", "PID,PPID,NAME,ARGS"))
 
@@ -159,9 +129,11 @@ def explain(name, png):
 
 
 def write(text):
-    shell("input", "text", text.replace(" ", "%s"))
-    time.sleep(1)
-    shell("input", "keyevent", "66")
+    # one by one: the app reads one key a frame
+    for letter in text:
+        shell("input", "text", "%s" if letter == " " else letter)
+
+    shell("input", "keyevent", "KEYCODE_ENTER")
     time.sleep(2)
 
 
@@ -170,8 +142,6 @@ def main():
     os.makedirs(shots, exist_ok=True)
 
     adb("install", "-r", apk)
-
-    folder = "/sdcard/Android/data/%s/files/Ticotico/" % APP
     failed = False
 
     for name, code, color in CARTS:
@@ -183,26 +153,23 @@ def main():
         path = os.path.join(shots, name + ".tic")
         with open(path, "wb") as file:
             file.write(cart(code))
-        adb("push", path, folder + name + ".tic")
+        adb("push", path, FOLDER + name + ".tic")
 
-        show("console", adb("exec-out", "screencap", "-p"))
         write("load " + name + ".tic")
-        show("loaded", adb("exec-out", "screencap", "-p"))
+        show("the console", screen(shots, name + "-console"))
         write("run")
         start = time.time()
         found = 0
 
-        while time.time() - start < 180 and found < 0.2:
-            png = adb("exec-out", "screencap", "-p")
-            found = share(png, color)
+        while time.time() - start < 120 and found < 0.5:
+            shot = screen(shots, name)
+            found = share(shot, color)
 
-        with open(os.path.join(shots, name + ".png"), "wb") as file:
-            file.write(png)
-
-        ok = found >= 0.2
+        ok = found >= 0.5
         failed |= not ok
+
         if not ok:
-            explain(name, png)
+            explain(name, shot)
 
         print("%s: %s, %.0f%% of the screen, %.0f s" % (name, "ok" if ok else "FAILED", found * 100, time.time() - start))
 

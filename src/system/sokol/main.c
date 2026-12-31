@@ -2048,10 +2048,11 @@ bool tic_sys_keyboard_text(char* text)
 #endif
 
 #if defined(__ANDROID__)
-        // Android's key events carry no character; the held key is what the
-        // studio's fallback reads, as it does for the on-screen keyboard.
+        // Android's key events carry no character; the key of this tick is what
+        // the studio's fallback reads, as it does for the on-screen keyboard,
+        // also one that is up again already.
         for(s32 i = tic_key_a; i <= tic_key_space; i++)
-            if(platform.keyboard.state[i])
+            if(platform.keyboard.full[i])
                 return false;
 #endif
 
