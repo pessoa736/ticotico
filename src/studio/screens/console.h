@@ -25,6 +25,7 @@
 #include "tic.h"
 #include "api.h"
 #include "cart.h"
+#include "script.h"
 #include "studio/backup.h"
 #include "studio/export.h"
 #include "studio/fs.h"
@@ -126,6 +127,7 @@ typedef enum
     CONSOLE_ASK_EXPORT_SFX,   // write sample `index` to `name`
     CONSOLE_ASK_EXPORT_MUSIC, // write track `index` of bank `bank` to `name`
     CONSOLE_ASK_GIT,          // the git screen, doing what `name` says
+    CONSOLE_ASK_WIKI,         // the wiki, at what `name` says
 
 } ConsoleAskKind;
 
@@ -350,6 +352,11 @@ bool console_replay(Console* console);
 // Queues a command for a menu item that speaks the console's language instead
 // of carrying its own copy of the work.
 void console_exec(Console* console, const char* command);
+// The document of `export help`, which is the caller's to free.
+char* console_reference(void);
+// The machine starts over with the cart `new` makes in this language, for a host
+// that takes it in by itself; false when there is none.
+bool console_new_cart(Console* console, const tic_script* script);
 
 // Takes what the console wants served, if anything: the host takes it once,
 // does it, and answers through console_answer() — at once for a move, when the

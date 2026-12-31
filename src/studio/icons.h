@@ -102,4 +102,5 @@ enum
     tic_icon_tinyplus = 154,
     tic_icon_card = 155,
     tic_icon_git = 156,
+    tic_icon_wiki = 157,
 };

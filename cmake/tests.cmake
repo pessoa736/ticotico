@@ -386,6 +386,24 @@ if(BUILD_TESTS)
     target_compile_definitions(history-limit-test PRIVATE HISTORY_MAX_BYTES=25)
     tic80_add_test(history-limit-test)
 
+    # The wiki inside the program: its pages and its screen, with a fake host. It
+    # also reads every page of wiki/, for links to nowhere.
+    include(${CMAKE_SOURCE_DIR}/cmake/wiki.cmake)
+    tic80_embed_wiki(${CMAKE_SOURCE_DIR}/wiki ${CMAKE_BINARY_DIR}/wiki)
+    add_executable(wiki-test
+        ${CMAKE_SOURCE_DIR}/tests/wiki.c
+        ${CMAKE_SOURCE_DIR}/src/studio/wiki.c
+        ${CMAKE_SOURCE_DIR}/src/studio/screens/wikiscreen.c
+        ${CMAKE_SOURCE_DIR}/src/studio/editors/code/text.c
+        ${CMAKE_SOURCE_DIR}/src/studio/keyboard.c
+        ${CMAKE_SOURCE_DIR}/src/studio/mouse.c
+        ${CMAKE_SOURCE_DIR}/src/ext/history.c
+    )
+    target_link_libraries(wiki-test PRIVATE tic80core)
+    target_include_directories(wiki-test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+    target_compile_definitions(wiki-test PRIVATE BUILD_EDITORS)
+    tic80_add_test(wiki-test)
+
     # The console is the module whose face is a request the host answers, and
     # this test is its host: it builds the module with the core and the modules
     # it names — no studio anywhere — and every command it is given ends in an
@@ -397,6 +415,7 @@ if(BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/tests/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/screens/console.c
         ${CMAKE_SOURCE_DIR}/src/studio/helptext.c
+        ${CMAKE_SOURCE_DIR}/src/studio/wiki.c
         ${CMAKE_SOURCE_DIR}/src/studio/lines.c
         ${CMAKE_SOURCE_DIR}/src/studio/ccompile.c
         ${CMAKE_SOURCE_DIR}/src/studio/cartfiles.c

@@ -72,6 +72,7 @@ static MapView mapFrame(Studio* studio);
 
 #if defined(BUILD_EDITORS)
 #include "screens/console.h"
+#include "screens/wikiscreen.h"
 #endif
 
 #if defined(BUILD_EDITORS) || defined(BUILD_SURF)
@@ -275,6 +276,20 @@ struct Studio
 
     } git;
 #endif
+
+    struct
+    {
+        WikiScreen* screen;
+        WikiView view;
+        EditorMode from; // where it was opened, and where it goes back to
+
+        // an example to run, waiting for the yes, and then for the wiki to be
+        // the screen again: the run goes back to where it starts
+        const tic_script* script;
+        char* code;
+        bool agreed;
+
+    } wiki;
 #endif
     struct
     {
@@ -353,6 +368,7 @@ struct Studio
     {
         CCompileJob* job;
         RunOrigin origin;
+        bool wiki; // an example's: the run goes back there, not to the console
     } compiling;
     Bytebattle bytebattle;
 #endif
@@ -538,6 +554,31 @@ static void gitView(Studio* studio)
 }
 #endif
 
+static void* wikiApp(Studio* studio)
+{
+    return studio->wiki.screen;
+}
+static void wikiTick(void* app)
+{
+    wikiscreen_tick(app);
+}
+static CodeTheme codeTheme(const StudioConfig* config);
+
+static void wikiView(Studio* studio)
+{
+    studio->wiki.view = (WikiView){
+        .frame =
+            {
+                .pointerOwned = menubar_owns_pointer(&studio->menubar, studio->tic),
+                .captured = studio_keys_captured(studio),
+            },
+        .editorTop = getStudioEditorTop(studio),
+        .theme = codeTheme(getConfig(studio)),
+    };
+
+    wikiscreen_set_view(studio->wiki.screen, &studio->wiki.view);
+}
+
 static void consoleTick(void* app)
 {
     Console* console = app;
@@ -611,6 +652,7 @@ static void menuEnter(Studio* studio, EditorMode from);
 #if defined(BUILD_EDITORS)
 static void consoleEnter(Studio* studio, EditorMode from);
 static void worldEnter(Studio* studio, EditorMode from);
+static void wikiEnter(Studio* studio, EditorMode from);
 #endif
 #if defined(BUILD_SURF)
 static void surfEnter(Studio* studio, EditorMode from);
@@ -625,6 +667,7 @@ static const EditorApp Apps[TIC_MODES_COUNT] =
 #if defined(BUILD_EDITORS)
         [TIC_CONSOLE_MODE] = {.instance = consoleApp, .tick = consoleTick, .enter = consoleEnter},
         [TIC_WORLD_MODE] = {.instance = worldApp, .tick = worldTick, .scanline = worldScanline, .enter = worldEnter},
+        [TIC_WIKI_MODE] = {.name = "WIKI", .icon = tic_icon_wiki, .hotkey = tic_key_unknown, .instance = wikiApp, .tick = wikiTick, .enter = wikiEnter},
 
 // The parameters are capitalised: lowercase ones would be substituted inside
 // the `.name =` designators, which is not what an initialiser means.
@@ -1525,6 +1568,14 @@ static void consoleEnter(Studio* studio, EditorMode from)
     (void)from;
 }
 
+// A run started here, or a question, comes back to it: neither is where it was
+// opened.
+static void wikiEnter(Studio* studio, EditorMode from)
+{
+    if(from != TIC_RUN_MODE && from != TIC_MENU_MODE && from != TIC_START_MODE)
+        studio->wiki.from = from;
+}
+
 static void worldEnter(Studio* studio, EditorMode from)
 {
     (void)from;
@@ -1649,6 +1700,14 @@ static void studioRunGame(Studio* studio, RunOrigin origin)
     studioApply(studio, &state, &action, StudioGoScreen);
 }
 
+#if defined(BUILD_EDITORS)
+static void wikiLeave(void* host)
+{
+    Studio* studio = host;
+    studioGoto(studio, studio->wiki.from, StudioGoScreen);
+}
+#endif
+
 // The ESC key: the screen first — the menu's back, the code editor's own
 // escape — then where the machine sends it.
 static void studioEscape(Studio* studio)
@@ -1665,6 +1724,14 @@ static void studioEscape(Studio* studio)
 
     if(studio->mode == TIC_CARD_MODE && card_escape(studio->card))
         return;
+
+    if(studio->mode == TIC_WIKI_MODE)
+    {
+        if(!wikiscreen_escape(studio->wiki.screen))
+            wikiLeave(studio);
+
+        return;
+    }
 
 #if defined(TIC_BUILD_WITH_GIT)
     if(studio->mode == TIC_GIT_MODE && gitscreen_escape(studio->git.screen))
@@ -1875,6 +1942,18 @@ static void codeSaveProject(void* host)
     saveProject(host);
 }
 
+// The wiki, at what it says of a name in the code; with none, the wiki as it was.
+static void wikiExplain(void* host, const char* word)
+{
+    Studio* studio = host;
+
+    studioGoto(studio, TIC_WIKI_MODE, StudioGoScreen);
+    wikiView(studio);
+
+    if(*word)
+        wikiscreen_open(studio->wiki.screen, word);
+}
+
 static void codeTooltip(void* host, const char* text)
 {
     showTooltip(host, text);
@@ -1893,6 +1972,18 @@ static void codeViewToggle(void* host, CodeViewToggle option)
         };
 
     studioCodeViewToggle(host, Options[option]);
+}
+
+static CodeTheme codeTheme(const StudioConfig* config)
+{
+    return (CodeTheme){
+#define CODE_COLOR_DEF(VAR) .VAR = config->theme.code.VAR,
+        CODE_COLORS_LIST(CODE_COLOR_DEF)
+#undef CODE_COLOR_DEF
+            .select = config->theme.code.select,
+        .cursor = config->theme.code.cursor,
+        .altCaret = config->theme.code.altCaret,
+    };
 }
 
 // What the editor reads this frame: the bar's flags and the values the menu
@@ -1951,13 +2042,7 @@ static CodeView codeFrame(Studio* studio, CodeBattle* battle)
             .battle = NULL,
         };
 
-#define CODE_COLOR_DEF(VAR) view.theme.VAR = config->theme.code.VAR;
-    CODE_COLORS_LIST(CODE_COLOR_DEF)
-#undef CODE_COLOR_DEF
-
-    view.theme.select = config->theme.code.select;
-    view.theme.cursor = config->theme.code.cursor;
-    view.theme.altCaret = config->theme.code.altCaret;
+    view.theme = codeTheme(config);
 
     if(bb)
     {
@@ -2102,6 +2187,9 @@ static void refreshEditorView(Studio* studio)
             };
             card_set_view(studio->card, &studio->cardView);
             break;
+        case TIC_WIKI_MODE:
+            wikiView(studio);
+            break;
 #if defined(TIC_BUILD_WITH_GIT)
         case TIC_GIT_MODE:
             gitView(studio);
@@ -2211,6 +2299,91 @@ static void initGit(Studio* studio)
 }
 #endif
 
+#if defined(BUILD_EDITORS)
+static void wikiOpenPage(void* host, const char* url)
+{
+    (void)host;
+    tic_sys_open_url(url);
+}
+
+static char* wikiReference(void* host)
+{
+    (void)host;
+    return console_reference();
+}
+
+static void wikiAgreed(void* host, bool yes)
+{
+    Studio* studio = host;
+    studio->wiki.agreed = yes;
+}
+
+// An example of the wiki, in a new cart of its language.
+static void wikiRun(void* host, const tic_script* script, const char* code)
+{
+    static const char* Rows[] =
+        {
+            "WARNING!",
+            "You have unsaved changes",
+            "Do you really want to run",
+            "the example in a new cart?",
+        };
+
+    Studio* studio = host;
+
+    free(studio->wiki.code);
+    studio->wiki.code = strdup(code);
+    studio->wiki.script = script;
+    studio->wiki.agreed = false;
+
+    // a cart with no name yet can be lost too, which studioCartChanged leaves out
+    CartHash hash;
+    md5(&studio->tic->cart, sizeof(tic_cartridge), hash.data);
+
+    if(memcmp(hash.data, studio->cart.hash.data, sizeof hash) != 0)
+        cardConfirm(studio, Rows, COUNT_OF(Rows), wikiAgreed, studio);
+    else
+        studio->wiki.agreed = true;
+}
+
+static void wikiRunAgreed(Studio* studio)
+{
+    if(!studio->wiki.agreed || studio->mode != TIC_WIKI_MODE)
+        return;
+
+    studio->wiki.agreed = false;
+
+    if(!studio->wiki.code || !console_new_cart(studio->console, studio->wiki.script))
+        return;
+
+    char* cart = studio->tic->cart.code.data;
+    snprintf(cart, sizeof studio->tic->cart.code.data, "%s", studio->wiki.code);
+    tic_core_add_clock_line(cart, sizeof studio->tic->cart.code.data, studio->wiki.script);
+
+    *studioCart(studio) = (CartName){0};
+    studioRomLoaded(studio);
+    runGame(studio, RUN_FROM_STUDIO);
+    studio->compiling.wiki = studio->compiling.job != NULL;
+}
+
+static void initWiki(Studio* studio)
+{
+    const WikiDeps deps =
+        {
+            .host = studio,
+            .tic = studio->tic,
+            .mouse = studio->mouse.state,
+            .openPage = wikiOpenPage,
+            .run = wikiRun,
+            .leave = wikiLeave,
+            .reference = wikiReference,
+        };
+
+    initWikiScreen(studio->wiki.screen, &deps);
+    studio->wiki.from = TIC_CONSOLE_MODE;
+}
+#endif
+
 static void initModules(Studio* studio)
 {
 #if defined(BUILD_EDITORS)
@@ -2230,6 +2403,7 @@ static void initModules(Studio* studio)
             .saveProject = codeSaveProject,
             .viewToggle = codeViewToggle,
             .tooltip = codeTooltip,
+            .explain = wikiExplain,
         };
 
     initCode(studio->code, &deps);
@@ -2476,6 +2650,7 @@ static s32 compileCart(Studio* studio, RunOrigin origin)
 
     studio->compiling.job = ccompile_begin(&tic->cart, script, false, output, sizeof output);
     studio->compiling.origin = origin;
+    studio->compiling.wiki = false;
 
     if(!studio->compiling.job)
     {
@@ -2522,7 +2697,12 @@ static void pollCompile(Studio* studio)
         if(*output)
             console_trace(studio->console, output, tic_color_yellow);
 
+        const bool wiki = studio->compiling.wiki && studio->mode == TIC_CONSOLE_MODE;
         runGame(studio, studio->compiling.origin);
+
+        if(wiki && studio->mode == TIC_RUN_MODE)
+            studio->runState.origin = TIC_WIKI_MODE;
+
         return;
     }
 
@@ -2733,6 +2913,8 @@ static void serveConsole(Studio* studio)
 #if defined(TIC_BUILD_WITH_GIT)
             case CONSOLE_ASK_GIT: gitCommand(studio, ask.name); break;
 #endif
+
+            case CONSOLE_ASK_WIKI: wikiExplain(studio, ask.name); break;
 
             case CONSOLE_ASK_TYPESCRIPT: studio->typescript.looked = false; break;
 
@@ -4215,6 +4397,7 @@ void studio_tick(Studio* studio, tic80_input input)
 #if defined(BUILD_EDITORS)
     processAnim(studio->anim.movie, studio);
     checkChanges(studio);
+    wikiRunAgreed(studio);
 
     // A script's carts are not the ones a person opened.
     if(!getConfig(studio)->cli)
@@ -4550,6 +4733,8 @@ void studio_delete(Studio* studio)
         recent_free(&studio->recent);
         freeWorld(studio->world);
         freeCard(studio->card);
+        freeWikiScreen(studio->wiki.screen);
+        free(studio->wiki.code);
 #if defined(TIC_BUILD_WITH_GIT)
         freeGitScreen(studio->git.screen);
         gitlogin_close(studio->git.login);
@@ -4865,6 +5050,8 @@ Studio* studio_create(s32 argc, char** argv, s32 samplerate, tic80_pixel_color_f
         studio->code = calloc(1, sizeof(Code));
         studio->world = calloc(1, sizeof(World));
         studio->card = calloc(1, sizeof(Card));
+        studio->wiki.screen = calloc(1, sizeof(WikiScreen));
+        initWiki(studio);
 #if defined(TIC_BUILD_WITH_GIT)
         studio->git.screen = calloc(1, sizeof(GitScreen));
         studio->git.link = gitlink_create(studio->fs, false);

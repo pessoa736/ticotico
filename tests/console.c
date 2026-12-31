@@ -3868,6 +3868,34 @@ static void testGit(void)
     hostFreeEx(host);
 }
 
+static void testWikiCommand(void)
+{
+    static const struct
+    {
+        const char* typed;
+        const char* asked;
+    } Cases[] = {{"wiki", ""}, {"wiki files in a cart", "files in a cart"}, {"wiki spr ", "spr"}};
+
+    for(s32 i = 0; i < COUNT_OF(Cases); i++)
+    {
+        Host* host = hostNew(Cases[i].typed);
+        ConsoleAsk ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+
+        ask = hostTick(host);
+        assert(ask.kind == CONSOLE_ASK_WIKI && strcmp(ask.name, Cases[i].asked) == 0);
+        hostAnswer(host, (ConsoleAnswer){0});
+        hostFree(host);
+    }
+
+    // the page of the reference, whose cells keep their lists
+    char* text = console_reference();
+    assert(strstr(text, "\n| `spr(") && strstr(text, "<br>- 0 = No Flip"));
+    free(text);
+}
+
 #if defined(TIC_MODULE_EXT)
 // Shared builds register their languages at run time; the menu sorts by name
 // and the default is the lowest id (Lua).
@@ -4097,6 +4125,7 @@ int main(void)
     testFakeSession();
     testTabCompleteLongList();
     testGit();
+    testWikiCommand();
 #if defined(TIC_MODULE_EXT)
     testScriptOrder();
 #endif

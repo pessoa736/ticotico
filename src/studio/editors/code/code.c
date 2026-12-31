@@ -1706,7 +1706,8 @@ static void statusMessage(Code* code, const char* text)
 
 // The caret goes to where the word under it is made, in any file of the cart.
 // Asked again there, it goes back to where it came from.
-void codeDefinition(Code* code)
+// The name under the caret, or just before it: its size, 0 when there is none.
+static s32 caretWord(Code* code, const char** word)
 {
     Text* text = &code->text;
     const char* start = text->cursor.position;
@@ -1718,7 +1719,26 @@ void codeDefinition(Code* code)
     while(*end && isalnum_(text, *end))
         end++;
 
-    const s32 size = (s32)(end - start);
+    *word = start;
+    return (s32)(end - start);
+}
+
+void codeExplain(Code* code)
+{
+    const char* start = NULL;
+    const s32 size = caretWord(code, &start);
+    char word[64];
+
+    snprintf(word, sizeof word, "%.*s", size, start);
+    suggestClose(code);
+    code->deps.explain(code->deps.host, word);
+}
+
+void codeDefinition(Code* code)
+{
+    Text* text = &code->text;
+    const char* start = NULL;
+    const s32 size = caretWord(code, &start);
 
     if(size == 0)
         return;
@@ -2308,6 +2328,13 @@ static void processKeyboard(Code* code)
        !tic_api_key(tic, tic_key_shift) && !keyboard_text_typed(tic))
     {
         codeDefinition(code);
+        return;
+    }
+
+    if(!code->view->frame.captured && keyPressed(code, tic_key_h) && tic_api_key(tic, tic_key_alt) &&
+       !tic_api_key(tic, tic_key_ctrl) && !keyboard_text_typed(tic))
+    {
+        codeExplain(code);
         return;
     }
 

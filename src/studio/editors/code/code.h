@@ -137,6 +137,8 @@ typedef struct
     void (*saveProject)(void* host);
     void (*viewToggle)(void* host, CodeViewToggle option);
     void (*tooltip)(void* host, const char* text);
+    // what the wiki says of a name
+    void (*explain)(void* host, const char* word);
 
 } CodeDeps;
 
@@ -384,6 +386,7 @@ void codeCartChanged(Code*);
 void codeFind(Code*);
 void codeReplace(Code*);
 void codeDefinition(Code*);
+void codeExplain(Code*);
 void codeGoto(Code*);
 void codeBookmarks(Code*);
 void codeOutline(Code*);
