@@ -28,7 +28,7 @@ static s32 letters(void* data, const char* text, s32 size)
     return size * 6;
 }
 
-static const WikiMetrics Metrics = {.width = 120, .space = 6, .indent = 12, .code = 6, .small = 4, .measure = letters};
+static const WikiMetrics Metrics = {.width = 120, .space = 6, .indent = 12, .code = 6, .narrow = 4, .measure = letters};
 
 static WikiDoc* layout(const char* markdown)
 {
@@ -107,9 +107,9 @@ static void testLayout(void)
     WikiDoc* doc = layout("a\n\n```lua\nx = 1\n\n  y  = 2\n```\nb\n```\n0123456789012345678901234567890123456789\n```\n");
     assert(doc->blocks == 2 && doc->lines == 10);
     assert(strcmp(doc->block[0].lang, "lua") == 0 && strcmp(doc->block[0].text, "x = 1\n\n  y  = 2\n") == 0);
-    assert(doc->block[0].line == 2 && doc->block[0].lines == 3 && !doc->block[0].small);
+    assert(doc->block[0].line == 2 && doc->block[0].lines == 3 && !doc->block[0].narrow);
     assert(strcmp(lineText(doc, 4), "  y  = 2") == 0 && doc->line[4].block == 0 && doc->line[5].block == -1);
-    assert(doc->block[1].small && doc->block[1].lines == 2 && doc->block[1].lang[0] == '\0');
+    assert(doc->block[1].narrow && doc->block[1].lines == 2 && doc->block[1].lang[0] == '\0');
     assert(strcmp(lineText(doc, 9), "0123456789") == 0);
     wiki_free(doc);
 

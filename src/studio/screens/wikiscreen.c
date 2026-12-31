@@ -302,7 +302,7 @@ static void showPage(WikiScreen* screen, s32 page)
         .space = SPACE,
         .indent = INDENT,
         .code = TIC_FONT_WIDTH,
-        .small = TIC_ALTFONT_WIDTH,
+        .narrow = TIC_ALTFONT_WIDTH,
         .measure = measure,
         .data = screen,
     };
@@ -460,7 +460,7 @@ static void drawCode(const WikiScreen* screen, const WikiLine* line, s32 y)
     const CodeTheme* theme = &screen->view->theme;
     const u8* palette = (const u8*)theme;
     const CodeState* colors = screen->colors[line->block];
-    const s32 letter = block->small ? TIC_ALTFONT_WIDTH : TIC_FONT_WIDTH;
+    const s32 letter = block->narrow ? TIC_ALTFONT_WIDTH : TIC_FONT_WIDTH;
 
     if(!line->spans)
         return;
@@ -476,7 +476,7 @@ static void drawCode(const WikiScreen* screen, const WikiLine* line, s32 y)
         while(end < span->size && (!colors || colors[from + end].syntax == colors[from + at].syntax))
             end++;
 
-        print(screen, text + at, end - at, MARGIN + at * letter, y, colors ? palette[colors[from + at].syntax] : theme->FG, true, block->small);
+        print(screen, text + at, end - at, MARGIN + at * letter, y, colors ? palette[colors[from + at].syntax] : theme->FG, true, block->narrow);
         at = end;
     }
 }

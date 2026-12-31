@@ -563,9 +563,9 @@ static const char* addBlock(Flow* f, const char* line)
     memcpy(block->text, start, (size_t)(end - start));
     block->text[end - start] = '\0';
     block->source = (s32)(start - f->base);
-    block->small = widest * f->m->code > f->m->width;
+    block->narrow = widest * f->m->code > f->m->width;
 
-    const s32 letter = block->small ? f->m->small : f->m->code;
+    const s32 letter = block->narrow ? f->m->narrow : f->m->code;
     const s32 room = MAX(1, f->m->width / letter);
 
     for(const char* code = start; code < end; code = nextLine(code))

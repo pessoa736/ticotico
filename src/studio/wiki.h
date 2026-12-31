@@ -89,7 +89,7 @@ typedef struct
     s32 line;   // its first one
     s32 lines;  // how many it has
     s32 source; // where its text starts in the markdown
-    bool small;
+    bool narrow;
     char lang[WIKI_LANG];
     char* text;
 } WikiBlock;
@@ -115,14 +115,14 @@ typedef struct
 } WikiDoc;
 
 // How wide things are, in the pixels of who draws. Code has one width a letter:
-// `code`, and `small` for a block with a line that `code` would not fit.
+// `code`, and `narrow` for a block with a line that `code` would not fit.
 typedef struct
 {
     s32 width;
     s32 space;
     s32 indent;
     s32 code;
-    s32 small;
+    s32 narrow;
     s32 (*measure)(void* data, const char* text, s32 size);
     void* data;
 } WikiMetrics;
