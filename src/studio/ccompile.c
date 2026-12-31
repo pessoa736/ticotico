@@ -1656,7 +1656,10 @@ static bool startRust(CCompileJob* job)
         // system has no loader for it, so it is run by hand
         pathOf(loader, sizeof loader, Bundle.libs, "libticomusl.so");
         pathOf(rustc, sizeof rustc, Bundle.libs, "libticorustc.so");
-        snprintf(libraries, sizeof libraries, "%s:%s/lib", Bundle.libs, Bundle.home);
+
+        if(snprintf(libraries, sizeof libraries, "%s:%s/lib", Bundle.libs, Bundle.home) >= (s32)sizeof libraries)
+            return false;
+
         snprintf(sysroot, sizeof sysroot, "--sysroot=%s/rust", Bundle.home);
         snprintf(linker, sizeof linker, "-Clinker=%s/bin/wasm-ld", Bundle.home);
         argv[argc++] = loader;
