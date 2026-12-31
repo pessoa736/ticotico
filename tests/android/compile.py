@@ -144,6 +144,28 @@ def write(text):
     time.sleep(2)
 
 
+def show(name, png):
+    """The screen in the log, small and in base64: what went wrong is there."""
+    width, height, step, rows = pixels(png)
+    by = max(1, max(width, height) // 480)
+    small = b"".join(b"\0" + b"".join(bytes(row[x * step:x * step + 3]) for x in range(0, width - by + 1, by))
+                     for row in rows[:height - by + 1:by])
+    size = struct.pack(">IIBBBBB", len(range(0, width - by + 1, by)), len(range(0, height - by + 1, by)), 8, 2, 0, 0, 0)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", size) + chunk(b"IDAT", zlib.compress(small, 9)) + chunk(b"IEND", b"")
+    print("screen of %s: %s" % (name, base64.b64encode(out).decode()))
+
+
+def write(text):
+    shell("input", "text", text.replace(" ", "%s"))
+    time.sleep(1)
+    shell("input", "keyevent", "66")
+    time.sleep(2)
+
+
 def app_folder(folder):
     """The folder of the carts, which the app makes inside its own."""
     found = shell("find", folder, "-maxdepth", "1", "-type", "d").split()
@@ -156,9 +178,8 @@ def main():
     os.makedirs(shots, exist_ok=True)
 
     adb("install", "-r", apk)
-    adb("logcat", "-c")
 
-    folder = "/sdcard/Android/data/%s/files" % APP
+    folder = "/sdcard/Android/data/%s/files/Ticotico/" % APP
     failed = False
 
     for name, code, color in CARTS:
@@ -170,7 +191,7 @@ def main():
         path = os.path.join(shots, name + ".tic")
         with open(path, "wb") as file:
             file.write(cart(code))
-        adb("push", path, app_folder(folder) + "/" + name + ".tic")
+        adb("push", path, folder + name + ".tic")
 
         write("load " + name + ".tic")
         write("run")
