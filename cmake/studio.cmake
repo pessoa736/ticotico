@@ -82,6 +82,8 @@ if(BUILD_EDITORS)
         ${TIC80LIB_DIR}/studio/export.c
         ${TIC80LIB_DIR}/studio/screens/console.c
         ${TIC80LIB_DIR}/studio/helptext.c
+        ${TIC80LIB_DIR}/studio/wiki.c
+        ${TIC80LIB_DIR}/studio/screens/wikiscreen.c
         ${TIC80LIB_DIR}/studio/clipboard.c
         ${TIC80LIB_DIR}/studio/editors/code/text.c
         ${TIC80LIB_DIR}/studio/editors/code/find.c
@@ -177,6 +179,8 @@ tic80_embed_text(${TIC80LIB_DIR}/studio/rust/tic80.rs ${CMAKE_BINARY_DIR}/c/tic8
 # studio/lsp.c)
 tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/typescript/tic80.d.ts ${CMAKE_BINARY_DIR}/c/tic80_dts.h Tic80Dts)
 tic80_embed_text(${CMAKE_SOURCE_DIR}/templates/lua/tic80.lua ${CMAKE_BINARY_DIR}/c/tic80_lua.h Tic80Lua)
+include(${CMAKE_SOURCE_DIR}/cmake/wiki.cmake)
+tic80_embed_wiki(${CMAKE_SOURCE_DIR}/wiki ${CMAKE_BINARY_DIR}/wiki)
 target_include_directories(tic80studio PRIVATE ${CMAKE_BINARY_DIR})
 
 if(USE_NAETT)

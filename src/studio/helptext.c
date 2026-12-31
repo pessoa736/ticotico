@@ -23,7 +23,9 @@
 #include "helptext.h"
 
 const HelpNewsRow HelpNews[] = {
-    {NULL, true, false, "Help in short pages", "`help files`, `help git`, `help c`... GUIDES in the menu has them all."},
+    {NULL, true, false, "The wiki in here", "`wiki` opens it, with a search. ALT+H in the code: what a name is."},
+
+    {"2026.12.31", true, false, "Help in short pages", "`help files`, `help git`, `help c`... GUIDES in the menu has them all."},
 
     {"2026.12.30", true, false, "A game's own menu", "`menuset` makes its items, with values, while it runs."},
 #if defined(TIC_BUILD_WITH_RHAI)

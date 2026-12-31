@@ -38,6 +38,7 @@
 #include "ext/png.h"
 #include "ext/json.h"
 #include "studio/helptext.h"
+#include "studio/wiki.h"
 #include "studio/typecheck.h"
 #include "studio/typeckfiles.h"
 #include "studio/cartdir.h"
@@ -238,6 +239,7 @@ static const struct HotkeysRowCodeEditor
         {"CTRL+TAB", "Indent line."},
         {"CTRL+SHIFT+TAB", "Unindent line."},
         {"CTRL+/", "Comment/Uncomment line."},
+        {"ALT+H", "Open the wiki at the name under the caret."},
         {"ALT+C", "Open the character map."},
         {"CTRL+SPACE", "Open the box of names under the caret. UP/DOWN choose, TAB/ENTER take, ESC closes. EDITOR > SUGGEST turns it off."},
         {
@@ -1493,7 +1495,7 @@ static void onLoadCommand(Console* console)
     }
 }
 
-static void loadDemo(Console* console, const tic_script* script)
+bool console_new_cart(Console* console, const tic_script* script)
 {
     s32 size = 0;
     u8* data = getDemoCart(console, script, &size);
@@ -1507,6 +1509,12 @@ static void loadDemo(Console* console, const tic_script* script)
         free(data);
     }
 
+    return data;
+}
+
+static void loadDemo(Console* console, const tic_script* script)
+{
+    console_new_cart(console, script);
     askCart(console, NULL, true, NULL);
 }
 
@@ -2287,6 +2295,39 @@ static void tabCompleteGit(TabCompleteData* data)
     finishTabComplete(data);
 }
 #endif
+
+static void onWikiCommand(Console* console)
+{
+    // the name of a page has spaces
+    char* text = console->desc->src + strcspn(console->desc->src, " ");
+    text += strspn(text, " ");
+
+    for(size_t size = strlen(text); size && text[size - 1] == ' ';)
+        text[--size] = '\0';
+
+    askStart(console, CONSOLE_ASK_WIKI, onMoved);
+    console->ask.name = text;
+}
+
+static void tabCompleteWiki(TabCompleteData* data)
+{
+    s32 count = 0;
+    const WikiPage* pages = wiki_pages(&count);
+
+    // a space would start another word: a page is found with a dash there too
+    for(s32 i = 0; i < count; i++)
+    {
+        char name[WIKI_NAME];
+        snprintf(name, sizeof name, "%s", pages[i].name);
+
+        for(char* c = name; *c; c++)
+            *c = *c == ' ' ? '-' : (char)tolower((u8)*c);
+
+        addTabCompleteOption(data, name);
+    }
+
+    finishTabComplete(data);
+}
 
 static void onConfigCommand(Console* console)
 {
@@ -4877,6 +4918,15 @@ static void onWebLoginCommand(Console* console)
                                                                                         \
     ACCOUNT_CMDS(macro)                                                                 \
                                                                                         \
+    macro("wiki",                                                                       \
+        NULL,                                                                           \
+        "Open the wiki, which is inside the program: at a page, or at what it says "    \
+        "of a word. In the code, ALT+H does it for the name under the caret.",          \
+        "wiki [page or word]",                                                          \
+        onWikiCommand,                                                                  \
+        tabCompleteWiki,                                                                \
+        NULL)                                                                           \
+                                                                                        \
     GIT_CMD(macro)                                                                      \
     INSTALL_CMD(macro)                                                                  \
                                                                                         \
@@ -5186,8 +5236,8 @@ static s32 createKeysTableMd(char* buf)
 static void printMdCell(char** ptr, const char* str)
 {
     // Write a markdown table cell: substitute the $LANG_...$ tokens first,
-    // then escape | and collapse newlines to spaces (a cell can't span
-    // lines). The escaping has to see the real text and not the token: a
+    // then escape | and collapse newlines to spaces or, before an item of a
+    // list, to <br> (a cell can't span lines). The escaping has to see the real text and not the token: a
     // value carrying a pipe, written after this loop, would split the row
     // and drop everything past it.
     // The fill reference is a console topic in the source and a section link
@@ -5204,6 +5254,8 @@ static void printMdCell(char** ptr, const char* str)
     {
         if(*c == '|')
             *(*ptr)++ = '\\', *(*ptr)++ = '|';
+        else if(*c == '\n' && c[1] == '-') // an item of a list
+            *ptr += sprintf(*ptr, "<br>");
         else if(*c == '\n')
             *(*ptr)++ = ' ';
         else
@@ -5256,126 +5308,127 @@ static s32 createPageMd(char* buf, const HelpPage* page)
     return (s32)(ptr - buf);
 }
 
+char* console_reference(void)
+{
+    char *buf = malloc(2 * TIC_BANK_SIZE), *ptr = buf;
+
+    ptr += sprintf(ptr, "# " TIC_NAME_FULL "\n" TIC_RELEASE "\n" TIC_COPYRIGHT "\n");
+
+    ptr += sprintf(ptr, "\n## Table of Contents\n\n");
+    ptr += sprintf(ptr, "- [Welcome](#welcome)\n- [Specification](#specification)\n- [Console commands](#console-commands)\n- [API functions](#api-functions)\n- [Fill patterns](#fill-patterns)\n- [Guides](#guides)\n- [Button IDs](#button-ids)\n- [Key IDs](#key-ids)\n- [Startup options](#startup-options)\n- [Hotkeys](#hotkeys)\n- [Terms of Use](#terms-of-use)\n- [Privacy Policy](#privacy-policy)\n- [MIT License](#mit-license)\n");
+
+    ptr += sprintf(ptr, "\n## Welcome\n%s\n", WelcomeText);
+
+    ptr += sprintf(ptr, "\n## Specification\n\n| | |\n|---|---|\n");
+    FOR(const struct SpecRow*, row, SpecText1)
+    {
+        ptr += sprintf(ptr, "| **%s** | ", row->section);
+        printMdCell(&ptr, row->info); // "64KB of $LANG_NAMES$." is a cell like any other
+        ptr += sprintf(ptr, " |\n");
+    }
+
+    ptr += createRamTableMd(ptr);
+    ptr += createVRamTableMd(ptr);
+
+    ptr += sprintf(ptr, "\n## Console commands\n\n| Command | Description | Usage |\n|---|---|---|\n");
+    FOR(const Command*, cmd, Commands)
+    {
+        ptr += sprintf(ptr, "| `");
+        printMdCell(&ptr, cmd->name);
+        ptr += sprintf(ptr, "` | ");
+        printMdCell(&ptr, cmd->help);
+        ptr += sprintf(ptr, " | `");
+        printMdCell(&ptr, cmd->usage ? cmd->usage : cmd->name);
+        ptr += sprintf(ptr, "` |\n");
+    }
+#if !defined(CAN_ADDGET_FILE)
+    // The platform-only commands are documented here even where they do not
+    // exist: the released learn.md is generated by a desktop build.
+    ptr += sprintf(ptr, "\nThe web player and the Android app also have `add <file>` to bring a file into the Ticotico folder and `get <file>` to save one out.\n");
+#endif
+
+    ptr += sprintf(ptr, "\n## API functions\n\n| Function | Description |\n|---|---|\n");
+    FOR(const ApiItem*, api, Api)
+    {
+        ptr += sprintf(ptr, "| `");
+        printMdCell(&ptr, api->def);
+        ptr += sprintf(ptr, "` | ");
+        printMdCell(&ptr, api->help);
+        ptr += sprintf(ptr, " |\n");
+    }
+
+    ptr += sprintf(ptr, "\n## Fill patterns\n\n%s\n\nOrdered-dither masks by coverage:\n\n| Coverage | Mask |\n|---|---|\n", TIC_API_FILL_HELP);
+
+    FOR(const FillMask*, row, FillMasks)
+    {
+        ptr += sprintf(ptr, "| %s | `%s` |\n", row->coverage, row->mask);
+    }
+
+    ptr += sprintf(ptr, "\n## Guides\n");
+
+    for(s32 i = 0; i < HELP_PAGES; i++)
+        ptr += createPageMd(ptr, &HelpPages[i]);
+
+    ptr += sprintf(ptr, "\n## Button IDs\n");
+    ptr += createButtonsTableMd(ptr);
+
+    ptr += sprintf(ptr, "\n## Key IDs\n");
+    ptr += createKeysTableMd(ptr);
+
+    ptr += sprintf(ptr, "\n## Startup options\n\n| Option | Description |\n|---|---|\n");
+    FOR(const struct StartupOption*, opt, StartupOptions)
+    {
+        ptr += sprintf(ptr, "| `--%s` | ", opt->name);
+        printMdCell(&ptr, opt->help);
+        ptr += sprintf(ptr, " |\n");
+    }
+
+    // The hotkeys were fixed-width text in code blocks in the old export;
+    // the rewrite that turned the other lists into tables dropped them
+    // instead of converting them, which took the whole keyboard reference
+    // out of the document (and out of the released learn.md).
+    ptr += sprintf(ptr, "\n## Hotkeys\n");
+    // clang-format off
+    #define HOTKEYS_TABLE(title, rowtype, rows)                                            \
+            ptr += sprintf(ptr, "\n### " title "\n\n| Keys | Description |\n|---|---|\n"); \
+            FOR(const struct rowtype*, row, rows)                                          \
+            {                                                                              \
+                ptr += sprintf(ptr, "| `");                                                \
+                printMdCell(&ptr, row->section);                                           \
+                ptr += sprintf(ptr, "` | ");                                               \
+                printMdCell(&ptr, row->info);                                              \
+                ptr += sprintf(ptr, " |\n");                                               \
+            }
+    // clang-format on
+    HOTKEYS_TABLE("General", HotkeysRowGeneral, HotkeysTextGeneral)
+    HOTKEYS_TABLE("Navigation", HotkeysRowNavigation, HotkeysTextNavigation)
+    HOTKEYS_TABLE("Code Editor", HotkeysRowCodeEditor, HotkeysTextCodeEditor)
+    HOTKEYS_TABLE("Sprite Editor", HotkeysRowSpriteEditor, HotkeysTextSpriteEditor)
+    HOTKEYS_TABLE("Map Editor", HotkeysRowMapEditor, HotkeysTextMapEditor)
+    HOTKEYS_TABLE("SFX Editor", HotkeysRowSFXEditor, HotkeysTextSFXEditor)
+    HOTKEYS_TABLE("Music Editor", HotkeysRowMusicEditor, HotkeysTextMusicEditor)
+#undef HOTKEYS_TABLE
+
+    ptr += sprintf(ptr, "\n%s\n\n%s", TermsText, LicenseText);
+
+    // The cells that can carry a token go through printMdCell, which
+    // replaces it before escaping the text; this pass covers the prose
+    // sections and any cell still written raw. It is a no-op for the
+    // document as it stands.
+    char* text = replaceHelpTokens(buf);
+    free(buf);
+    return text;
+}
+
 static void onExport_help(Console* console, const char* param, const char* name, ExportParams params)
 {
     (void)param;
     (void)params;
     const char* filename = getFilename(name, ".md");
+    char* text = console_reference();
 
-    char *buf = malloc(2 * TIC_BANK_SIZE), *ptr = buf;
-
-    SCOPE(free(buf))
-    {
-        ptr += sprintf(ptr, "# " TIC_NAME_FULL "\n" TIC_RELEASE "\n" TIC_COPYRIGHT "\n");
-
-        ptr += sprintf(ptr, "\n## Table of Contents\n\n");
-        ptr += sprintf(ptr, "- [Welcome](#welcome)\n- [Specification](#specification)\n- [Console commands](#console-commands)\n- [API functions](#api-functions)\n- [Fill patterns](#fill-patterns)\n- [Guides](#guides)\n- [Button IDs](#button-ids)\n- [Key IDs](#key-ids)\n- [Startup options](#startup-options)\n- [Hotkeys](#hotkeys)\n- [Terms of Use](#terms-of-use)\n- [Privacy Policy](#privacy-policy)\n- [MIT License](#mit-license)\n");
-
-        ptr += sprintf(ptr, "\n## Welcome\n%s\n", WelcomeText);
-
-        ptr += sprintf(ptr, "\n## Specification\n\n| | |\n|---|---|\n");
-        FOR(const struct SpecRow*, row, SpecText1)
-        {
-            ptr += sprintf(ptr, "| **%s** | ", row->section);
-            printMdCell(&ptr, row->info); // "64KB of $LANG_NAMES$." is a cell like any other
-            ptr += sprintf(ptr, " |\n");
-        }
-
-        ptr += createRamTableMd(ptr);
-        ptr += createVRamTableMd(ptr);
-
-        ptr += sprintf(ptr, "\n## Console commands\n\n| Command | Description | Usage |\n|---|---|---|\n");
-        FOR(const Command*, cmd, Commands)
-        {
-            ptr += sprintf(ptr, "| `");
-            printMdCell(&ptr, cmd->name);
-            ptr += sprintf(ptr, "` | ");
-            printMdCell(&ptr, cmd->help);
-            ptr += sprintf(ptr, " | `");
-            printMdCell(&ptr, cmd->usage ? cmd->usage : cmd->name);
-            ptr += sprintf(ptr, "` |\n");
-        }
-#if !defined(CAN_ADDGET_FILE)
-        // The platform-only commands are documented here even where they do not
-        // exist: the released learn.md is generated by a desktop build.
-        ptr += sprintf(ptr, "\nThe web player and the Android app also have `add <file>` to bring a file into the Ticotico folder and `get <file>` to save one out.\n");
-#endif
-
-        ptr += sprintf(ptr, "\n## API functions\n\n| Function | Description |\n|---|---|\n");
-        FOR(const ApiItem*, api, Api)
-        {
-            ptr += sprintf(ptr, "| `");
-            printMdCell(&ptr, api->def);
-            ptr += sprintf(ptr, "` | ");
-            printMdCell(&ptr, api->help);
-            ptr += sprintf(ptr, " |\n");
-        }
-
-        ptr += sprintf(ptr, "\n## Fill patterns\n\n%s\n\nOrdered-dither masks by coverage:\n\n| Coverage | Mask |\n|---|---|\n", TIC_API_FILL_HELP);
-
-        FOR(const FillMask*, row, FillMasks)
-        {
-            ptr += sprintf(ptr, "| %s | `%s` |\n", row->coverage, row->mask);
-        }
-
-        ptr += sprintf(ptr, "\n## Guides\n");
-
-        for(s32 i = 0; i < HELP_PAGES; i++)
-            ptr += createPageMd(ptr, &HelpPages[i]);
-
-        ptr += sprintf(ptr, "\n## Button IDs\n");
-        ptr += createButtonsTableMd(ptr);
-
-        ptr += sprintf(ptr, "\n## Key IDs\n");
-        ptr += createKeysTableMd(ptr);
-
-        ptr += sprintf(ptr, "\n## Startup options\n\n| Option | Description |\n|---|---|\n");
-        FOR(const struct StartupOption*, opt, StartupOptions)
-        {
-            ptr += sprintf(ptr, "| `--%s` | ", opt->name);
-            printMdCell(&ptr, opt->help);
-            ptr += sprintf(ptr, " |\n");
-        }
-
-        // The hotkeys were fixed-width text in code blocks in the old export;
-        // the rewrite that turned the other lists into tables dropped them
-        // instead of converting them, which took the whole keyboard reference
-        // out of the document (and out of the released learn.md).
-        ptr += sprintf(ptr, "\n## Hotkeys\n");
-        // clang-format off
-#define HOTKEYS_TABLE(title, rowtype, rows)                                            \
-        ptr += sprintf(ptr, "\n### " title "\n\n| Keys | Description |\n|---|---|\n"); \
-        FOR(const struct rowtype*, row, rows)                                          \
-        {                                                                              \
-            ptr += sprintf(ptr, "| `");                                                \
-            printMdCell(&ptr, row->section);                                           \
-            ptr += sprintf(ptr, "` | ");                                               \
-            printMdCell(&ptr, row->info);                                              \
-            ptr += sprintf(ptr, " |\n");                                               \
-        }
-        // clang-format on
-        HOTKEYS_TABLE("General", HotkeysRowGeneral, HotkeysTextGeneral)
-        HOTKEYS_TABLE("Navigation", HotkeysRowNavigation, HotkeysTextNavigation)
-        HOTKEYS_TABLE("Code Editor", HotkeysRowCodeEditor, HotkeysTextCodeEditor)
-        HOTKEYS_TABLE("Sprite Editor", HotkeysRowSpriteEditor, HotkeysTextSpriteEditor)
-        HOTKEYS_TABLE("Map Editor", HotkeysRowMapEditor, HotkeysTextMapEditor)
-        HOTKEYS_TABLE("SFX Editor", HotkeysRowSFXEditor, HotkeysTextSFXEditor)
-        HOTKEYS_TABLE("Music Editor", HotkeysRowMusicEditor, HotkeysTextMusicEditor)
-#undef HOTKEYS_TABLE
-
-        ptr += sprintf(ptr, "\n%s\n\n%s", TermsText, LicenseText);
-
-        // The cells that can carry a token go through printMdCell, which
-        // replaces it before escaping the text; this pass covers the prose
-        // sections and any cell still written raw. It is a no-op for the
-        // document as it stands.
-        char* helpReplaced = replaceHelpTokens(buf);
-
-        SCOPE(free(helpReplaced))
-        {
-            onFileExported(console, filename, saveWorkingFile(console, filename, helpReplaced, (s32)(strlen(helpReplaced))));
-        }
-    }
+    onFileExported(console, filename, saveWorkingFile(console, filename, text, (s32)strlen(text)));
+    free(text);
 }
 
 TabCompleteData newTabCompleteData(Console* console, char* incompleteWord)

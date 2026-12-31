@@ -121,6 +121,7 @@ enum
     CodeActionReplace,
     CodeActionGoto,
     CodeActionDefinition,
+    CodeActionExplain,
     CodeActionBookmarks,
     CodeActionOutline,
     CodeActionFont,
@@ -250,6 +251,7 @@ static void menubarCodeAction(void* data, s32 id)
         case CodeActionReplace: codeReplace(code); break;
         case CodeActionGoto: codeGoto(code); break;
         case CodeActionDefinition: codeDefinition(code); break;
+        case CodeActionExplain: codeExplain(code); break;
         case CodeActionBookmarks: codeBookmarks(code); break;
         case CodeActionOutline: codeOutline(code); break;
         case CodeActionFont: studioCodeViewToggle(studio, CodeViewFont); break;
@@ -674,6 +676,7 @@ static void initMenubarApps(void)
 
     MenubarApps[count++] = (MenuBarItem){"", NULL, NULL, 0, true, true, 0, 0, NULL, -1};
     MenubarApps[count++] = (MenuBarItem){"CONSOLE", "ESC", menubarSetMode, TIC_CONSOLE_MODE, true, false, tic_icon_console, 0, NULL, -1};
+    MenubarApps[count++] = (MenuBarItem){"WIKI", NULL, menubarSetMode, TIC_WIKI_MODE, true, false, tic_icon_wiki, 0, NULL, -1};
 #if defined(BUILD_SURF)
     MenubarApps[count++] = (MenuBarItem){"SURF", NULL, menubarSetMode, TIC_SURF_MODE, true, false, tic_icon_surf, 0, NULL, -1};
 #endif
@@ -806,6 +809,7 @@ static MenuBarItem MenubarCodeApp[] =
         MENU_ITEM_ICON("BOOKMARKS", "CTRL+B", menubarCodeAction, CodeActionBookmarks, tic_icon_bookmark),
         MENU_ITEM_ICON("OUTLINE", "CTRL+O", menubarCodeAction, CodeActionOutline, tic_icon_outline),
         MENU_ITEM("DEFINITION", "ALT+D", menubarCodeAction, CodeActionDefinition),
+        MENU_ITEM("IN THE WIKI", "ALT+H", menubarCodeAction, CodeActionExplain),
         MENU_ITEM("CHARMAP", "ALT+C", menubarCodeAction, CodeActionPicker),
         MENU_SEPARATOR,
         MENU_SUBMENU("VIEW", &MenubarCodeViewMenu),
@@ -987,6 +991,7 @@ static MenuBarItem MenubarTic[] =
         MENU_SUBMENU("CAPTURE", &MenubarCaptureMenu),
         MENU_SEPARATOR,
         MENU_SUBMENU("OPTIONS", &MenubarOptionsMenu),
+        MENU_ITEM("WIKI", NULL, menubarSetMode, TIC_WIKI_MODE),
         MENU_SUBMENU("GUIDES", &MenubarHelpPagesMenu),
         MENU_SUBMENU("HELP", &MenubarHelpMenu),
         MENU_SEPARATOR,
