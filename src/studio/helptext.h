@@ -25,8 +25,7 @@
 #include "tic.h"
 
 // The parts of the help the console prints and the server an assistant talks to
-// (mcp.h) gives as they are: the files of a cart, the vVPU, and the names of
-// the keys.
+// (mcp.h) gives as they are: the pages and the names of the keys.
 
 // What each version brought, the newest first, for the `news` command. A
 // change that a person will notice comes with a row here. The first one after a
@@ -44,8 +43,41 @@ typedef struct
 extern const HelpNewsRow HelpNews[];
 extern const s32 HelpNewsCount;
 
-extern const char HelpFiles[];
-extern const char HelpVpu[];
+// The pages of the help: what Ticotico adds, a subject each. The console prints
+// them, `export help` writes them, the GUIDES menu lists them, and an assistant
+// reads them (mcp.h).
+// clang-format off
+#define HELP_PAGE_LIST(macro)                                            \
+    macro(files, "FILES", "several files in one cart")                   \
+    macro(project, "PROJECT", "the cart as a folder of text files")      \
+    macro(editor, "EDITOR", "names, colors and jumps in the code")       \
+    macro(check, "CHECK", "errors shown while you type")                 \
+    macro(git, "GIT", "the versions of a cart, and a site to keep them") \
+    macro(c, "C", "carts in C")                                          \
+    macro(rust, "RUST", "carts in Rust")                                 \
+    macro(rhai, "RHAI", "carts in Rhai")                                 \
+    macro(clock, "CLOCK", "the 3.58 MHz of an old console")              \
+    macro(vpu, "VPU", "thousands of vectors at once")                    \
+    macro(vpuregs, "VPU REGISTERS", "the vVPU by peek and poke")
+// clang-format on
+
+typedef struct
+{
+    const char* name;
+    const char* label; // in the menu
+    const char* about; // in one line
+    const char* text;
+} HelpPage;
+
+enum
+{
+#define HELP_PAGE(name, label, about) HelpPage_##name,
+    HELP_PAGE_LIST(HELP_PAGE)
+#undef HELP_PAGE
+        HELP_PAGES
+};
+
+extern const HelpPage HelpPages[HELP_PAGES];
 
 enum
 {

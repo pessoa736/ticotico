@@ -160,11 +160,9 @@ static const struct SpecRow
         {"SPRITES", "256 8x8 tiles and 256 8x8 sprites."},
         {"MAP", "240x136 cells, 1920x1088 pixels."},
         {"SOUND", "4 channels with configurable waveforms."},
-        {"CODE", "64KB of $LANG_NAMES$."},
-        {
-            "CLOCK",
-            "3.58 MHz with a \"clock: 3.58\" line: a VM instruction is a cycle, 59667 a frame; a frame over them makes the next ones skip TIC.",
-        },
+        {"CODE", "64KB of $LANG_NAMES$, in one file or several."},
+        {"VPU", "64KB of vectors, moved and drawn thousands at a time."},
+        {"CLOCK", "Free, or 3.58 MHz for the code and 10.7 MHz for the VPU with a \"clock: 3.58\" line."},
 };
 
 static const struct HotkeysRowGeneral
@@ -513,8 +511,12 @@ static char* replaceHelpTokens(const char* text)
         if(!isLast)
             strcat(langnames, isSecondToLast ? " or " : ", ");
 
-        strcat(langextensions, (*it)->fileExtension);
-        strcat(langextensions, " ");
+        // Lua 5.3 and 5.5 have the same one
+        char extension[TICNAME_MAX];
+        snprintf(extension, sizeof extension, "%s ", (*it)->fileExtension);
+
+        if(!strstr(langextensions, extension))
+            strcat(langextensions, extension);
 
         strcat(langnamesspaced, (*it)->name);
         if(!isLast)
@@ -4512,7 +4514,9 @@ static void tabCompleteHelp(TabCompleteData* data);
 
 static const char HelpUsage[] = "help [<text>"
 #define HELP_CMD_DEF(name, label) " " #name
-    HELP_CMD_LIST(HELP_CMD_DEF)
+#define HELP_PAGE_DEF(name, ...)  " " #name
+    HELP_CMD_LIST(HELP_CMD_DEF) HELP_PAGE_LIST(HELP_PAGE_DEF)
+#undef HELP_PAGE_DEF
 #undef HELP_CMD_DEF
         "]";
 
@@ -4943,6 +4947,18 @@ static void tabCompleteHelp(TabCompleteData* data)
         addTabCompleteOption(data, Commands[i].name);
     }
 
+    // git and project are commands too, and have their name above
+    for(s32 i = 0; i < HELP_PAGES; i++)
+    {
+        bool command = false;
+
+        for(s32 j = 0; j < COUNT_OF(Commands) && !command; j++)
+            command = strcmp(Commands[j].name, HelpPages[i].name) == 0;
+
+        if(!command)
+            addTabCompleteOption(data, HelpPages[i].name);
+    }
+
 #define TIC_API_DEF(name, def, help, ...) addTabCompleteOption(data, #name);
     API_LIST(TIC_API_DEF)
 #undef TIC_API_DEF
@@ -5212,20 +5228,48 @@ static const FillMask FillMasks[] =
 #undef FILL_MASK_ROW
 };
 
+// A page of the help: its code, the lines that start with two spaces, goes in a
+// fence, and the rest is markdown as it is.
+static s32 createPageMd(char* buf, const HelpPage* page)
+{
+    char* ptr = buf;
+    bool code = false;
+
+    ptr += sprintf(ptr, "\n### %s: %s\n\n", page->name, page->about);
+
+    for(const char* line = page->text; *line;)
+    {
+        const s32 size = (s32)strcspn(line, "\n");
+        const bool indented = strncmp(line, "  ", 2) == 0;
+
+        if(indented != code)
+            ptr += sprintf(ptr, "```\n");
+
+        code = indented;
+        ptr += sprintf(ptr, "%.*s\n", indented ? size - 2 : size, indented ? line + 2 : line);
+        line += size + (line[size] == '\n');
+    }
+
+    if(code)
+        ptr += sprintf(ptr, "```\n");
+
+    return (s32)(ptr - buf);
+}
+
 static void onExport_help(Console* console, const char* param, const char* name, ExportParams params)
 {
     (void)param;
     (void)params;
     const char* filename = getFilename(name, ".md");
 
-    char *buf = malloc(TIC_BANK_SIZE), *ptr = buf;
+    char *buf = malloc(2 * TIC_BANK_SIZE), *ptr = buf;
 
     SCOPE(free(buf))
     {
         ptr += sprintf(ptr, "# " TIC_NAME_FULL "\n" TIC_RELEASE "\n" TIC_COPYRIGHT "\n");
 
         ptr += sprintf(ptr, "\n## Table of Contents\n\n");
-        ptr += sprintf(ptr, "- [Welcome](#welcome)\n- [Specification](#specification)\n- [Console commands](#console-commands)\n- [API functions](#api-functions)\n- [Fill patterns](#fill-patterns)\n- [Button IDs](#button-ids)\n- [Key IDs](#key-ids)\n- [Startup options](#startup-options)\n- [Hotkeys](#hotkeys)\n- [Terms of Use](#terms-of-use)\n- [Privacy Policy](#privacy-policy)\n- [MIT License](#mit-license)\n");
+        ptr += sprintf(ptr, "- [Welcome](#welcome)\n- [Specification](#specification)\n- [Console commands](#console-commands)\n- [API functions](#api-functions)\n- [Fill patterns](#fill-patterns)\n- [Guides](#guides)\n- [Button IDs](#button-ids)\n- [Key IDs](#key-ids)\n- [Startup options](#startup-options)\n- [Hotkeys](#hotkeys)\n- [Terms of Use](#terms-of-use)\n- [Privacy Policy](#privacy-policy)\n- [MIT License](#mit-license)\n");
 
         ptr += sprintf(ptr, "\n## Welcome\n%s\n", WelcomeText);
 
@@ -5273,6 +5317,11 @@ static void onExport_help(Console* console, const char* param, const char* name,
         {
             ptr += sprintf(ptr, "| %s | `%s` |\n", row->coverage, row->mask);
         }
+
+        ptr += sprintf(ptr, "\n## Guides\n");
+
+        for(s32 i = 0; i < HELP_PAGES; i++)
+            ptr += createPageMd(ptr, &HelpPages[i]);
 
         ptr += sprintf(ptr, "\n## Button IDs\n");
         ptr += createButtonsTableMd(ptr);
@@ -5464,6 +5513,10 @@ static void onHelp_api(Console* console)
 
         printBack(console, buf);
     }
+
+    // They are of the language, or of the vVPU's: no name fits them all.
+    consolePrint(console, "\n\nOther files and vectors:\n", tic_color_blue);
+    printBack(console, "require, import, io and readFile read the cart's other files: `help files`. vec, Vec and Batch make vectors, and the drawing functions take one in the place of x and y: `help vpu`.\n");
 }
 
 static void onHelp_commands(Console* console)
@@ -5718,18 +5771,6 @@ static void onHelp_terms(Console* console)
     printBack(console, TermsText);
 }
 
-static void onHelp_files(Console* console)
-{
-    printLine(console);
-    printBack(console, HelpFiles);
-}
-
-static void onHelp_vpu(Console* console)
-{
-    printLine(console);
-    printBack(console, HelpVpu);
-}
-
 static void onHelp_license(Console* console)
 {
     printLine(console);
@@ -5771,6 +5812,15 @@ static void onHelpCommand(Console* console)
             break;
         }
 
+        for(s32 i = 0; i < HELP_PAGES; i++)
+            if(strcmp(HelpPages[i].name, param) == 0)
+            {
+                foundTopic = true;
+                printLine(console);
+                printBack(console, HelpPages[i].text);
+                break;
+            }
+
         if(!foundTopic)
         {
             printError(console, "\nunknown topic: ");
@@ -5779,8 +5829,19 @@ static void onHelpCommand(Console* console)
     }
     else
     {
-        printFront(console, "\n\nusage: ");
-        printBack(console, HelpUsage);
+        printFront(console, "\n\nhelp <text>");
+        printBack(console, " explains a command, a function of the API or one of these:\n\n");
+
+        for(s32 i = 0; i < HELP_PAGES; i++)
+        {
+            printFront(console, HelpPages[i].name);
+            printBack(console, " ");
+        }
+
+        printBack(console, "\n\n"
+#define HELP_CMD_DEF(name, label) #name " "
+                  HELP_CMD_LIST(HELP_CMD_DEF));
+#undef HELP_CMD_DEF
 
         printBack(console, "\n\ntype ");
         printFront(console, "help commands");

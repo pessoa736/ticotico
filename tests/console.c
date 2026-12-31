@@ -1781,6 +1781,64 @@ static void testHelpFill(void)
     hostFree(host);
 }
 
+// Every page of the help fits the console: its code keeps its lines, and its
+// paragraphs are one line each, which the console wraps.
+static void testHelpPages(void)
+{
+    enum
+    {
+        Columns = ConsoleRow - 1,
+    };
+
+    for(s32 i = 0; i < HELP_PAGES; i++)
+    {
+        const HelpPage* page = &HelpPages[i];
+        bool blank = true;
+
+        for(const char* line = page->text; *line;)
+        {
+            const s32 size = (s32)strcspn(line, "\n");
+
+            if(strncmp(line, "  ", 2) == 0)
+                assert(size <= Columns);
+            else if(size && *line != '-')
+                assert(blank);
+
+            blank = !size;
+            line += size + (line[size] == '\n');
+        }
+
+        char command[TICNAME_MAX];
+        snprintf(command, sizeof command, "help %s", page->name);
+
+        Host* host = hostNew(command);
+        ConsoleAsk ask = hostTick(host);
+
+        assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+        hostAnswer(host, (ConsoleAnswer){.name = ""});
+        hostTick(host);
+
+        char start[16];
+        snprintf(start, sizeof start, "%s", page->text);
+        assert(said(host, start));
+        assert(!said(host, "unknown topic"));
+        hostFree(host);
+    }
+
+    Host* host = hostNew("help");
+    ConsoleAsk ask = hostTick(host);
+
+    assert(ask.kind == CONSOLE_ASK_CART_LOADED);
+    hostAnswer(host, (ConsoleAnswer){.name = ""});
+    hostTick(host);
+
+    for(s32 i = 0; i < HELP_PAGES; i++)
+        assert(said(host, HelpPages[i].name));
+
+    hostFree(host);
+    puts("help pages ok");
+}
+
 // The RAM and VRAM layouts draw with the extended box bytes, one byte a
 // glyph: the rules are 37 cells wide, so the sizes the rows report stay put.
 static void assertTablePrompt(Host* host)
@@ -2414,6 +2472,21 @@ static void testExportHelp(void)
     assert(strstr(text, "| 1/16 | `0x0001` |"));
     assert(strstr(text, "| 15/16 | `0xEFFF` |"));
     assert(!strstr(text, "$FILL_PATTERNS$"));
+
+    // The pages, with their code in fences that all close.
+    for(s32 i = 0; i < HELP_PAGES; i++)
+    {
+        char title[TICNAME_MAX];
+        snprintf(title, sizeof title, "\n### %s: %s\n\n", HelpPages[i].name, HelpPages[i].about);
+        assert(strstr(text, title));
+    }
+
+    s32 fences = 0;
+    for(const char* at = text; (at = strstr(at, "```\n")); at++)
+        fences++;
+
+    assert(fences && fences % 2 == 0);
+    assert(strstr(text, "\n```\n-- @@@ file: enemy.lua\n```\n"));
 
     // The platform-only commands are in the document, after the table.
     const char* commands = strstr(text, "## Console commands");
@@ -3978,6 +4051,7 @@ int main(void)
     testExport(false);
     testHelpAlias();
     testHelpFill();
+    testHelpPages();
     testNews();
     testTypescriptPackage();
     testInstall();

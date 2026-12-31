@@ -23,6 +23,7 @@
 #include "studiomenu.h"
 #include "config.h"
 #include "export.h"
+#include "helptext.h"
 #include "recent.h"
 #include "rom.h"
 #include "editors/code/code.h"
@@ -217,8 +218,9 @@ enum
 
 enum
 {
-#define HELP_ENUM(name, label) Help_##name,
+#define HELP_ENUM(name, ...) Help_##name,
     HELP_CMD_LIST(HELP_ENUM)
+        HELP_PAGE_LIST(HELP_ENUM)
 #undef HELP_ENUM
 };
 
@@ -486,8 +488,9 @@ static void menubarNew(void* data, s32 id)
 
 static const char* const HelpTopics[] =
     {
-#define HELP_TOPIC(name, label) #name,
+#define HELP_TOPIC(name, ...) #name,
         HELP_CMD_LIST(HELP_TOPIC)
+            HELP_PAGE_LIST(HELP_TOPIC)
 #undef HELP_TOPIC
 };
 
@@ -707,12 +710,17 @@ static const MenuBarItem MenubarCapture[] =
 
 static const MenuBarCategory MenubarCaptureMenu = MENU_CATEGORY("CAPTURE", MenubarCapture);
 
+#define HELP_ITEM(name, label, ...) MENU_ITEM(label, NULL, menubarHelp, Help_##name),
+static const MenuBarItem MenubarHelpPages[] =
+    {
+        HELP_PAGE_LIST(HELP_ITEM)};
+
+static const MenuBarCategory MenubarHelpPagesMenu = MENU_CATEGORY("GUIDES", MenubarHelpPages);
+
 static const MenuBarItem MenubarHelp[] =
     {
-#define HELP_ITEM(name, label) MENU_ITEM(label, NULL, menubarHelp, Help_##name),
-        HELP_CMD_LIST(HELP_ITEM)
+        HELP_CMD_LIST(HELP_ITEM)};
 #undef HELP_ITEM
-};
 
 static const MenuBarCategory MenubarHelpMenu = MENU_CATEGORY("HELP", MenubarHelp);
 
@@ -979,6 +987,7 @@ static MenuBarItem MenubarTic[] =
         MENU_SUBMENU("CAPTURE", &MenubarCaptureMenu),
         MENU_SEPARATOR,
         MENU_SUBMENU("OPTIONS", &MenubarOptionsMenu),
+        MENU_SUBMENU("GUIDES", &MenubarHelpPagesMenu),
         MENU_SUBMENU("HELP", &MenubarHelpMenu),
         MENU_SEPARATOR,
         MENU_ITEM("QUIT", "CTRL+Q", menubarAction, MenuActionQuit),
