@@ -1603,7 +1603,7 @@ static bool startCompiler(CCompileJob* job)
     if(Bundle.ready && homePath(clang, sizeof clang, "bin/clang"))
     {
         snprintf(resources, sizeof resources, "-resource-dir=%s/clang", Bundle.home);
-        snprintf(linker, sizeof linker, "--ld-path=%s/bin/wasm-ld", Bundle.home);
+        snprintf(linker, sizeof linker, "-fuse-ld=%s/bin/wasm-ld", Bundle.home);
         argv[0] = clang;
         argv[argc++] = resources;
         argv[argc++] = linker;
