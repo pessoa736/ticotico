@@ -10,6 +10,7 @@ cart fills it with a color of its own. Needs adb; .github/workflows/
 android-compilers.yml runs it on several versions of Android.
 """
 
+import base64
 import os
 import struct
 import subprocess
@@ -121,6 +122,21 @@ def share(png, color):
     return found / seen
 
 
+def show(name, png):
+    """The screen in the log, small and in base64: what went wrong is there."""
+    width, height, step, rows = pixels(png)
+    by = max(1, max(width, height) // 480)
+    small = b"".join(b"\0" + b"".join(bytes(row[x * step:x * step + 3]) for x in range(0, width - by + 1, by))
+                     for row in rows[:height - by + 1:by])
+    size = struct.pack(">IIBBBBB", len(range(0, width - by + 1, by)), len(range(0, height - by + 1, by)), 8, 2, 0, 0, 0)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", size) + chunk(b"IDAT", zlib.compress(small, 9)) + chunk(b"IEND", b"")
+    print("screen of %s: %s" % (name, base64.b64encode(out).decode()))
+
+
 def write(text):
     shell("input", "text", text.replace(" ", "%s"))
     time.sleep(1)
@@ -170,10 +186,21 @@ def main():
 
         ok = found >= 0.2
         failed |= not ok
+        if not ok:
+            show(name, png)
+            print(shell("ps", "-A", "-o", "PID,PPID,NAME,ARGS"))
+
         print("%s: %s, %.0f%% of the screen, %.0f s" % (name, "ok" if ok else "FAILED", found * 100, time.time() - start))
 
+    log = adb("logcat", "-d")
+
     with open(os.path.join(shots, "log.txt"), "wb") as file:
-        file.write(adb("logcat", "-d"))
+        file.write(log)
+
+    # what the system refused: SELinux, seccomp, the linker
+    for line in log.decode(errors="replace").splitlines():
+        if failed and any(word in line for word in ("ticotico", "tic80", "libtico", "avc:", "SIGSYS", "DEBUG   :")):
+            print(line[:300])
 
     sys.exit(failed)
 
