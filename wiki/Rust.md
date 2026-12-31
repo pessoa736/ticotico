@@ -32,6 +32,8 @@ If your `rustc` has another name or place, the variable `TIC80_RUSTC` can point 
 
 You need it only to **compile**. The compiled module is saved in the cart, so the cart runs on a phone, on the web and on a computer without Rust. It is compiled again only when the code changes.
 
+The phone and the web can't compile Rust. There you can change the code, but the game keeps the last build until you run the cart on a computer with `rustc`.
+
 ## What works
 
 - The standard library: `Vec`, `String`, `format!`, `HashMap` and the rest. Files, threads and the hour of the day don't exist in a cart, and asking for them fails. For the time, use `time` and `tstamp`.

@@ -65,7 +65,7 @@ typedef struct
 s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources, s32 max);
 
 // The language that needs a compiler, and what to call it, its compiler, and
-// what the PC needs to have for it.
+// what the PC needs to have for it; where no compiler can be called, that.
 CLanguage ccompile_language(const tic_cartridge* cart, const tic_script* main);
 const char* ccompile_name(CLanguage language);
 const char* ccompile_compiler(CLanguage language);

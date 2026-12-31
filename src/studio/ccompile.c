@@ -46,6 +46,18 @@ static const char Tic80Rs[] = "";
 #define CCOMPILE_NO_PROCESS
 #endif
 
+// Where no compiler can be called: a phone, the web, the consoles.
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(BAREMETALPI) || defined(_3DS) || defined(__3DS__) || defined(__SWITCH__) || defined(__vita__) || defined(__TIC_LIBRETRO__)
+#define CCOMPILE_NO_PROCESS
+#endif
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if !TARGET_OS_OSX
+#define CCOMPILE_NO_PROCESS
+#endif
+#endif
+
 // The options every module is made with; a change here makes every cart
 // compile again, as they go into the hash.
 #define CCOMPILE_TARGET "--target=wasm32"
@@ -172,8 +184,12 @@ const char* ccompile_compiler(CLanguage language)
 
 const char* ccompile_needs(CLanguage language)
 {
+#if defined(CCOMPILE_NO_PROCESS)
+    return language == CLanguage_Rust ? "Rust compiles only on a PC for now" : "C compiles only on a PC for now";
+#else
     return language == CLanguage_Rust ? "Rust needs rustc (rustup.rs, or TIC80_RUSTC) and its WASM target: rustup target add wasm32-unknown-unknown"
                                       : "C needs clang with the wasm32 target and wasm-ld (or TIC80_CLANG)";
+#endif
 }
 
 // The same name, where the PC's files know no case too.
@@ -957,17 +973,6 @@ bool ccompile_needed(const tic_cartridge* cart, const tic_script* main, bool rel
 // ---------------------------------------------------------------------------
 // The compiler, as a process of the PC
 
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(BAREMETALPI) || defined(_3DS) || defined(__3DS__) || defined(__SWITCH__) || defined(__vita__) || defined(__TIC_LIBRETRO__)
-#define CCOMPILE_NO_PROCESS
-#endif
-
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#if !TARGET_OS_OSX
-#define CCOMPILE_NO_PROCESS
-#endif
-#endif
-
 #if !defined(CCOMPILE_NO_PROCESS)
 
 #if defined(_WIN32)
@@ -1708,7 +1713,7 @@ struct CCompileJob
 CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
     (void)release;
-    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
+    snprintf(output, size, "%s", ccompile_needs(ccompile_language(cart, main)));
     return NULL;
 }
 
@@ -1732,7 +1737,7 @@ void ccompile_cancel(CCompileJob* job)
 bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
     (void)release;
-    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
+    snprintf(output, size, "%s", ccompile_needs(ccompile_language(cart, main)));
     return false;
 }
 

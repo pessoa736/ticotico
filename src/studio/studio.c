@@ -2637,8 +2637,20 @@ static s32 compileCart(Studio* studio, RunOrigin origin)
     {
         if(tic->cart.binary.size)
         {
-            snprintf(message, sizeof message, "no %s for WASM here: the cart runs the module it came with\n", ccompile_compiler(language));
+            // the game about to start is not of the code on the screen: the
+            // console says it whole, and the popup over the game, as the
+            // console is out of sight by then
+            snprintf(message, sizeof message, "The %s was not compiled: changes to it are not in this game, its last build. ", ccompile_name(language));
             console_trace(studio->console, message, tic_color_yellow);
+            console_trace(studio->console, ccompile_needs(language), tic_color_yellow);
+
+            // a player runs a cart that nobody is changing
+            if(origin == RUN_FROM_STUDIO)
+            {
+                snprintf(message, sizeof message, "last build: the %s was not compiled", ccompile_name(language));
+                showPopupMessage(studio, message);
+            }
+
             return 1;
         }
 

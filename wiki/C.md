@@ -23,6 +23,8 @@ void TIC(void)
 
 You need them only to **compile**. The compiled module is saved in the cart, so the cart runs on a phone, on the web and on a computer without `clang`. It is compiled again only when the C changes.
 
+The phone and the web can't compile C yet. There you can change the code, but the game keeps the last build until you run the cart on a computer with `clang`.
+
 ## What you can include
 
 `tic80.h`, the `.h` files of the cart, and headers like `stdint.h`. Nothing else, so a cart can't read your computer's files even while it compiles.
