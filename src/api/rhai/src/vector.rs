@@ -62,6 +62,8 @@ enum Do {
     Distance,
     Cross,
     Matmul,
+    Rotate,
+    Theta,
 }
 
 fn fail<T>(text: String) -> Result<T, Failure> {
@@ -220,6 +222,24 @@ impl Vector {
         let out = Self::new(&self.0.host, a.count, m.dim)?;
         out.run(Do::Matmul, Op::Add, self, other, 0.0);
         Ok(out)
+    }
+
+    fn rotate(&self, angle: f32) -> Result<Self, Failure> {
+        if self.0.batch.dim != 2 {
+            return fail("rotate takes 2D vectors".into());
+        }
+
+        let out = self.like()?;
+        out.run(Do::Rotate, Op::Add, self, self, angle);
+        Ok(out)
+    }
+
+    fn theta(&self) -> Result<Dynamic, Failure> {
+        if self.0.batch.dim != 2 {
+            return fail("gettheta takes 2D vectors".into());
+        }
+
+        self.measure(Do::Theta, self)
     }
 
     fn component(&self, index: usize) -> Result<Dynamic, Failure> {
@@ -440,6 +460,9 @@ pub fn register(engine: &mut Engine, host: &Rc<Host>) {
     engine.register_fn("dist", |a: &mut Vector, b: Vector| a.measure(Do::Distance, &b));
     engine.register_fn("cross", |a: &mut Vector, b: Vector| a.cross(&b));
     engine.register_fn("mat", |a: &mut Vector, b: Vector| a.matrix(&b));
+    engine.register_fn("rotate", |a: &mut Vector, angle: FLOAT| a.rotate(angle as f32));
+    engine.register_fn("rotate", |a: &mut Vector, angle: INT| a.rotate(angle as f32));
+    engine.register_fn("gettheta", |a: &mut Vector| a.theta());
 
     engine.register_fn("list", |a: &mut Vector| a.list());
     engine.register_fn("to_string", |a: &mut Vector| a.to_string());

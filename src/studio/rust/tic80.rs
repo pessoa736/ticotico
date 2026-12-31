@@ -1058,7 +1058,7 @@ impl Batch {
         self.make(5, self.count(), self.dim(), 0)
     }
 
-    /// The length of each vector: a batch of dim 1, as dot and dist give.
+    /// The length (magnitude) of each vector: a batch of dim 1, as dot and dist give.
     pub fn len(&self) -> Self {
         self.make(6, self.count(), 1, 0)
     }
@@ -1080,6 +1080,19 @@ impl Batch {
     /// Each vector times m, whose vectors are its rows.
     pub fn mat(&self, m: &Batch) -> Self {
         self.make(10, self.count(), m.dim(), m.0)
+    }
+
+    /// 2D vectors turned around 0, 0 by angle, in radians: clockwise on the screen.
+    pub fn rotate(&self, angle: f32) -> Self {
+        let out = Self::new(self.count(), self.dim());
+        unsafe { sys::vec_madd(11, out.0, self.0, angle) };
+        out
+    }
+
+    /// The angle of each 2D vector, a batch of dim 1, in radians from -PI to
+    /// PI: 0 along x, and growing as rotate turns.
+    pub fn gettheta(&self) -> Self {
+        self.make(12, self.count(), 1, 0)
     }
 }
 

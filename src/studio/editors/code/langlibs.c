@@ -88,7 +88,7 @@ static const char* const LuaVec[] =
 
 static const char* const LuaVecs[] =
     {
-        "clamp(lo, hi)", "copy()", "count", "cross(b)", "dim", "dist(b)", "dot(b)", "floor()", "len()", "lerp(to, t)", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "norm()", "unpack(i)", "w", "wrap(size, ...)", "x", "y", "z", NULL};
+        "clamp(lo, hi)", "copy()", "count", "cross(b)", "dim", "dist(b)", "dot(b)", "floor()", "gettheta()", "len()", "lerp(to, t)", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "norm()", "rotate(angle)", "unpack(i)", "w", "wrap(size, ...)", "x", "y", "z", NULL};
 
 // --- JavaScript and TypeScript
 
@@ -162,7 +162,7 @@ static const char* const JsVecOf[] =
 
 static const char* const JsVec[] =
     {
-        "add(b)", "clamp(lo, hi)", "copy()", "count", "cross(b)", "data", "dim", "dist(b)", "div(b)", "dot(b)", "floor()", "get(i)", "len()", "lerp(to, t)", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "mul(b)", "neg()", "norm()", "set(i, value)", "sub(b)", "w", "wrap(size)", "x", "y", "z", NULL};
+        "add(b)", "clamp(lo, hi)", "copy()", "count", "cross(b)", "data", "dim", "dist(b)", "div(b)", "dot(b)", "floor()", "get(i)", "gettheta()", "len()", "lerp(to, t)", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "mul(b)", "neg()", "norm()", "rotate(angle)", "set(i, value)", "sub(b)", "w", "wrap(size)", "x", "y", "z", NULL};
 
 // --- Python
 
@@ -216,6 +216,38 @@ static const char* const RbHash[] =
     {
         "all?", "any?", "clear", "compact", "count", "default", "delete(key)", "delete_if", "each", "each_key", "each_pair", "each_value", "each_with_index", "empty?", "except(key)", "fetch(key)", "filter", "find", "group_by", "has_key?(key)", "has_value?(v)", "include?(key)", "invert", "keep_if", "key(v)", "key?(key)", "keys", "length", "map", "max_by", "merge(other)", "merge!(other)", "min_by", "none?", "reduce", "reject", "reject!", "select", "select!", "size", "sort_by", "store(key, v)", "sum", "to_a", "transform_values", "update(other)", "value?(v)", "values", NULL};
 
+// --- C and Rust: the vVPU of tic80.h and tic80.rs. A cart has no library but these
+
+static const char* const CGlobals[] =
+    {
+        "VEC_ADD", "VEC_DIV", "VEC_MAX", "VEC_MIN", "VEC_MUL", "VEC_SUB", "Vec", "vec_clamp(dst, lo, hi)", "vec_count(v)", "vec_cross(dst, a, b)", "vec_dim(v)", "vec_distance(dst, a, b)", "vec_dot(dst, a, b)", "vec_floor(dst, a)", "vec_free(v)", "vec_get(v, i, j)", "vec_gettheta(dst, a)", "vec_length(dst, a)", "vec_lerp(dst, to, t)", "vec_madd(dst, src, k)", "vec_matmul(dst, a, m)", "vec_new(count, dim)", "vec_normalize(dst, a)", "vec_op(op, dst, a, b)", "vec_opk(op, dst, a, k)", "vec_read(v, floats)", "vec_rotate(dst, a, angle)", "vec_set(v, i, j, value)", "vec_wrap(dst, size)", "vec_write(v, floats)", NULL};
+
+static const char* const RustGlobals[] =
+    {
+        "Batch", "VecOp", NULL};
+
+static const char* const RustBatchOf[] =
+    {
+        "from(floats, dim)", "new(count, dim)", "vec(floats)", NULL};
+
+static const char* const RustBatch[] =
+    {
+        "clamp(lo, hi)", "clone()", "count()", "cross(b)", "dim()", "dist(b)", "dot(b)", "floor()", "get(i, j)", "gettheta()", "len()", "lerp(to, t)", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "norm()", "put(op, a, b)", "put_k(op, a, k)", "read(floats)", "rotate(angle)", "set(i, j, value)", "to_vec()", "wrap(size)", "write(floats)", NULL};
+
+static const char* const RustVecOp[] =
+    {
+        "Add", "Div", "Max", "Min", "Mul", "Sub", NULL};
+
+// --- Rhai: its vectors
+
+static const char* const RhaiGlobals[] =
+    {
+        "vec(...)", NULL};
+
+static const char* const RhaiVec[] =
+    {
+        "clamp(lo, hi)", "copy()", "count", "cross(b)", "dim", "dist(b)", "dot(b)", "floor()", "gettheta()", "len()", "lerp(to, t)", "list()", "madd(v, k)", "mat(m)", "max(b)", "min(b)", "neg()", "norm()", "rotate(angle)", "w", "wrap(size)", "x", "y", "z", NULL};
+
 static const LangLib LuaLibs[] =
     {
         {NULL, LuaGlobals, NULL},
@@ -252,6 +284,7 @@ static const LangLib LuaLibs[] =
         {"vec().min()", NULL, "vec()"},
         {"vec().max()", NULL, "vec()"},
         {"vec().mat()", NULL, "vec()"},
+        {"vec().rotate()", NULL, "vec()"},
         {"vec().cross()", NULL, "vec()"},
         {"vec.batch()", NULL, "vec()"},
         {NULL, NULL, NULL}};
@@ -292,6 +325,7 @@ static const LangLib Lua55Libs[] =
         {"vec().min()", NULL, "vec()"},
         {"vec().max()", NULL, "vec()"},
         {"vec().mat()", NULL, "vec()"},
+        {"vec().rotate()", NULL, "vec()"},
         {"vec().cross()", NULL, "vec()"},
         {"vec.batch()", NULL, "vec()"},
         {NULL, NULL, NULL}};
@@ -374,6 +408,7 @@ static const LangLib JsLibs[] =
         {"Vec().clamp()", NULL, "Vec()"},
         {"Vec().cross()", NULL, "Vec()"},
         {"Vec().mat()", NULL, "Vec()"},
+        {"Vec().rotate()", NULL, "Vec()"},
         {"Vec.batch()", NULL, "Vec()"},
         {NULL, NULL, NULL}};
 
@@ -411,6 +446,61 @@ static const LangLib RubyLibs[] =
         {"Hash.new()", RbHash, NULL},
         {NULL, NULL, NULL}};
 
+static const LangLib CLibs[] =
+    {
+        {NULL, CGlobals, NULL},
+        {NULL, NULL, NULL}};
+
+static const LangLib RustLibs[] =
+    {
+        {NULL, RustGlobals, NULL},
+        {"Batch", RustBatchOf, NULL},
+        {"Batch()", RustBatch, NULL},
+        {"VecOp", RustVecOp, NULL},
+        {"Batch.from()", NULL, "Batch()"},
+        {"Batch.new()", NULL, "Batch()"},
+        {"Batch.vec()", NULL, "Batch()"},
+        {"Batch().clamp()", NULL, "Batch()"},
+        {"Batch().clone()", NULL, "Batch()"},
+        {"Batch().cross()", NULL, "Batch()"},
+        {"Batch().dist()", NULL, "Batch()"},
+        {"Batch().dot()", NULL, "Batch()"},
+        {"Batch().floor()", NULL, "Batch()"},
+        {"Batch().gettheta()", NULL, "Batch()"},
+        {"Batch().len()", NULL, "Batch()"},
+        {"Batch().lerp()", NULL, "Batch()"},
+        {"Batch().madd()", NULL, "Batch()"},
+        {"Batch().mat()", NULL, "Batch()"},
+        {"Batch().max()", NULL, "Batch()"},
+        {"Batch().min()", NULL, "Batch()"},
+        {"Batch().norm()", NULL, "Batch()"},
+        {"Batch().put()", NULL, "Batch()"},
+        {"Batch().put_k()", NULL, "Batch()"},
+        {"Batch().rotate()", NULL, "Batch()"},
+        {"Batch().wrap()", NULL, "Batch()"},
+        {NULL, NULL, NULL}};
+
+static const LangLib RhaiLibs[] =
+    {
+        {NULL, RhaiGlobals, NULL},
+        {"vec", LuaVec, NULL},
+        {"vec()", RhaiVec, NULL},
+        {"vec.batch()", NULL, "vec()"},
+        {"vec().clamp()", NULL, "vec()"},
+        {"vec().copy()", NULL, "vec()"},
+        {"vec().cross()", NULL, "vec()"},
+        {"vec().floor()", NULL, "vec()"},
+        {"vec().lerp()", NULL, "vec()"},
+        {"vec().madd()", NULL, "vec()"},
+        {"vec().mat()", NULL, "vec()"},
+        {"vec().max()", NULL, "vec()"},
+        {"vec().min()", NULL, "vec()"},
+        {"vec().neg()", NULL, "vec()"},
+        {"vec().norm()", NULL, "vec()"},
+        {"vec().rotate()", NULL, "vec()"},
+        {"vec().wrap()", NULL, "vec()"},
+        {NULL, NULL, NULL}};
+
 // clang-format on
 
 const LangLib* lang_libs(const tic_script* script)
@@ -430,6 +520,9 @@ const LangLib* lang_libs(const tic_script* script)
         {"ts", JsLibs},
         {"python", PythonLibs},
         {"ruby", RubyLibs},
+        {"c", CLibs},
+        {"rust", RustLibs},
+        {"rhai", RhaiLibs},
     };
 
     for(s32 i = 0; script && script->name && i < (s32)COUNT_OF(Languages); i++)

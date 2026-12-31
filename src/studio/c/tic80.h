@@ -545,7 +545,8 @@ static inline void vec_normalize(Vec dst, Vec a)
 {
     vec_do_(5, dst, a, 0);
 }
-// These four give one float per vector: dst is a batch of dim 1.
+// These three give one float per vector: dst is a batch of dim 1. The length
+// is the vector's magnitude.
 static inline void vec_length(Vec dst, Vec a)
 {
     vec_do_(6, dst, a, 0);
@@ -568,6 +569,18 @@ static inline void vec_cross(Vec dst, Vec a, Vec b)
 static inline void vec_matmul(Vec dst, Vec a, Vec m)
 {
     vec_do_(10, dst, a, m);
+}
+// 2D: dst = a turned around 0, 0 by angle, in radians, clockwise on the
+// screen. dst may be a.
+static inline void vec_rotate(Vec dst, Vec a, float angle)
+{
+    vec_madd_(11, dst, a, angle);
+}
+// 2D: the angle of each vector, one float (dst of dim 1), in radians from -pi
+// to pi: 0 along x, and growing as vec_rotate turns.
+static inline void vec_gettheta(Vec dst, Vec a)
+{
+    vec_do_(12, dst, a, 0);
 }
 
 // ---------------------------

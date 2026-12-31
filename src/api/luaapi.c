@@ -2635,6 +2635,33 @@ static int lua_vec_mat(lua_State* lua)
     return 1;
 }
 
+static int lua_vec_rotate(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+    LuaVec* a = checkVec(lua, 1);
+    const float angle = (float)luaL_checknumber(lua, 2);
+
+    if(a->batch.dim != 2)
+        return luaL_error(lua, "rotate takes 2D vectors");
+
+    LuaVec* out = pushVec(lua, core, a->batch.count, 2);
+    core->vpu.api.rotate(core, &out->batch, &a->batch, angle);
+    return 1;
+}
+
+static int lua_vec_gettheta(lua_State* lua)
+{
+    tic_core* core = getLuaCore(lua);
+    LuaVec* a = checkVec(lua, 1);
+
+    if(a->batch.dim != 2)
+        return luaL_error(lua, "gettheta takes 2D vectors");
+
+    LuaVec* out = pushVec(lua, core, a->batch.count, 1);
+    core->vpu.api.theta(core, &out->batch, &a->batch);
+    return pushScalars(lua, core, out);
+}
+
 static int lua_vec_copy(lua_State* lua)
 {
     tic_core* core = getLuaCore(lua);
@@ -2765,6 +2792,8 @@ static void openVec(tic_core* core)
             {"norm", lua_vec_norm},
             {"cross", lua_vec_cross},
             {"mat", lua_vec_mat},
+            {"rotate", lua_vec_rotate},
+            {"gettheta", lua_vec_gettheta},
             {"min", lua_vec_min},
             {"max", lua_vec_max},
             {"floor", lua_vec_floor},

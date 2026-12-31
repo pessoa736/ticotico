@@ -4,6 +4,7 @@
  *
  * Target code-suggest-test in cmake/tests.cmake.
  */
+#include "studio/editors/code/langlibs.h"
 #include "studio/editors/code/suggest.h"
 #include "studio/editors/code/suggestjob.h"
 #include "script.h"
@@ -414,6 +415,12 @@ static void testLibraries(void)
     assert(find("len") && find("lerp"));
     membersIn(&Lua, "local v = vec(1, 2)\nv.|", NULL, NULL, false);
     assert(find("x") && find("dim"));
+    membersIn(&Lua, "local v = vec(1, 2)\nv:ro|", NULL, NULL, false);
+    assert(find("rotate") && strcmp(find("rotate")->detail, "rotate(angle)") == 0);
+    membersIn(&Lua, "local v = vec(1, 2)\nv:get|", NULL, NULL, false);
+    assert(find("gettheta"));
+    membersIn(&Lua, "local v = vec(1, 2)\nlocal n = v:rotate(1)\nn:le|", NULL, NULL, false);
+    assert(find("len"));
 
     // the cart's own table under a library's name is the cart's
     assert(fieldsAre(&Lua, "local math = {tau = 6}\nmath.|", "tau"));
@@ -430,6 +437,36 @@ static void testLibraries(void)
     assert(find("toUpperCase"));
     membersIn(&Ts, "const v = new Vec(1, 2);\nv.no|", NULL, NULL, false);
     assert(find("norm"));
+    membersIn(&Ts, "const v = new Vec(1, 2).rotate(1);\nv.ro|", NULL, NULL, false);
+    assert(find("rotate"));
+
+    // the vectors of Rhai, Rust and C
+    tic_script script = Ts;
+    script.keywordsCount = 0;
+    script.name = "rhai";
+    membersIn(&script, "let p = vec::batch(8, 2);\nfn TIC() { let q = p.rotate(1.0) * 2; p.ro| }", NULL, NULL, false);
+    assert(find("rotate") && !find("batch"));
+    membersIn(&script, "let p = vec(1, 2);\nfn TIC() { p.gett| }", NULL, NULL, false);
+    assert(find("gettheta"));
+    membersIn(&script, "fn TIC() {\n  let v = vec(1, 2);\n  let n = v.rotate(0.1);\n  n.le|\n}", NULL, NULL, false);
+    assert(find("len") && find("lerp"));
+    membersIn(&script, "vec::|", NULL, NULL, false);
+    assert(S.size == 1 && find("batch"));
+
+    script.name = "rust";
+    membersIn(&script, "fn tic() {\n  let mut p = Batch::new(8, 2);\n  p.ro|\n}", NULL, NULL, false);
+    assert(find("rotate") && !find("new"));
+    membersIn(&script, "fn turn(p: &Batch) {\n  let q = p.rotate(0.1);\n  q.le|\n}", NULL, NULL, false);
+    assert(find("len"));
+    membersIn(&script, "fn tic() { let p = Batch::| }", NULL, NULL, false);
+    assert(S.size == 3 && find("new") && find("from") && find("vec"));
+
+    script.name = "c";
+    indexOne(&script, "", NULL);
+    suggest_query(&S, &script, "vec_gett", 8);
+    assert(find("vec_gettheta"));
+    suggest_query(&S, &script, "vec_ro", 6);
+    assert(find("vec_rotate") && strcmp(find("vec_rotate")->detail, "vec_rotate(dst, a, angle)") == 0);
     membersIn(&Ts, "class Vec { a = 1 }\nconst v = new Vec(1, 2);\nv.|", NULL, NULL, false);
     assert(find("a"));
 
@@ -790,9 +827,76 @@ static void testJob(void)
     puts("job ok");
 }
 
-int main(void)
+// The names the editor offers of the vVPU in C, Rust and Rhai are in the files
+// that give them; the other languages are asked themselves (conformance/libs.c).
+static void testSources(const char* const* files)
+{
+    static const struct
+    {
+        const char* name;
+        const char* owner; // NULL for all of them
+        const char* forms[3];
+
+    } Asked[] = {
+        {"c", NULL, {" %s(", " %s;", " %s,"}},
+        {"rust", "Batch", {"pub fn %s("}},
+        {"rust", "Batch()", {"pub fn %s(", "    fn %s("}},
+        {"rust", "VecOp", {"    %s,"}},
+        {"rhai", "vec", {"\"%s\""}},
+        {"rhai", "vec()", {"\"%s\""}},
+    };
+
+    static char text[256 * 1024];
+    s32 names = 0;
+
+    for(s32 i = 0; i < COUNT_OF(Asked); i++)
+    {
+        const tic_script script = {.name = Asked[i].name};
+        const s32 at = strcmp(script.name, "c") == 0 ? 0 : strcmp(script.name, "rust") == 0 ? 1
+                                                                                            : 2;
+        FILE* file = fopen(files[at], "rb");
+        assert(file);
+        const size_t size = fread(text, 1, sizeof text - 1, file);
+        fclose(file);
+        assert(size > 0 && size < sizeof text - 1);
+        text[size] = '\0';
+
+        for(const LangLib* lib = lang_libs(&script); lib->names || lib->same; lib++)
+        {
+            if(!lib->names || (Asked[i].owner ? !lib->owner || strcmp(lib->owner, Asked[i].owner) != 0 : lib->owner != NULL))
+                continue;
+
+            for(const char* const* name = lib->names; *name; name++, names++)
+            {
+                bool there = false;
+
+                for(s32 f = 0; f < COUNT_OF(Asked[i].forms) && Asked[i].forms[f]; f++)
+                {
+                    char alone[SUGGEST_NAME], form[SUGGEST_NAME * 2];
+
+                    snprintf(alone, sizeof alone, "%.*s", lang_lib_size(*name), *name);
+                    snprintf(form, sizeof form, Asked[i].forms[f], alone);
+                    there = there || strstr(text, form);
+                }
+
+                if(!there)
+                    printf("%s has no %s\n", files[at], *name);
+
+                assert(there);
+            }
+        }
+    }
+
+    assert(names > 60);
+    puts("sources ok");
+}
+
+int main(int argc, char** argv)
 {
     suggest_init(&S);
+
+    assert(argc == 4);
+    testSources((const char* const*)argv + 1);
 
     testNames();
     testSkip();

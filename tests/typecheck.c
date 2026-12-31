@@ -225,7 +225,7 @@ static void testCartNames(Typeck* tc)
 {
     static const char* const Clean[] = {
         "const p = new Vec(1, 2), v = Vec.batch(3, 2);\n"
-        "pix(v, 12); spr(1, p); line(p, p, 3); p.madd(new Vec(1, 1), 0.5);\n"
+        "pix(v, 12); spr(1, p); line(p, p, 3); p.madd(new Vec(1, 1), 0.5); const far: number = p.rotate(1).len() + p.gettheta();\n"
         "const mask: number = btn() | btnp(); const on: boolean = btnr(4) || keyr();\n"
         "print(12, p); font(12, 0, 0, 0, 8, 8); const old: number = vbank();\n"
         "const text: string | undefined = readFile('a.txt'); clip(); clip(0, 0, 8, 8);\n"

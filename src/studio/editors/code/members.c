@@ -50,6 +50,7 @@ Language members_language(const tic_script* script)
         {"yue", LangMoon},
         {"c", LangC},
         {"rust", LangRust},
+        {"rhai", LangRust}, // its words and its signs are Rust's
         {"squirrel", LangSquirrel},
         {"wren", LangWren},
     };

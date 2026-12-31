@@ -831,7 +831,7 @@ static s32 callOf(Members* members, s32 callee, s32 owner, const char* name, s32
     if(isupper((u8)*name) && members->nodes[callee].lib < 0)
         members_link(members, node, callee);
 
-    if(owner && owner != Root && isOneOf(name, size, Makers))
+    if(owner && owner != Root && members->nodes[owner].lib < 0 && isOneOf(name, size, Makers))
         members_link(members, node, owner);
 
     return node;

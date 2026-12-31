@@ -490,10 +490,12 @@ function batch:clamp(lo, hi) end
 ---@return any
 function batch:dot(b) end
 
+---The distance to b, or one for each vector of a batch.
 ---@param b vec
 ---@return any
 function batch:dist(b) end
 
+---The length (magnitude) of the vector, or of each one in a batch of dim 1.
 ---@return any
 function batch:len() end
 
@@ -505,6 +507,18 @@ function batch:cross(b) end
 ---@return vec
 function batch:mat(m) end
 
+---2D vectors turned around 0, 0, as new ones: `dir:rotate(math.pi / 2)`.
+---Clockwise on the screen.
+---@param angle number in radians
+---@return vec
+function batch:rotate(angle) end
+
+---The angle of the 2D vector, or of each one in a batch of dim 1: in radians
+---from -pi to pi, 0 along x, and growing as rotate turns.
+---@return any
+function batch:gettheta() end
+
+---The same directions with a length of 1.
 ---@return vec
 function batch:norm() end
 

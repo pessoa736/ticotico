@@ -29,8 +29,12 @@ end
 | `a.x`, `a[2]`, `b[i]`, `#a` | One number, one vector, the count |
 | `p:madd(v, dt)` | `p = p + v * dt`, in place |
 | `p:lerp(to, t)`, `p:wrap(240, 136)`, `p:clamp(0, 9)` | In place |
-| `a:dot(b)`, `a:len()`, `a:dist(b)`, `a:norm()`, `a:cross(b)`, `a:mat(m)` | |
+| `a:dot(b)`, `a:dist(b)`, `a:norm()`, `a:cross(b)`, `a:mat(m)` | |
+| `a:len()` | The magnitude |
+| `a:rotate(angle)`, `a:gettheta()` | 2D vectors turned, as new ones, and their angle |
 | `a:min(b)`, `a:max(b)`, `a:floor()`, `a:copy()`, `a:unpack()` | |
+
+`rotate` turns around 0, 0. Its angle and the one of `gettheta` are in radians, with 0 along x, and they grow clockwise on the screen: `vec(1, 0):rotate(0.5):gettheta()` is 0.5.
 
 ## In JavaScript and TypeScript
 
@@ -42,6 +46,7 @@ end
 Vec p = vec_new(1000, 2);
 vec_madd(p, v, dt);
 vec_op(VEC_ADD, p, p, v);
+vec_rotate(p, p, 0.1f);
 vec_free(p);
 ```
 

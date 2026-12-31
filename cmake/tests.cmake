@@ -633,7 +633,12 @@ if(BUILD_TESTS)
         target_link_libraries(code-suggest-test PRIVATE Threads::Threads)
     endif()
 
-    tic80_add_test(code-suggest-test)
+    # and the files with the vVPU of C, Rust and Rhai, for the names it offers
+    tic80_add_test(code-suggest-test
+        ${CMAKE_SOURCE_DIR}/src/studio/c/tic80.h
+        ${CMAKE_SOURCE_DIR}/src/studio/rust/tic80.rs
+        ${CMAKE_SOURCE_DIR}/src/api/rhai/src/vector.rs
+    )
 
     # The language server client alone, against a server the test makes of itself.
     if(NOT EMSCRIPTEN AND NOT NINTENDO_3DS AND NOT NINTENDO_SWITCH AND NOT BAREMETALPI)

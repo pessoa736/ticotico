@@ -301,6 +301,9 @@ static void testCompile(tic_mem* tic)
                   "    vec_write(turn, rows);\n"
                   "    vec_matmul(turned, vel, turn);\n"
                   "    show(vec_get(turned, 0, 0)); show(vec_get(turned, 0, 1));\n"
+                  "    vec_rotate(vel, vel, 3.14159265f);\n"
+                  "    show(vec_get(vel, 0, 0) - 0.01f); show(vec_get(vel, 0, 1) - 0.01f);\n"
+                  "    vec_set(vel, 0, 0, 0); vec_gettheta(len, vel); show(vec_get(len, 0, 0));\n"
                   "    vec_free(turned);\n"
                   "    vec_free(turn);\n"
                   "    vec_free(len);\n"
@@ -308,7 +311,7 @@ static void testCompile(tic_mem* tic)
                   "    vec_free(pos);\n"
                   "}\n"
                   "WASM_EXPORT(\"TIC\") void TIC(void) {}\n",
-                  "130\n240\n50\n30\n20\n0\n-40\n30\n");
+                  "130\n240\n50\n30\n20\n0\n-40\n30\n-30\n-40\n-15\n");
 
     assert(((tic_core*)tic)->vpu.ram[0] == 0); // all freed: USED is 0
 
@@ -567,6 +570,9 @@ static void testRust(tic_mem* tic)
                   "    trace!(format!(\"{:?} {:?}\", speed.dot(&speed).get(0, 0), speed.cross(&Batch::vec(&[1.0, 0.0])).to_vec()));\n"
                   "    let turn = Batch::from(&[0.0, 1.0, -1.0, 0.0], 2);\n"
                   "    trace!(format!(\"{:?} {:?}\", speed.mat(&turn).to_vec(), speed.clone().min(&Batch::vec(&[3.5])).to_vec()));\n"
+                  "    let back = speed.rotate(std::f32::consts::PI);\n"
+                  "    trace!(format!(\"{:.2} {:.2}\", back.get(0, 0), back.get(0, 1)));\n"
+                  "    trace!(format!(\"{:.2}\", Batch::vec(&[1.0, 0.0]).rotate(0.5).gettheta().get(0, 0)));\n"
                   "}\n"
                   "#[unsafe(export_name = \"TIC\")]\n"
                   "pub fn tic() {}\n",
@@ -574,7 +580,9 @@ static void testRust(tic_mem* tic)
                   "[3.0, 4.0, 2.0, 4.0, 3.0, 2.0] 3 2\n"
                   "[5.0] [-0.6, -0.8]\n"
                   "25.0 [-4.0]\n"
-                  "[-4.0, 3.0] [3.0, 3.5]\n");
+                  "[-4.0, 3.0] [3.0, 3.5]\n"
+                  "-3.00 -4.00\n"
+                  "0.50\n");
 
     assert(((tic_core*)tic)->vpu.ram[0] == 0); // all freed: USED is 0
 

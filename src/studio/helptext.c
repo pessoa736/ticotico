@@ -24,6 +24,8 @@
 
 const HelpNewsRow HelpNews[] = {
     {NULL, true, false, "The wiki in here", "`wiki` opens it, with a search. ALT+H in the code: what a name is."},
+    {NULL, false, false, "Vectors turn", "`a:rotate(angle)` turns them, and `a:gettheta()` is their angle."},
+    {NULL, false, false, "Vectors in the box", "In C, Rust and Rhai too, the editor offers what a vector has."},
 
     {"2026.12.31", true, false, "Help in short pages", "`help files`, `help git`, `help c`... GUIDES in the menu has them all."},
 
@@ -319,7 +321,11 @@ static const char Page_vpu[] =
     "  a:dot(b) a:len() a:dist(b) a:norm()\n"
     "  a:cross(b) a:mat(m) a:min(b)\n"
     "  a:max(b) a:floor() a:copy()\n"
-    "  a:unpack()\n"
+    "  a:unpack() a:rotate(t) a:gettheta()\n"
+    "\n"
+    "len is the magnitude. rotate turns 2D vectors around 0, 0 and "
+    "gives new ones, and gettheta is their angle. Both are in radians, "
+    "0 along x and clockwise on the screen.\n"
     "\n"
     "The draw and map functions take a vector where they take x, y, and"
     " a batch draws at each of its vectors:\n"
@@ -351,6 +357,8 @@ static const char Page_vpu[] =
     "  vec_op(VEC_ADD, p, p, v);\n"
     "  vec_get(p, i, j);\n"
     "  vec_length(len, p);\n"
+    "  vec_rotate(p, p, angle);\n"
+    "  vec_gettheta(t, p);\n"
     "  vec_read(p, floats);\n"
     "  vec_free(p);\n"
     "\n"
@@ -362,6 +370,7 @@ static const char Page_vpu[] =
     "  let q = &(&p + &v) * 2.0;\n"
     "  p.get(i, j) p.set(i, j, x) p.len()\n"
     "  p.dot(&v) p.to_vec()\n"
+    "  p.rotate(angle) p.gettheta()\n"
     "\n"
     "Batches live in 64KB of their own. When they are full, a new one "
     "is an error. With a clock line the vVPU has a clock too: `help "
@@ -394,7 +403,8 @@ static const char Page_vpuregs[] =
     "  6 floor       7 normalize\n"
     "  8 length      9 dot\n"
     "  10 distance   11 cross\n"
-    "  12 matrix\n"
+    "  12 matrix     13 rotate by VALUE\n"
+    "  14 theta\n"
     "\n"
     "OP is 0 add, 1 sub, 2 mul, 3 div, 4 min or 5 max. STATUS is 0 ok, "
     "1 no batch, 2 shapes, 3 full, 4 index or 5 unknown.";

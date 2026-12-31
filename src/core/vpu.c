@@ -503,14 +503,49 @@ void tic_vpu_matmul(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batc
     tic_vpu_cycles(core, (u64)dst->count * dst->dim * m->count);
 }
 
+void tic_vpu_rotate(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a, float angle)
+{
+    if(!(dst->dim == 2 && a->dim == 2 && tic_vpu_fits(dst, a)))
+        return;
+
+    float* out = tic_vpu_data(core, dst);
+    const float* v = tic_vpu_data(core, a);
+    const float c = cosf(angle), s = sinf(angle);
+
+    for(s32 i = 0; i < dst->count; i++)
+    {
+        const float x = at(v, a, i, 0), y = at(v, a, i, 1);
+
+        out[i * 2] = x * c - y * s;
+        out[i * 2 + 1] = x * s + y * c;
+    }
+
+    // as the 2x2 matrix it is
+    tic_vpu_cycles(core, (u64)dst->count * 4);
+}
+
+void tic_vpu_theta(tic_core* core, const tic_vpu_batch* dst, const tic_vpu_batch* a)
+{
+    if(!(dst->dim == 1 && a->dim == 2 && fitsShape(dst->count, 2, a)))
+        return;
+
+    float* out = tic_vpu_data(core, dst);
+    const float* v = tic_vpu_data(core, a);
+
+    for(s32 i = 0; i < dst->count; i++)
+        out[i] = atan2f(at(v, a, i, 1), at(v, a, i, 0));
+
+    tic_vpu_cycles(core, (u64)dst->count * 2);
+}
+
 tic_vpu_status tic_vpu_run(tic_core* core, tic_vpu_do what, s32 op, s32 dstName, s32 aName, s32 bName, float k)
 {
     tic_vpu_batch dst, a, b;
 
     // these take one batch after dst
-    const bool one = what == TIC_VPU_DO_OPK || what == TIC_VPU_DO_MADD || what == TIC_VPU_DO_LERP || what == TIC_VPU_DO_WRAP || what == TIC_VPU_DO_FLOOR || what == TIC_VPU_DO_NORMALIZE || what == TIC_VPU_DO_LENGTH;
+    const bool one = what == TIC_VPU_DO_OPK || what == TIC_VPU_DO_MADD || what == TIC_VPU_DO_LERP || what == TIC_VPU_DO_WRAP || what == TIC_VPU_DO_FLOOR || what == TIC_VPU_DO_NORMALIZE || what == TIC_VPU_DO_LENGTH || what == TIC_VPU_DO_ROTATE || what == TIC_VPU_DO_THETA;
 
-    if((u32)what > TIC_VPU_DO_MATMUL)
+    if((u32)what > TIC_VPU_DO_THETA)
         return TIC_VPU_UNKNOWN;
 
     if(!tic_vpu_batch_at(core, dstName, &dst) || !tic_vpu_batch_at(core, aName, &a))
@@ -541,6 +576,8 @@ tic_vpu_status tic_vpu_run(tic_core* core, tic_vpu_do what, s32 op, s32 dstName,
         case TIC_VPU_DO_DISTANCE: ok = dst.dim == 1 && dim && pair; break;
         case TIC_VPU_DO_CROSS: ok = (dst.dim == 3 ? dim == 3 : dst.dim == 1 && dim == 2) && pair; break;
         case TIC_VPU_DO_MATMUL: ok = b.count == a.dim && dst.dim == b.dim && fitsShape(dst.count, a.dim, &a) && dstName != aName && dstName != bName; break;
+        case TIC_VPU_DO_ROTATE: ok = dst.dim == 2 && a.dim == 2 && tic_vpu_fits(&dst, &a); break;
+        case TIC_VPU_DO_THETA: ok = dst.dim == 1 && a.dim == 2 && pair; break;
     }
 
     if(!ok)
@@ -561,6 +598,8 @@ tic_vpu_status tic_vpu_run(tic_core* core, tic_vpu_do what, s32 op, s32 dstName,
         case TIC_VPU_DO_DISTANCE: tic_vpu_distance(core, &dst, &a, &b); break;
         case TIC_VPU_DO_CROSS: tic_vpu_cross(core, &dst, &a, &b); break;
         case TIC_VPU_DO_MATMUL: tic_vpu_matmul(core, &dst, &a, &b); break;
+        case TIC_VPU_DO_ROTATE: tic_vpu_rotate(core, &dst, &a, k); break;
+        case TIC_VPU_DO_THETA: tic_vpu_theta(core, &dst, &a); break;
     }
 
     return TIC_VPU_OK;
@@ -698,5 +737,7 @@ void tic_vpu_init_api(tic_core* core)
         .normalize = tic_vpu_normalize,
         .cross = tic_vpu_cross,
         .matmul = tic_vpu_matmul,
+        .rotate = tic_vpu_rotate,
+        .theta = tic_vpu_theta,
     };
 }
