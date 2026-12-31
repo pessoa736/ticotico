@@ -14,6 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 static const tic_script* scriptNamed(const char* name)
 {
     for(const tic_script** it = tic_scripts(); *it; it++)
@@ -236,6 +241,35 @@ static void checkMenu(tic_mem* tic)
     s32 parent = 0, row = 0;
     assert(tic_core_menu_asked(tic, &parent, &row) && parent == 1);
 }
+
+#if !defined(_WIN32)
+// A compiler that ends with no word of its own: the cart's author is told.
+static void testSilent(tic_mem* tic, const char* body, const char* expected)
+{
+    char path[] = "/tmp/ccompile-test-XXXXXX";
+    const s32 fd = mkstemp(path);
+    FILE* file = fd >= 0 ? fdopen(fd, "w") : NULL;
+    assert(file);
+    fprintf(file, "#!/bin/sh\n%s\n", body);
+    fchmod(fd, 0700);
+    fclose(file);
+
+    memset(&tic->cart, 0, sizeof tic->cart);
+    snprintf(tic->cart.code.data, sizeof tic->cart.code.data, "// script: c\nint x;\n");
+    setenv("TIC80_CLANG", path, 1);
+
+    static char output[16384];
+    assert(!ccompile_run(&tic->cart, scriptNamed("c"), false, output, sizeof output));
+    unsetenv("TIC80_CLANG");
+    remove(path);
+
+    if(strcmp(output, expected) != 0)
+    {
+        fprintf(stderr, "expected:\n%s\ngot:\n%s\n", expected, output);
+        assert(false);
+    }
+}
+#endif
 
 static void testCompile(tic_mem* tic)
 {
@@ -752,6 +786,16 @@ int main(void)
 
     tic_mem* tic = tic_core_create(TIC80_SAMPLERATE, TIC80_PIXEL_COLOR_RGBA8888);
     assert(tic);
+
+#if !defined(_WIN32)
+    if(!bundle || !*bundle)
+    {
+        testSilent(tic, "kill -KILL $$", "the compiler was stopped (signal 9)");
+        testSilent(tic, "echo said; kill -KILL $$", "said\nthe compiler was stopped (signal 9)");
+        testSilent(tic, "exit 3", "the compiler failed (code 3)");
+        puts("ccompile silent ok");
+    }
+#endif
 
     testCompile(tic);
     testRust(tic);

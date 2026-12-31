@@ -1369,7 +1369,8 @@ static void keep(char* output, size_t size, size_t* length, const char* data, si
     output[*length] = '\0';
 }
 
-// Reads what the process wrote; true when it has ended, with its exit code.
+// Reads what the process wrote; true when it has ended, with its exit code, or
+// the signal that ended it, below zero.
 static bool processPoll(Process* process, char* output, size_t size, size_t* length, s32* code)
 {
     if(!process->running)
@@ -1453,7 +1454,11 @@ static bool processPoll(Process* process, char* output, size_t size, size_t* len
         while((waited = waitpid(process->pid, &status, 0)) < 0 && errno == EINTR)
             ;
 
-        *code = waited == process->pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        if(waited == process->pid && WIFSIGNALED(status))
+            *code = -WTERMSIG(status);
+        else
+            *code = waited == process->pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
         close(process->pipe);
         sigaction(SIGCHLD, &process->sigchld, NULL);
         process->running = false;
@@ -1776,6 +1781,26 @@ CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, b
     return beginJob(sources, count, release, output, size);
 }
 
+static void tellEnd(CCompileJob* job)
+{
+    char text[64] = "";
+    size_t said = strlen(job->output);
+
+#if !defined(_WIN32)
+    if(job->code < 0)
+        snprintf(text, sizeof text, "the compiler was stopped (signal %i)", -job->code);
+#endif
+
+    if(!text[0] && strspn(job->output, " \r\n") == said)
+        snprintf(text, sizeof text, "the compiler failed (code %i)", job->code);
+
+    if(text[0] && said && job->output[said - 1] != '\n' && said + 1 < sizeof job->output)
+        job->output[said++] = '\n';
+
+    if(text[0])
+        copyText(job->output + said, sizeof job->output - said, text);
+}
+
 bool ccompile_poll(CCompileJob* job)
 {
     if(!job->ended)
@@ -1798,6 +1823,10 @@ bool ccompile_end(CCompileJob* job, tic_cartridge* cart, const tic_script* main,
         tidyRust(job->output, job->sources, job->count);
 
     bool ok = job->code == 0;
+
+    // a compiler that ended with no word of its own is told of too
+    if(!ok)
+        tellEnd(job);
 
     // the cart changed while it compiled: this module is not of it
     if(ok && cart)

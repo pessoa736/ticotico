@@ -96,6 +96,38 @@ unpack musl.tar.gz musl
 unpack llvm.tar.xz llvm --exclude='*/test/*' --exclude='*/unittests/*' --wildcards \
     '*/llvm/*' '*/clang/*' '*/lld/*' '*/cmake/*' '*/third-party/*' '*/libunwind/*'
 
+# --- What Android lets an app ask the system -------------------------------------
+
+# Android ends an app's program at a system call it doesn't expect, and Android's
+# own C library uses none of the old ones, such as open and fork, which only
+# x86_64 has: musl does what they do with the new ones where they don't exist, as
+# on ARM. So they are taken out of the lists that musl and zig are built from.
+calls() { grep -oE '__NR_[a-z0-9_]+' "$WORK/musl/arch/$1/bits/syscall.h.in" | sed 's/__NR_//' | sort -u; }
+[ -f "$WORK/old-calls" ] || comm -23 <(calls x86_64) <(calls aarch64) | grep -vx arch_prctl > "$WORK/old-calls"
+OLD=$(paste -sd '|' "$WORK/old-calls")
+
+sed -i -E "/__NR_($OLD)[[:space:]]/d" "$WORK/musl/arch/x86_64/bits/syscall.h.in"
+
+# Android 8 and 9 don't expect these two either, on any phone. musl has another
+# way to do the first, and the system's random numbers are also in a file.
+sed -i -E 's/^(\tint r = )__syscall\(SYS_membarrier, .*/\1-ENOSYS;/
+    /^\t__syscall\(SYS_membarrier, /d
+    s/^#include "syscall.h"/#include <errno.h>\n&/' "$WORK/musl/src/linux/membarrier.c"
+cat > "$WORK/musl/src/linux/getrandom.c" <<'C'
+#include <sys/random.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+ssize_t getrandom(void *buf, size_t buflen, unsigned flags)
+{
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	if (fd < 0) return -1;
+	ssize_t size = read(fd, buf, buflen);
+	close(fd);
+	return size;
+}
+C
+
 # --- What rustc stands on --------------------------------------------------------
 
 TARGET=$ARCH-linux-musl
@@ -155,6 +187,10 @@ P
 )"
     [ -d "$WORK/zig" ] || python3 -I -m zipfile -e "$WORK/dl/ziglang-$ZIG.whl" "$WORK/zig"
     chmod +x "$WORK/zig/ziglang/zig"
+
+    Z=$WORK/zig/ziglang/lib
+    sed -i -E "/^#define (__NR|SYS)_($OLD)[[:space:]]/d" "$Z/libc/include/x86_64-linux-musl/bits/syscall.h"
+    sed -i -E "/^pub const X64 = /,/^};/{/^    ($OLD) = /d}" "$Z/std/os/linux/syscalls.zig"
 
     T=$WORK/tools-$ARCH
     mkdir -p "$T"
