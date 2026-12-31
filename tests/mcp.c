@@ -441,6 +441,7 @@ static void testHelp(void)
     assert(tool("help", "") && said("\nspr(id x y") && said("\"vpu\""));
     assert(tool("help", "'topic':'spr'") && said("spr(id x y"));
     assert(tool("help", "'topic':'files'") && said("@@@ file: enemy.lua"));
+    assert(tool("help", "'topic':'c'") && said("wasm-ld"));
     assert(tool("help", "'topic':'keys'") && said("48 SPACE"));
     assert(!tool("help", "'topic':'nope'"));
 }

@@ -39,7 +39,7 @@ typedef struct ConsoleAnswer ConsoleAnswer;
 
 // The console's help vocabulary. Dispatch, tab completion and the usage
 // strings are generated from it, and the studio menu reads it for Help; the
-// label is only for the menu.
+// label is only for the menu. The pages of helptext.h come after them.
 // clang-format off
 #define HELP_CMD_LIST(macro)    \
     macro(version, "VERSION")   \
@@ -49,8 +49,6 @@ typedef struct ConsoleAnswer ConsoleAnswer;
     macro(vram, "VRAM")         \
     macro(commands, "COMMANDS") \
     macro(api, "API")           \
-    macro(files, "FILES")       \
-    macro(vpu, "VPU")           \
     macro(fill, "FILL")         \
     macro(keys, "KEYS")         \
     macro(buttons, "BUTTONS")   \
