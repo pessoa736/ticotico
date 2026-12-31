@@ -46,7 +46,7 @@ The programs are not signed by Microsoft or Apple, so the system may warn you th
 3. Press CTRL+R to run the cart, and ESC to come back.
 4. Type `save mygame` in the console. `folder` opens the folder it went to.
 
-`help` lists the rest, with a short page for each thing that is new, such as `help files`, `help git` and `help vpu`. This is a whole cart, with one file in TypeScript and another in Lua:
+`help` lists the rest, with a short page for each thing that is new, such as `help files`, `help git` and `help vpu`. `wiki` opens the whole wiki inside the program, with a search, and runs its examples. This is a whole cart, with one file in TypeScript and another in Lua:
 
 ```ts
 // script: ts

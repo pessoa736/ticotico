@@ -1071,35 +1071,36 @@ static void parseTypes(const tic_script* config, const char* start, CodeState* s
 
 // A multi-byte character's continuation bytes take the lead byte's state, so
 // the whole character colours and selects as one.
-static void spreadSyntax(Text* text)
+static void spreadSyntax(const char* src, CodeState* state, s32 size)
 {
-    const char* src = text->src;
-
     for(s32 i = 0; src[i];)
     {
         const s32 length = tic_font_utf8_length(src + i);
 
-        for(s32 n = 1; n < length && i + n < TIC_CODE_SIZE; n++)
-            text->state[i + n].syntax = text->state[i].syntax;
+        for(s32 n = 1; n < length && i + n < size; n++)
+            state[i + n].syntax = state[i].syntax;
 
         i += length;
     }
 }
 
-void parseSyntaxColor(Text* text)
+void text_syntax(const tic_script* script, const char* src, CodeState* state, s32 size)
 {
-    for(CodeState *s = text->state, *end = s + TIC_CODE_SIZE; s != end; ++s)
+    for(CodeState *s = state, *end = s + size; s != end; ++s)
         s->syntax = SyntaxType_FG;
 
-    const tic_script* config = text->options.script;
-
-    if(config)
+    if(script)
     {
-        parseCode(config, text->src, text->state);
-        parseTypes(config, text->src, text->state);
+        parseCode(script, src, state);
+        parseTypes(script, src, state);
     }
 
-    spreadSyntax(text);
+    spreadSyntax(src, state, size);
+}
+
+void parseSyntaxColor(Text* text)
+{
+    text_syntax(text->options.script, text->src, text->state, TIC_CODE_SIZE);
 }
 
 char* getLineByPos(Text* text, char* pos)

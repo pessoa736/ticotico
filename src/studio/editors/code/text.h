@@ -125,6 +125,9 @@ bool replaceSelection(Text* text);
 void text_trim(Text* text);
 
 void parseSyntaxColor(Text* text);
+// The same for a text of its own: `size` states, one for each byte of `src` and
+// its end.
+void text_syntax(const struct tic_script* script, const char* src, CodeState* state, s32 size);
 char matchingDelim(char current);
 const char* findMatchedDelim(Text* text, const char* current);
 bool isalnum_(Text* text, char c);

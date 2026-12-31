@@ -169,6 +169,7 @@ typedef enum
     TIC_MUSIC_MODE,
     TIC_CARD_MODE,
     TIC_GIT_MODE, // only where the build has git
+    TIC_WIKI_MODE,
     TIC_MENU_MODE,
 #if defined(BUILD_SURF)
     TIC_SURF_MODE,
