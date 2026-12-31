@@ -49,6 +49,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Os programas de Linux, Windows e Mac dos lançamentos vêm com ele, e crescem uns 2,2 MB, assim como cada jogo exportado. Quem compila liga com `-DBUILD_WITH_RHAI=ON` e precisa do cargo. A web, o Android e os consoles não têm, e `export html` avisa
 - Conferido numa janela no Linux e no Windows (pelo Wine), e num jogo exportado para Linux. No Mac, só pelos testes do GitHub
 
+### Vetores: `rotate` e `gettheta` (30/12)
+
+- `a:rotate(ângulo)` devolve os vetores 2D girados em volta de 0, 0, e `a:gettheta()`, o ângulo deles. Em radianos, com 0 ao longo do x e crescendo no sentido horário na tela
+- Vale em Lua, JS, TypeScript, C, Rust, Rhai e pelos registradores da vVPU (13 e 14)
+- A caixa de sugestões mostra as funções dos vetores também em C, Rust e Rhai
+- As definições do LuaLS e do TypeScript dizem que `len` é a magnitude
+
 ### Wiki dentro do Ticotico (30/12)
 
 - `wiki` no console abre a wiki inteira numa tela do programa, sem internet. `wiki vvpu` ou `wiki spr` vai direto para a página ou para o que explica a palavra
