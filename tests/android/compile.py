@@ -137,40 +137,32 @@ def show(name, png):
     print("screen of %s: %s" % (name, base64.b64encode(out).decode()))
 
 
+def explain(name, png):
+    """Everything the log can tell of an app that did not do it."""
+    show(name, png)
+    pid = shell("pidof", APP).strip()
+    print(shell("ps", "-A", "-o", "PID,PPID,NAME,ARGS"))
+
+    for line in shell("logcat", "-d").splitlines():
+        # the app's own, and what the system refused: SELinux, seccomp
+        if (pid and " %s " % pid in line) or "libtico" in line or "SIGSYS" in line or "avc:  denied" in line and "app" in line:
+            print(line[:300])
+
+    try:
+        # an emulator's image gives root: where each thread is
+        adb("root")
+        adb("wait-for-device")
+        print(shell("debuggerd", "-b", pid))
+        print(shell("ls", "-laR", "/data/data/%s/files/compilers" % APP)[:6000])
+    except subprocess.CalledProcessError as error:
+        print("no backtrace:", error)
+
+
 def write(text):
     shell("input", "text", text.replace(" ", "%s"))
     time.sleep(1)
     shell("input", "keyevent", "66")
     time.sleep(2)
-
-
-def show(name, png):
-    """The screen in the log, small and in base64: what went wrong is there."""
-    width, height, step, rows = pixels(png)
-    by = max(1, max(width, height) // 480)
-    small = b"".join(b"\0" + b"".join(bytes(row[x * step:x * step + 3]) for x in range(0, width - by + 1, by))
-                     for row in rows[:height - by + 1:by])
-    size = struct.pack(">IIBBBBB", len(range(0, width - by + 1, by)), len(range(0, height - by + 1, by)), 8, 2, 0, 0, 0)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", size) + chunk(b"IDAT", zlib.compress(small, 9)) + chunk(b"IEND", b"")
-    print("screen of %s: %s" % (name, base64.b64encode(out).decode()))
-
-
-def write(text):
-    shell("input", "text", text.replace(" ", "%s"))
-    time.sleep(1)
-    shell("input", "keyevent", "66")
-    time.sleep(2)
-
-
-def app_folder(folder):
-    """The folder of the carts, which the app makes inside its own."""
-    found = shell("find", folder, "-maxdepth", "1", "-type", "d").split()
-    print("folders:", found)
-    return folder + "/TIC-80"
 
 
 def main():
@@ -193,7 +185,9 @@ def main():
             file.write(cart(code))
         adb("push", path, folder + name + ".tic")
 
+        show("console", adb("exec-out", "screencap", "-p"))
         write("load " + name + ".tic")
+        show("loaded", adb("exec-out", "screencap", "-p"))
         write("run")
         start = time.time()
         found = 0
@@ -208,20 +202,12 @@ def main():
         ok = found >= 0.2
         failed |= not ok
         if not ok:
-            show(name, png)
-            print(shell("ps", "-A", "-o", "PID,PPID,NAME,ARGS"))
+            explain(name, png)
 
         print("%s: %s, %.0f%% of the screen, %.0f s" % (name, "ok" if ok else "FAILED", found * 100, time.time() - start))
 
-    log = adb("logcat", "-d")
-
     with open(os.path.join(shots, "log.txt"), "wb") as file:
-        file.write(log)
-
-    # what the system refused: SELinux, seccomp, the linker
-    for line in log.decode(errors="replace").splitlines():
-        if failed and any(word in line for word in ("ticotico", "tic80", "libtico", "avc:", "SIGSYS", "DEBUG   :")):
-            print(line[:300])
+        file.write(adb("logcat", "-d"))
 
     sys.exit(failed)
 
