@@ -8,6 +8,8 @@
 #include <stdbool.h>
 
 const char* android_app_folder(void);
+const char* android_private_folder(void);
+bool android_libs_folder(char* out, int size);
 void* android_java_vm(void);
 void android_windowed(void);
 void android_pointer_show(bool show);

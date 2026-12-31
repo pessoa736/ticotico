@@ -65,7 +65,7 @@ typedef struct
 s32 ccompile_sources(const char* code, const tic_script* main, CSource* sources, s32 max);
 
 // The language that needs a compiler, and what to call it, its compiler, and
-// what the PC needs to have for it.
+// what the PC needs to have for it; where no compiler can be called, that.
 CLanguage ccompile_language(const tic_cartridge* cart, const tic_script* main);
 const char* ccompile_name(CLanguage language);
 const char* ccompile_compiler(CLanguage language);
@@ -111,5 +111,10 @@ void ccompile_cancel(CCompileJob* job);
 // ("cart:12:5: error: ..."). Only where the studio runs on a PC.
 bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size);
 
-// The PC has a compiler of the language that this can call.
+// The compilers that came inside the program, unpacked in libs, are the ones to
+// call from now on; folder is where they can keep their own, "compilers", which
+// is emptied every time. Without them in libs, nothing changes.
+void ccompile_bundle(const char* libs, const char* folder);
+
+// There is a compiler of the language that this can call.
 bool ccompile_available(CLanguage language);

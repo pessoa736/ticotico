@@ -1578,7 +1578,19 @@ static void onNewCommandConfirmed(Console* console, const void* data)
     }
 
     if(done)
+    {
         printBack(console, "\nnew cart has been created");
+
+        // it runs, as it comes with its module, and would go on running that
+        const tic_cartridge* cart = &console->tic->cart;
+        const CLanguage language = ccompile_language(cart, tic_get_script(console->tic));
+
+        if(language != CLanguage_None && !ccompile_available(language))
+        {
+            printError(console, "\nwarning: changes to its code won't show here. ");
+            printError(console, ccompile_needs(language));
+        }
+    }
     else
         printError(console, "\ncart not created");
 

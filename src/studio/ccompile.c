@@ -46,6 +46,18 @@ static const char Tic80Rs[] = "";
 #define CCOMPILE_NO_PROCESS
 #endif
 
+// Where no compiler can be called: the web, the consoles.
+#if defined(__EMSCRIPTEN__) || defined(BAREMETALPI) || defined(_3DS) || defined(__3DS__) || defined(__SWITCH__) || defined(__vita__) || defined(__TIC_LIBRETRO__)
+#define CCOMPILE_NO_PROCESS
+#endif
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if !TARGET_OS_OSX
+#define CCOMPILE_NO_PROCESS
+#endif
+#endif
+
 // The options every module is made with; a change here makes every cart
 // compile again, as they go into the hash.
 #define CCOMPILE_TARGET "--target=wasm32"
@@ -172,8 +184,13 @@ const char* ccompile_compiler(CLanguage language)
 
 const char* ccompile_needs(CLanguage language)
 {
+#if defined(CCOMPILE_NO_PROCESS) || defined(__ANDROID__)
+    // an Android app without the compilers inside
+    return language == CLanguage_Rust ? "Rust compiles on a PC and on Android, not here" : "C compiles on a PC and on Android, not here";
+#else
     return language == CLanguage_Rust ? "Rust needs rustc (rustup.rs, or TIC80_RUSTC) and its WASM target: rustup target add wasm32-unknown-unknown"
                                       : "C needs clang with the wasm32 target and wasm-ld (or TIC80_CLANG)";
+#endif
 }
 
 // The same name, where the PC's files know no case too.
@@ -957,17 +974,6 @@ bool ccompile_needed(const tic_cartridge* cart, const tic_script* main, bool rel
 // ---------------------------------------------------------------------------
 // The compiler, as a process of the PC
 
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(BAREMETALPI) || defined(_3DS) || defined(__3DS__) || defined(__SWITCH__) || defined(__vita__) || defined(__TIC_LIBRETRO__)
-#define CCOMPILE_NO_PROCESS
-#endif
-
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#if !TARGET_OS_OSX
-#define CCOMPILE_NO_PROCESS
-#endif
-#endif
-
 #if !defined(CCOMPILE_NO_PROCESS)
 
 #if defined(_WIN32)
@@ -978,11 +984,14 @@ bool ccompile_needed(const tic_cartridge* cart, const tic_script* main, bool rel
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
-#include <spawn.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #define SLASH "/"
+#if !defined(__ANDROID__)
+#include <spawn.h>
 extern char** environ;
+#endif
 #endif
 
 // folder + separator + name into out; false when it does not fit.
@@ -1004,6 +1013,20 @@ static const char* compilerName(CLanguage language)
     const char* name = getenv(language == CLanguage_Rust ? "TIC80_RUSTC" : "TIC80_CLANG");
     return name && *name ? name : ccompile_compiler(language);
 }
+
+#if !defined(_WIN32)
+// The compilers that come inside the program (build/android-sokol/compilers.sh):
+// clang and rustc in one folder of libraries, the only place an Android app may
+// run a file from. Android unpacks there what is named lib*.so and nothing
+// else, so every file is, and home has them again by the names and in the
+// folders the compilers look for, as links.
+static struct
+{
+    char libs[768];
+    char home[768]; // rewritten whole at every start: nobody's files go in it
+    bool ready;
+} Bundle;
+#endif
 
 static bool makeFolder(char* path, size_t size)
 {
@@ -1078,6 +1101,110 @@ static void removeFolder(const char* path, s32 depth)
     rmdir(path);
 #endif
 }
+
+#if defined(_WIN32)
+// a program for Windows comes with none
+void ccompile_bundle(const char* libs, const char* folder)
+{
+    (void)libs;
+    (void)folder;
+}
+#else
+// name, inside the bundle's own folder
+static bool homePath(char* out, size_t size, const char* name)
+{
+    return pathOf(out, size, Bundle.home, name);
+}
+
+// link, in home, names file, in libs: an update of the app moves the libraries.
+static bool bundleLink(const char* file, const char* link)
+{
+    char from[1024], to[1024];
+
+    if(!pathOf(from, sizeof from, Bundle.libs, file) || !homePath(to, sizeof to, link) || access(from, R_OK) != 0)
+        return false;
+
+    unlink(to);
+    return symlink(from, to) == 0;
+}
+
+// libticostd_X.so is X of Rust's standard library, libticoinc_X.so is X of
+// clang's headers.
+static bool bundleFiles(const char* prefix, const char* folder)
+{
+    const size_t skip = strlen(prefix);
+    DIR* list = opendir(Bundle.libs);
+    bool ok = false;
+
+    for(struct dirent* found; list && (found = readdir(list));)
+    {
+        const char* name = found->d_name;
+        char link[512];
+
+        if(strncmp(name, prefix, skip) != 0 || !hasSuffix(name, ".so"))
+            continue;
+
+        const s32 size = snprintf(link, sizeof link, "%s/%.*s", folder, (s32)(strlen(name) - skip - 3), name + skip);
+        ok = size > 0 && size < (s32)sizeof link && bundleLink(name, link);
+
+        if(!ok)
+            break;
+    }
+
+    if(list)
+        closedir(list);
+
+    return ok;
+}
+
+#define BUNDLE_STD "rust/lib/rustlib/wasm32-unknown-unknown/lib"
+
+void ccompile_bundle(const char* libs, const char* folder)
+{
+    static const char* const Folders[] =
+        {
+            "",
+            "bin",
+            "lib",
+            "tmp",
+            "clang",
+            "clang/include",
+            "rust",
+            "rust/lib",
+            "rust/lib/rustlib",
+            "rust/lib/rustlib/wasm32-unknown-unknown",
+            BUNDLE_STD,
+        };
+
+    Bundle.ready = false;
+
+    if(!libs || !folder || !*folder || strlen(libs) >= sizeof Bundle.libs || !pathOf(Bundle.home, sizeof Bundle.home, folder, "compilers"))
+        return;
+
+    memcpy(Bundle.libs, libs, strlen(libs) + 1);
+
+    char path[1024];
+
+    if(!pathOf(path, sizeof path, libs, "libticollvm.so") || access(path, X_OK) != 0)
+        return;
+
+    // what an update or a run that was stopped left: links and small files
+    removeFolder(Bundle.home, 6);
+
+    for(size_t i = 0; i < sizeof Folders / sizeof Folders[0]; i++)
+        // the first one is home, its name with a slash after
+        if(!homePath(path, sizeof path, Folders[i]) || (mkdir(path, 0700) != 0 && errno != EEXIST))
+            return;
+
+    // Android has no /tmp, and rustc and clang ask for one too
+    if(!homePath(path, sizeof path, "tmp") || setenv("TMPDIR", path, 1) != 0)
+        return;
+
+    Bundle.ready = bundleLink("libticollvm.so", "bin/clang") && bundleLink("libticollvm.so", "bin/wasm-ld") &&
+                   bundleLink("libticogcc.so", "lib/libgcc_s.so.1") &&
+                   bundleFiles("libticoinc_", "clang/include") && bundleFiles("libticostd_", BUNDLE_STD);
+}
+#endif
 
 // head goes before the text; lines empty ones before both.
 static bool writeFile(const char* folder, const char* name, s32 lines, const char* head, const char* text, size_t size)
@@ -1188,6 +1315,23 @@ static bool processStart(Process* process, const char* const* argv)
     sigemptyset(&waited.sa_mask);
     sigaction(SIGCHLD, &waited, &process->sigchld);
 
+#if defined(__ANDROID__)
+    // posix_spawn is there from Android 9 on. Between the two calls the child
+    // may only do what a signal handler could.
+    process->pid = fork();
+
+    if(process->pid == 0)
+    {
+        dup2(pipes[1], 1);
+        dup2(pipes[1], 2);
+        close(pipes[0]);
+        close(pipes[1]);
+        execv(argv[0], (char* const*)argv);
+        _exit(127);
+    }
+
+    const int spawned = process->pid < 0;
+#else
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addclose(&actions, pipes[0]);
@@ -1198,6 +1342,8 @@ static bool processStart(Process* process, const char* const* argv)
     const int spawned = posix_spawnp(&process->pid, argv[0], &actions, NULL, (char* const*)argv, environ);
 
     posix_spawn_file_actions_destroy(&actions);
+#endif
+
     close(pipes[1]);
 
     if(spawned != 0)
@@ -1223,7 +1369,8 @@ static void keep(char* output, size_t size, size_t* length, const char* data, si
     output[*length] = '\0';
 }
 
-// Reads what the process wrote; true when it has ended, with its exit code.
+// Reads what the process wrote; true when it has ended, with its exit code, or
+// the signal that ended it, below zero.
 static bool processPoll(Process* process, char* output, size_t size, size_t* length, s32* code)
 {
     if(!process->running)
@@ -1307,7 +1454,11 @@ static bool processPoll(Process* process, char* output, size_t size, size_t* len
         while((waited = waitpid(process->pid, &status, 0)) < 0 && errno == EINTR)
             ;
 
-        *code = waited == process->pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        if(waited == process->pid && WIFSIGNALED(status))
+            *code = -WTERMSIG(status);
+        else
+            *code = waited == process->pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
         close(process->pipe);
         sigaction(SIGCHLD, &process->sigchld, NULL);
         process->running = false;
@@ -1439,6 +1590,9 @@ static bool startCompiler(CCompileJob* job)
     s32 argc = 0;
     char include[1100], out[1100];
     static char paths[CCOMPILE_FILES + 1][1100];
+#if !defined(_WIN32)
+    char clang[1024], resources[1024], linker[1024];
+#endif
 
     include[0] = '-', include[1] = 'I';
     memcpy(include + 2, job->folder, MIN(strlen(job->folder) + 1, sizeof include - 2));
@@ -1449,6 +1603,17 @@ static bool startCompiler(CCompileJob* job)
 
     for(size_t i = 0; i < sizeof CompileFlags / sizeof CompileFlags[0]; i++)
         argv[argc++] = CompileFlags[i];
+
+#if !defined(_WIN32)
+    if(Bundle.ready && homePath(clang, sizeof clang, "bin/clang"))
+    {
+        snprintf(resources, sizeof resources, "-resource-dir=%s/clang", Bundle.home);
+        snprintf(linker, sizeof linker, "-fuse-ld=%s/bin/wasm-ld", Bundle.home);
+        argv[0] = clang;
+        argv[argc++] = resources;
+        argv[argc++] = linker;
+    }
+#endif
 
     argv[argc++] = include;
     argv[argc++] = "-o";
@@ -1480,13 +1645,38 @@ static bool startRust(CCompileJob* job)
     const char* argv[64];
     s32 argc = 0;
     char remap[1100], out[1100], root[1100], home[1024];
+#if !defined(_WIN32)
+    char loader[1024], libraries[1600], rustc[1024], sysroot[1024], linker[1024];
+#endif
 
     // the messages, and the module, name no folder of the PC
     snprintf(remap, sizeof remap, "--remap-path-prefix=%s" SLASH "=", job->folder);
     pathOf(out, sizeof out, job->folder, "cart.wasm");
     pathOf(root, sizeof root, job->folder, job->sources[0].name);
 
-    argv[argc++] = compilerName(CLanguage_Rust);
+#if !defined(_WIN32)
+    if(Bundle.ready)
+    {
+        // Rust's own program for musl's C library, which comes along: the
+        // system has no loader for it, so it is run by hand
+        pathOf(loader, sizeof loader, Bundle.libs, "libticomusl.so");
+        pathOf(rustc, sizeof rustc, Bundle.libs, "libticorustc.so");
+
+        if(snprintf(libraries, sizeof libraries, "%s:%s/lib", Bundle.libs, Bundle.home) >= (s32)sizeof libraries)
+            return false;
+
+        snprintf(sysroot, sizeof sysroot, "--sysroot=%s/rust", Bundle.home);
+        snprintf(linker, sizeof linker, "-Clinker=%s/bin/wasm-ld", Bundle.home);
+        argv[argc++] = loader;
+        argv[argc++] = "--library-path";
+        argv[argc++] = libraries;
+        argv[argc++] = rustc;
+        argv[argc++] = sysroot;
+        argv[argc++] = linker;
+    }
+    else
+#endif
+        argv[argc++] = compilerName(CLanguage_Rust);
 
     for(size_t i = 0; i < sizeof RustFlags / sizeof RustFlags[0]; i++)
         argv[argc++] = RustFlags[i];
@@ -1591,6 +1781,26 @@ CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, b
     return beginJob(sources, count, release, output, size);
 }
 
+static void tellEnd(CCompileJob* job)
+{
+    char text[64] = "";
+    size_t said = strlen(job->output);
+
+#if !defined(_WIN32)
+    if(job->code < 0)
+        snprintf(text, sizeof text, "the compiler was stopped (signal %i)", -job->code);
+#endif
+
+    if(!text[0] && strspn(job->output, " \r\n") == said)
+        snprintf(text, sizeof text, "the compiler failed (code %i)", job->code);
+
+    if(text[0] && said && job->output[said - 1] != '\n' && said + 1 < sizeof job->output)
+        job->output[said++] = '\n';
+
+    if(text[0])
+        copyText(job->output + said, sizeof job->output - said, text);
+}
+
 bool ccompile_poll(CCompileJob* job)
 {
     if(!job->ended)
@@ -1613,6 +1823,10 @@ bool ccompile_end(CCompileJob* job, tic_cartridge* cart, const tic_script* main,
         tidyRust(job->output, job->sources, job->count);
 
     bool ok = job->code == 0;
+
+    // a compiler that ended with no word of its own is told of too
+    if(!ok)
+        tellEnd(job);
 
     // the cart changed while it compiled: this module is not of it
     if(ok && cart)
@@ -1674,6 +1888,15 @@ bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, cha
 
 bool ccompile_available(CLanguage language)
 {
+#if !defined(_WIN32)
+    if(Bundle.ready)
+        return true;
+#endif
+#if defined(__ANDROID__)
+    // no compiler of the system's to look for
+    return false;
+#endif
+
     // a module compiled once tells: the compiler, its target and its linker
     static s32 known[CLanguage_Rust + 1];
 
@@ -1705,10 +1928,16 @@ struct CCompileJob
     int unused;
 };
 
+void ccompile_bundle(const char* libs, const char* folder)
+{
+    (void)libs;
+    (void)folder;
+}
+
 CCompileJob* ccompile_begin(const tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
     (void)release;
-    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
+    snprintf(output, size, "%s", ccompile_needs(ccompile_language(cart, main)));
     return NULL;
 }
 
@@ -1732,7 +1961,7 @@ void ccompile_cancel(CCompileJob* job)
 bool ccompile_run(tic_cartridge* cart, const tic_script* main, bool release, char* output, size_t size)
 {
     (void)release;
-    snprintf(output, size, "%s compiles on a PC only: this cart runs the module it came with", ccompile_name(ccompile_language(cart, main)));
+    snprintf(output, size, "%s", ccompile_needs(ccompile_language(cart, main)));
     return false;
 }
 

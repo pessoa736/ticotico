@@ -40,6 +40,7 @@
 
 #if defined(__ANDROID__)
 #include "android.h"
+#include "studio/ccompile.h"
 
 #include <android/input.h>
 #include <android/keycodes.h>
@@ -1446,6 +1447,14 @@ static Studio* create_studio(s32 scale)
 {
     const tic_layout layout = platform.layout == tic_layout_unknown ? tic_layout_qwerty : platform.layout;
 
+#if defined(__ANDROID__) && defined(BUILD_EDITORS)
+    // The app brings clang and rustc along: C and Rust compile on the phone.
+    char libs[1024];
+
+    if(android_libs_folder(libs, sizeof libs))
+        ccompile_bundle(libs, android_private_folder());
+#endif
+
     return studio_create(platform.argc, platform.argv, TIC80_SAMPLERATE,
                          TIC80_PIXEL_COLOR_RGBA8888, platform.appFolder, scale, layout);
 }
@@ -2039,10 +2048,11 @@ bool tic_sys_keyboard_text(char* text)
 #endif
 
 #if defined(__ANDROID__)
-        // Android's key events carry no character; the held key is what the
-        // studio's fallback reads, as it does for the on-screen keyboard.
+        // Android's key events carry no character; the key of this tick is what
+        // the studio's fallback reads, as it does for the on-screen keyboard,
+        // also one that is up again already.
         for(s32 i = tic_key_a; i <= tic_key_space; i++)
-            if(platform.keyboard.state[i])
+            if(platform.keyboard.full[i])
                 return false;
 #endif
 

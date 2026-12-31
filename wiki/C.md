@@ -19,9 +19,13 @@ void TIC(void)
 
 ## What you need
 
-[clang](https://clang.llvm.org) with the `wasm32` target, and `wasm-ld`, which comes with LLD. On Ubuntu and Debian, that is `sudo apt install clang lld`. If yours has another name or place, the variable `TIC80_CLANG` can point to it.
+On **Android**, nothing: the app has clang inside, and compiles the cart when you run it.
 
-You need them only to **compile**. The compiled module is saved in the cart, so the cart runs on a phone, on the web and on a computer without `clang`. It is compiled again only when the C changes.
+On a computer, [clang](https://clang.llvm.org) with the `wasm32` target, and `wasm-ld`, which comes with LLD. On Ubuntu and Debian, that is `sudo apt install clang lld`. If yours has another name or place, the variable `TIC80_CLANG` can point to it.
+
+You need them only to **compile**. The compiled module is saved in the cart, so the cart runs on the web and on a computer without `clang`. It is compiled again only when the C changes.
+
+The web can't compile C. There you can change the code, but the game keeps the last build until you run the cart on Android, or on a computer with `clang`.
 
 ## What you can include
 

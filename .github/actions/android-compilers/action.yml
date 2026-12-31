@@ -1,0 +1,35 @@
+name: Android compilers
+description: >
+  The clang and the rustc that go inside the Android app, from
+  build/android-sokol/compilers.sh. LLVM takes about an hour to build, so the
+  result is cached for as long as the script does not change.
+
+inputs:
+  arch:
+    description: aarch64 for a phone, x86_64 for an emulator
+    default: aarch64
+
+outputs:
+  folder:
+    description: The folder, for apk.sh's COMPILERS
+    value: ${{ steps.where.outputs.folder }}
+
+runs:
+  using: composite
+  steps:
+    - id: where
+      shell: bash
+      run: echo "folder=$GITHUB_WORKSPACE/.compilers/${{ inputs.arch }}" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: .compilers/${{ inputs.arch }}
+        key: android-compilers-${{ inputs.arch }}-${{ hashFiles('build/android-sokol/compilers.sh') }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang lld llvm cmake ninja-build make xz-utils
+        build/android-sokol/compilers.sh ${{ inputs.arch }} .compilers/${{ inputs.arch }}

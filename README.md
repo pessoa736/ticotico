@@ -67,7 +67,7 @@ function height(i, t)
 end
 ```
 
-C carts are compiled by the [clang](https://clang.llvm.org) of your computer, and Rust ones by its [rustc](https://rustup.rs), after `rustup target add wasm32-unknown-unknown`. The compiled cart runs anywhere, with no compiler.
+C carts are compiled by the [clang](https://clang.llvm.org) of your computer, and Rust ones by its [rustc](https://rustup.rs), after `rustup target add wasm32-unknown-unknown`. On Android, the app has both inside. The compiled cart runs anywhere, with no compiler.
 
 ## Carts and TIC-80
 

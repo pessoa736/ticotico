@@ -330,10 +330,15 @@ jobs:
         with:
           packages: "build-tools;35.0.0 platforms;android-31 ndk;30.0.16248370"
 
+      - name: The compilers of C and Rust
+        id: compilers
+        uses: ./.github/actions/android-compilers
+
       - name: Build PRO
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          COMPILERS: ${{ steps.compilers.outputs.folder }}
         run: |
           export ANDROID_NDK="$ANDROID_HOME/ndk/30.0.16248370"
 
