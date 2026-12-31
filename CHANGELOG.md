@@ -49,6 +49,13 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Os programas de Linux, Windows e Mac dos lançamentos vêm com ele, e crescem uns 2,2 MB, assim como cada jogo exportado. Quem compila liga com `-DBUILD_WITH_RHAI=ON` e precisa do cargo. A web, o Android e os consoles não têm, e `export html` avisa
 - Conferido numa janela no Linux e no Windows (pelo Wine), e num jogo exportado para Linux. No Mac, só pelos testes do GitHub
 
+### `help` em páginas curtas (30/12)
+
+- `help files` tinha virado um texto de umas 15 telas, com linhas que quebravam no meio. Agora são 11 páginas, uma por assunto: `files`, `project`, `editor`, `check`, `git`, `c`, `rust`, `rhai`, `clock`, `vpu` e `vpuregs`
+- `help` sozinho mostra a lista delas, e o menu TICOTICO tem GUIDES, com todas
+- `help spec` tem a vVPU e os dois clocks, e `help api` diz onde ler sobre arquivos e vetores
+- As páginas entram no `export help`, e o servidor MCP entrega cada uma pelo nome. Um teste confere se o código delas cabe na largura do console
+
 ### Menu do jogo pelo código (30/12)
 
 - **`menuset`, `menuget`, `menudel`, `menuopen` e `menuclose`**, iguais em todas as linguagens: o cart cria e muda os itens do GAME MENU enquanto roda ([PR 27](https://github.com/pessoa736/ticotico/pull/27)). O nome pode ter várias palavras, e um item pode ter valores (trocados com esquerda e direita), ficar dentro de outro ou aparecer desligado

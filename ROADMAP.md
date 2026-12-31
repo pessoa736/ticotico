@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 30 de dezembro de 2026, conferindo no código do `master` (`50dabb8`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 31 de dezembro de 2026, conferindo no código do `master` (`b0b2524`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -12,11 +12,10 @@ Revisado em 30 de dezembro de 2026, conferindo no código do `master` (`50dabb8`
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular | Um celular, só para medir |
 | 4 | [6. Git](#6-projeto-num-repo-git) | Conferir com o GitHub e um celular de verdade | Você, com o celular |
-| 5 | [13. Help](#13-help) | Revisão de `spec` e `api` | |
-| 6 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Tudo | Fica por último: usa os textos da 16 e da 13 |
+| 5 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Juntar o [PR 31](https://github.com/pessoa736/ticotico/pull/31) | Os testes dele |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e nove para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 12 (Rhai), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9), a pasta do cart (6), a qualidade de vida (17), o README (16) e o menu do jogo pelo código (20).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 12 (Rhai), 13 (`help`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9), a pasta do cart (6), a qualidade de vida (17), o README (16) e o menu do jogo pelo código (20).
 
 **Esperando você:**
 
@@ -69,15 +68,6 @@ Se fizer falta:
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
 **Pronto quando** um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
-
-### 13. Help
-
-Cada etapa atualiza o `help` da sua parte. Já estão `ram`, `files`, `vpu`, o clock em `spec`, os comandos e a tecla do git e a licença da libgit2. No fim, uma revisão confere tudo junto:
-
-- [ ] `help spec`: revisar com as linguagens novas, a vVPU e os clocks
-- [ ] `help api`: revisar as funções da vVPU
-
-**Pronto quando** tudo o que o Ticotico acrescenta aparece no `help`.
 
 ### 19. Wiki dentro do Ticotico
 
