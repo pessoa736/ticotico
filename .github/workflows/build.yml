@@ -1313,12 +1313,18 @@ jobs:
           key: ccache-${{ github.job }}-${{ runner.arch }}-${{ github.sha }}
           restore-keys: ccache-${{ github.job }}-${{ runner.arch }}-
 
+      # C and Rust carts compile on the phone, with these inside the APK
+      - name: The compilers of C and Rust
+        id: compilers
+        uses: ./.github/actions/android-compilers
+
       # An APK updates another only if the same key signed both: the key is a
       # repository secret, and never changes. ANDROID_KEY is the keystore in
       # base64; its password hides nothing, the secret is the keystore itself.
       - name: Build
         env:
           ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          COMPILERS_FOLDER: ${{ steps.compilers.outputs.folder }}
         run: |
           export ANDROID_NDK="$ANDROID_HOME/ndk/30.0.16248370"
 
@@ -1348,7 +1354,7 @@ jobs:
 
           cmake -S . -B build-android -G Ninja "${common[@]}"
           cmake --build build-android --parallel
-          build/android-sokol/apk.sh build-android/bin/libtic80.so build/android-sokol/tic80.apk io.github.pessoa736.ticotico
+          COMPILERS="$COMPILERS_FOLDER" build/android-sokol/apk.sh build-android/bin/libtic80.so build/android-sokol/tic80.apk io.github.pessoa736.ticotico
 
           cmake -S . -B build-android-surf -G Ninja "${common[@]}" -DBUILD_EDITORS=OFF -DBUILD_SURF=ON
           cmake --build build-android-surf --parallel
@@ -1376,6 +1382,19 @@ jobs:
             echo "the browser-only APK carries the editors" >&2
             exit 1
           }
+
+          # the compilers, in the one that edits: unpacked, or they cannot run
+          for file in libticollvm.so libticorustc.so libticomusl.so libticogcc.so librustc_driver- libticostd_libcore- libticoinc_stdint.h.so; do
+            unzip -l build/android-sokol/tic80.apk | grep -q "lib/arm64-v8a/$file" || {
+              echo "the APK has no $file: C or Rust would not compile" >&2
+              exit 1
+            }
+          done
+          "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml build/android-sokol/tic80.apk | grep -q "extractNativeLibs.*=true" || {
+            echo "the APK keeps its libraries packed: Android could not run the compilers" >&2
+            exit 1
+          }
+          ls -l build/android-sokol/*.apk
 
           for apk in tic80 tic80-surf; do
             # the certificate of the one key, or the APK updates nobody's app

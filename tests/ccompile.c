@@ -729,6 +729,16 @@ static void testClock(tic_mem* tic)
 
 int main(void)
 {
+    // The compilers an Android app has inside, made for this PC by
+    // build/android-sokol/compilers.sh: everything below runs with them.
+    const char* bundle = getenv("TIC80_BUNDLE");
+
+    if(bundle && *bundle)
+    {
+        ccompile_bundle(bundle, getenv("TIC80_BUNDLE_HOME"));
+        assert(ccompile_available(CLanguage_C) && ccompile_available(CLanguage_Rust));
+    }
+
     const tic_script* c = scriptNamed("c");
     assert(c);
 

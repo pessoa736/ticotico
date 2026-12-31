@@ -11,6 +11,7 @@
 #include <android/native_activity.h>
 #include <sokol_app.h>
 
+#include <dlfcn.h>
 #include <jni.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,31 @@ static bool android_failed(JNIEnv* env)
     }
 
     return false;
+}
+
+// Where Android unpacked the app's libraries: next to this one. An APK that
+// keeps them inside has a path into itself here, and nothing is found there.
+bool android_libs_folder(char* out, int size)
+{
+    Dl_info info;
+
+    if(!dladdr((void*)android_env, &info) || !info.dli_fname)
+        return false;
+
+    const char* end = strrchr(info.dli_fname, '/');
+
+    if(!end || end - info.dli_fname >= size)
+        return false;
+
+    snprintf(out, (size_t)size, "%.*s", (int)(end - info.dli_fname), info.dli_fname);
+    return true;
+}
+
+// The app's private folder, where no other app reads and links can be made.
+const char* android_private_folder(void)
+{
+    const ANativeActivity* activity = sapp_android_get_native_activity();
+    return activity ? activity->internalDataPath : NULL;
 }
 
 static int android_sdk(JNIEnv* env)

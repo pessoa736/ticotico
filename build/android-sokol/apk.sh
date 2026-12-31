@@ -8,6 +8,8 @@ usage() {
     echo "usage: $0 <libtic80.so> <out.apk> [application id]" >&2
     echo "  UNSIGNED=1 builds without a signature; otherwise" >&2
     echo "  RELEASE_STORE_PASSWORD and RELEASE_KEY_PASSWORD are required." >&2
+    echo "  COMPILERS=<folder> puts clang and rustc in (compilers.sh makes it)." >&2
+    echo "  ABI=x86_64 is for an emulator; without it, arm64-v8a." >&2
     exit 2
 }
 
@@ -16,6 +18,8 @@ usage() {
 LIB=$1
 OUT=$2
 APP=${3:-io.github.pessoa736.ticotico}
+ABI=${ABI:-arm64-v8a}
+COMPILERS=${COMPILERS:-}
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 HERE=$ROOT/build/android-sokol
@@ -50,6 +54,7 @@ NDK=${ANDROID_NDK:-$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -n 1)}
 STRIP=$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip 2>/dev/null | head -n 1)
 [ -n "${STRIP:-}" ] && [ -x "$STRIP" ] || { echo "apk.sh: llvm-strip is missing under $NDK" >&2; exit 1; }
 
+[ -z "$COMPILERS" ] || [ -s "$COMPILERS/libticollvm.so" ] || { echo "apk.sh: no compilers in $COMPILERS" >&2; exit 1; }
 [ -s "$LIB" ] || { echo "apk.sh: the library $LIB is missing or empty" >&2; exit 1; }
 
 # Ticotico's version is the day of its commit. The code Android orders the
@@ -67,6 +72,13 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 # The provider's authority names the app: one per variant, or the two APKs
 # would fight over it.
 sed "s/__AUTHORITY__/$APP.documents/" "$HERE/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
+
+# Android lets an app run a file only from the folder where the installer
+# unpacked its libraries, so an APK with the compilers has them unpacked.
+if [ -n "$COMPILERS" ]; then
+    sed -i 's/android:extractNativeLibs="false"/android:extractNativeLibs="true"/' "$WORK/AndroidManifest.xml"
+    grep -q 'extractNativeLibs="true"' "$WORK/AndroidManifest.xml"
+fi
 
 "$AAPT2" compile --dir "$HERE/res" -o "$WORK/res.zip"
 
@@ -88,12 +100,22 @@ mkdir -p "$WORK/classes" "$WORK/dex"
 "$D8" --min-api 26 --lib "$ANDROID_JAR" --output "$WORK/dex" "$WORK"/classes/com/nesbox/tic/*.class
 (cd "$WORK/dex" && zip -q "$WORK/base.apk" classes.dex)
 
-mkdir -p "$WORK/apk/lib/arm64-v8a"
-cp "$LIB" "$WORK/apk/lib/arm64-v8a/libtic80.so"
-"$STRIP" --strip-unneeded "$WORK/apk/lib/arm64-v8a/libtic80.so"
-(cd "$WORK/apk" && zip -q -0 "$WORK/base.apk" lib/arm64-v8a/libtic80.so)
+LIBS=$WORK/apk/lib/$ABI
+mkdir -p "$LIBS"
+cp "$LIB" "$LIBS/libtic80.so"
+"$STRIP" --strip-unneeded "$LIBS/libtic80.so"
 
-# extractNativeLibs is off, so the library is stored and aligned to a 16 KB page.
+# With extractNativeLibs off, the library is stored and aligned to a 16 KB
+# page; unpacked libraries come compressed.
+STORE_LIBS=-0
+
+if [ -n "$COMPILERS" ]; then
+    cp "$COMPILERS"/lib*.so "$LIBS/"
+    STORE_LIBS=-9
+fi
+
+(cd "$WORK/apk" && zip -q -r "$STORE_LIBS" "$WORK/base.apk" lib)
+
 "$ZIPALIGN" -f -P 16 4 "$WORK/base.apk" "$WORK/aligned.apk"
 "$ZIPALIGN" -c -P 16 4 "$WORK/aligned.apk"
 

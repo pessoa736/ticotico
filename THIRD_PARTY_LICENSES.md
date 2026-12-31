@@ -321,3 +321,29 @@ This entry covers Circle-derived or Circle-licensed files under `src/system/bare
 - `kernel.cpp`
 
 The GPL-3.0-or-later license text is included in `LICENSES/GPL-3.0-or-later.txt`.
+
+## LLVM, Clang and LLD
+Project: https://llvm.org  
+License: Apache-2.0 WITH LLVM-exception  
+
+The Android app has inside a program made of Clang and LLD's linker for WebAssembly, with LLVM's libunwind, libc++ and compiler-rt, and the headers of Clang that a cart in C may include. `build/android-sokol/compilers.sh` builds it from the official source.
+
+The Apache-2.0 license text is included in `LICENSES/Apache-2.0.txt`, and the exception in `LICENSES/LLVM-exception.txt`.
+
+## Rust
+Project: https://www.rust-lang.org  
+License: MIT OR Apache-2.0  
+Copyright (c) The Rust Project Contributors  
+
+The Android app has inside the official `rustc`, with the LLVM it carries, and Rust's standard library for WebAssembly, which is also in every cart written in Rust.
+
+The MIT license text is included in `LICENSES/MIT.txt`, and the Apache-2.0 one in `LICENSES/Apache-2.0.txt`.
+
+## musl
+Project: https://musl.libc.org  
+License: MIT  
+Copyright © 2005-2020 Rich Felker, et al.  
+
+The C library of the compilers inside the Android app.
+
+The MIT license text is included in `LICENSES/MIT.txt`.

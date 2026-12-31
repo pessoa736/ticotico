@@ -200,3 +200,5 @@ build/*.map
 # local tooling, not part of the project
 .claude/
 openspec/
+# The compilers of the Android app (.github/actions/android-compilers)
+/.compilers/

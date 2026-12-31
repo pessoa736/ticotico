@@ -22,7 +22,9 @@ pub fn tic() {
 
 ## What you need
 
-[Rust](https://rustup.rs), and its WebAssembly target:
+On **Android**, nothing: the app has `rustc` inside, and compiles the cart when you run it.
+
+On a computer, [Rust](https://rustup.rs), and its WebAssembly target:
 
 ```
 rustup target add wasm32-unknown-unknown
@@ -30,9 +32,9 @@ rustup target add wasm32-unknown-unknown
 
 If your `rustc` has another name or place, the variable `TIC80_RUSTC` can point to it.
 
-You need it only to **compile**. The compiled module is saved in the cart, so the cart runs on a phone, on the web and on a computer without Rust. It is compiled again only when the code changes.
+You need it only to **compile**. The compiled module is saved in the cart, so the cart runs on the web and on a computer without Rust. It is compiled again only when the code changes.
 
-The phone and the web can't compile Rust. There you can change the code, but the game keeps the last build until you run the cart on a computer with `rustc`.
+The web can't compile Rust. There you can change the code, but the game keeps the last build until you run the cart on Android, or on a computer with `rustc`.
 
 ## What works
 
