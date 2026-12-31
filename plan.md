@@ -511,6 +511,14 @@ Pedido em 29 de dezembro. Como ficou, e por quê:
 - **Mudar um valor não fecha o menu.** `MENU(index)` roda na memória do jogo pausado, para o cart guardar a escolha com `pmem` na hora.
 - **Os valores não ficam guardados sozinhos.** Quem decide o que vai para o `pmem` é o jogo.
 
+## Wiki dentro do programa
+
+- **Uma origem só.** As páginas são arquivos `.md` em `wiki/`, e a Build as põe no programa como já faz com os demos. A ordem e os grupos vêm do `_Sidebar.md`, o mesmo que o GitHub usa
+- **Só o markdown que as páginas usam:** títulos, listas, tabelas, código, links e `<br>`. Sem imagens, que pesariam no programa e não cabem em 240x136
+- **Tabela larga vira blocos.** A que cabe nas 40 letras fica em colunas; nas outras, que são a maioria, vem a primeira célula de cada linha e o resto embaixo
+- **RUN só em cart inteiro,** com a linha `script:` e o `TIC`. Um trecho solto daria erro, e ali só existe o COPY
+- **RUN nunca apaga trabalho:** pergunta se o cart mudou, também num cart que ainda não tem nome
+
 ## Ordem de trabalho
 
 A ordem do que falta, com as tarefas, está no [ROADMAP.md](ROADMAP.md#ordem); o que já foi feito, no [CHANGELOG.md](CHANGELOG.md). Esta é de 26 de dezembro:

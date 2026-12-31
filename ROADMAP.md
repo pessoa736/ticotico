@@ -2,7 +2,7 @@
 
 O que **falta** fazer no Ticotico, uma distribuição baseada no [TIC-80](https://github.com/nesbox/TIC-80). O que já está pronto fica no [CHANGELOG.md](CHANGELOG.md); os motivos e as medidas de cada escolha, no [plano](plan.md). Ao terminar uma tarefa, ela sai daqui e entra no changelog.
 
-Revisado em 31 de dezembro de 2026, conferindo no código do `master` (`b0b2524`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
+Revisado em 31 de dezembro de 2026, conferindo no código do `master` (`33e0ac7`) o que ainda falta. A base do oficial é o commit `3f80fb39` (1.5-dev), que ainda é o mais novo de lá. As etapas estão na ordem de fazer; os números são os de sempre, para os links continuarem valendo.
 
 ## Ordem
 
@@ -12,10 +12,9 @@ Revisado em 31 de dezembro de 2026, conferindo no código do `master` (`b0b2524`
 | 2 | [18. Servidor MCP](#18-servidor-mcp) | Só uma conversa de verdade com o Claude fazendo um jogo | Um PC com o Claude Code e o Ticotico |
 | 3 | [10b. Editor](#10b-sugestões-tipos-e-checagem-no-editor) | Medir no celular | Um celular, só para medir |
 | 4 | [6. Git](#6-projeto-num-repo-git) | Conferir com o GitHub e um celular de verdade | Você, com o celular |
-| 5 | [19. Wiki dentro do Ticotico](#19-wiki-dentro-do-ticotico) | Juntar o [PR 31](https://github.com/pessoa736/ticotico/pull/31) | Os testes dele |
 | | [2. Correções para o oficial](#2-correções-para-o-oficial) | Um PR para abrir e nove para sugerir | À parte, quando você quiser |
 
-Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 12 (Rhai), 13 (`help`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9), a pasta do cart (6), a qualidade de vida (17), o README (16) e o menu do jogo pelo código (20).
+Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts num cart), 7 (Rust), 8 (vVPU, em Lua, JS, TypeScript, C e Rust), 11 (`io` e `os`), 12 (Rhai), 13 (`help`), 14 (C), 15 (nome e identidade), a tela de git com branches e login (a parte principal da 6), o clock (9), a pasta do cart (6), a qualidade de vida (17), o README (16), a wiki dentro do programa (19) e o menu do jogo pelo código (20).
 
 **Esperando você:**
 
@@ -29,10 +28,10 @@ Prontas: 1 (fork em dia), 3 (Lua 5.5), 4 (TypeScript), 5 e 10 (vários scripts n
 
 ### 16. README e wiki
 
-O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, com 19 páginas: instalar, arquivos no cart, TypeScript, C, Rust, Rhai, Lua 5.5, vVPU, clock, paleta, menu do jogo, git, cart como pasta, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
+O README já está pronto (veja o [CHANGELOG](CHANGELOG.md#readme-2612)). A wiki está escrita, em inglês, e já se lê dentro do programa. São 19 páginas, na pasta [`wiki/`](https://github.com/pessoa736/ticotico/tree/master/wiki) do `master`: instalar, arquivos no cart, TypeScript, C, Rust, Rhai, Lua 5.5, vVPU, clock, paleta, menu do jogo, git, cart como pasta, checagem no editor, prévia de animação, compatibilidade, assistentes de IA e a referência, que sai do `export help`. O que é igual aponta para a [wiki do TIC-80](https://github.com/nesbox/TIC-80/wiki). O roteiro está no [plano](plan.md#readme-e-wiki).
 
 - [ ] Você cria a primeira página da [wiki](https://github.com/pessoa736/ticotico/wiki): enquanto ela não existe, o GitHub não aceita o envio das outras
-- [ ] Enviar as 19 páginas
+- [ ] Enviar as 19 páginas, da pasta `wiki/` e do `export help`
 
 **Pronto quando** alguém que nunca viu o projeto instala e faz um cart só com o README e a wiki.
 
@@ -68,19 +67,6 @@ Se fizer falta:
 Na web, no 3DS, no Switch e no Raspberry Pi sem sistema não há git: a libgit2 não roda no navegador, e os outros não têm rede ou arquivos do jeito que ela precisa.
 
 **Pronto quando** um PC e um celular mudam partes diferentes do mesmo jogo e o PULL junta tudo.
-
-### 19. Wiki dentro do Ticotico
-
-Pedida em 29 de dezembro, para o final. A wiki inteira se lê dentro do programa, sem internet e sem sair do cart: hoje, o `help` só escreve textos curtos no console, e o resto está no site.
-
-- [ ] Uma tela de leitura, com a lista de páginas, busca, links entre elas e o caminho de volta
-- [ ] As páginas saem dos mesmos arquivos da wiki do GitHub (etapa 16) e vêm dentro do programa, para um texto só servir aos dois lugares
-- [ ] Os exemplos de código com as cores do editor, e um jeito de copiar um para o cart
-- [ ] Abrir direto na página certa: do `help` no console e da palavra embaixo do cursor no editor de código
-- [ ] Caber na tela de um celular e funcionar por toque
-- [ ] Medir quanto o programa cresce, e decidir o que fica de fora no 3DS, no Switch e no Raspberry Pi sem sistema
-
-**Pronto quando** dá para aprender a usar a vVPU, do começo ao primeiro exemplo rodando, sem abrir o navegador.
 
 ### 2. Correções para o oficial
 

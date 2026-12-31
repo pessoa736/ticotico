@@ -49,6 +49,16 @@ Ao terminar uma tarefa do roadmap, ela vem para cá e sai de lá.
 - Os programas de Linux, Windows e Mac dos lançamentos vêm com ele, e crescem uns 2,2 MB, assim como cada jogo exportado. Quem compila liga com `-DBUILD_WITH_RHAI=ON` e precisa do cargo. A web, o Android e os consoles não têm, e `export html` avisa
 - Conferido numa janela no Linux e no Windows (pelo Wine), e num jogo exportado para Linux. No Mac, só pelos testes do GitHub
 
+### Wiki dentro do Ticotico (30/12)
+
+- `wiki` no console abre a wiki inteira numa tela do programa, sem internet. `wiki vvpu` ou `wiki spr` vai direto para a página ou para o que explica a palavra
+- Está também no menu TICOTICO e, no editor de código, ALT+H abre no que a wiki diz do nome embaixo do cursor
+- Lista de páginas, busca em todas ao digitar, links e o caminho de volta. ESC volta para onde estava. Funciona por teclado, mouse e toque
+- Os exemplos têm as cores do editor. COPY leva o código para a área de transferência, e RUN roda os que são carts inteiros num cart novo, com uma pergunta antes se há algo não salvo
+- As páginas ficam em `wiki/`, no `master`, e servem para o programa e para a wiki do GitHub. A referência é o texto do `export help`
+- O programa do Linux cresceu uns 95 KB, então nenhuma versão fica sem ela
+- Teste novo, `wiki-test`, que também falha se uma página tiver link para lugar nenhum. Falta ver a tela num celular de verdade, num Mac e na web
+
 ### `help` em páginas curtas (30/12)
 
 - `help files` tinha virado um texto de umas 15 telas, com linhas que quebravam no meio. Agora são 11 páginas, uma por assunto: `files`, `project`, `editor`, `check`, `git`, `c`, `rust`, `rhai`, `clock`, `vpu` e `vpuregs`
